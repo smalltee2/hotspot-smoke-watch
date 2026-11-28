@@ -1094,14 +1094,18 @@ async function main() {
   // forecast an earlier run made for it, carried into the next 1–6 h with a fade. Always computed and logged (correctedPre /
   // correctedNC); it replaces the published station series only while its 14-day check passes. The map is not changed.
   const ncOf = new Map(), preOf = new Map(); state.pmNow ||= { since: now }; state.pmNowFc ||= {};
-  { const useNC = state.pmNow.check?.ok === true, ids = new Set(); let nE = 0;
+  { const useNC = state.pmNow.check?.ok === true, ids = new Set(); let nE = 0; const why = { skip: 0, stuck: 0, noRow: 0, old: 0, noFc: 0 }, ages = {};   // why: stations without an error, by reason (diagnostic)
     outStations.forEach((o, i) => { const s = stations[i]; if (!s.hourly) return; const base = o.corrM || o.corrA || o.corr; if (!base) return; ids.add(String(s.id));
       const rows = a4tH.get(s.id) || [], e = errNow(stuck.has(String(s.id)) ? null : rows[rows.length - 1], state.pmNowFc[s.id], now, PMNOW, s.id), nc = nowcastSeries(base, hours, t0, jNow, e);
       preOf.set(s.id, base); ncOf.set(s.id, nc); if (e != null) nE++;
+      else { const last = rows[rows.length - 1], fc = state.pmNowFc[s.id];
+        if (PMNOW.skip?.includes(String(s.id))) why.skip++; else if (stuck.has(String(s.id))) why.stuck++; else if (!last) why.noRow++;
+        else if (t0 - last[0] > PMNOW.maxAgeH * HOUR) why.old++; else if (!fc || fc[last[0]] == null) why.noFc++; }
+      { const last = rows[rows.length - 1]; if (last) { const a = Math.round((t0 - last[0]) / HOUR); ages[a] = (ages[a] || 0) + 1; } }
       storeForecast(state.pmNowFc, s.id, base, hours, jNow, now);
       if (useNC && e != null) { if (o.corrM) o.corrM = nc; else if (o.corrA) o.corrA = nc; else o.corr = nc; } });
     for (const id of Object.keys(state.pmNowFc)) if (!ids.has(String(id))) delete state.pmNowFc[id];
-    log(`PM2.5 nowcast (1–${PMNOW.maxLeadH} h): ${nE} of ${preOf.size} hourly stations with a recent measured error; ${useNC ? 'published' : 'logged only'}`); }
+    log(`PM2.5 nowcast (1–${PMNOW.maxLeadH} h): ${nE} of ${preOf.size} hourly stations with a recent measured error; ${useNC ? 'published' : 'logged only'} (none: ${Object.entries(why).filter(([, n]) => n).map(([k, n]) => k + ' ' + n).join(', ') || '–'}; newest hour age in h on the run hour: ${JSON.stringify(ages)}; stored forecasts for ${Object.keys(state.pmNowFc).length} stations)`); }
 
   globalThis.TIMER('rk...');
   // 5. regression kriging (RIMM-type) at the analysis hour, in log space:

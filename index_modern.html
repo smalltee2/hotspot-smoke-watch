@@ -1332,11 +1332,15 @@ main.side-hidden .sidetoggle svg{transform:rotate(180deg)}
   aside:has(#hereBox:not([hidden])) .pane{flex:none;overflow:visible}
 }
 @media (max-width:860px){
-  :root{--hdrH:52px;--tabH:calc(58px + env(safe-area-inset-bottom,0px));--peekH:84px}
+  :root{--hdrH:92px;--tabH:calc(58px + env(safe-area-inset-bottom,0px));--peekH:84px}
   html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   body{display:block;min-height:0}
   /* header: one compact row */
-  header{position:fixed;top:0;left:0;right:0;height:calc(var(--hdrH) + env(safe-area-inset-top,0px));min-height:0;padding:env(safe-area-inset-top,0px) 10px 0;flex-wrap:nowrap;gap:6px;z-index:1400}
+  header{position:fixed;top:0;left:0;right:0;height:calc(52px + env(safe-area-inset-top,0px));min-height:0;padding:env(safe-area-inset-top,0px) 10px 0;flex-wrap:nowrap;gap:6px;z-index:1400}
+  /* the quick strip: a second row under the header (--hdrH counts both rows) */
+  .qstrip{position:absolute;left:0;right:0;top:100%;height:40px;margin:0;padding:4px 10px;gap:6px;background:inherit;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;justify-content:flex-start}
+  .qs-it{min-height:30px;padding:4px 9px;font-size:.78rem}
+  .qs-it .pill,.qs-it small,.qs-it .qs-k,.qstrip .qs-l{display:none}.qstrip .qs-s{display:inline}.qstrip .qs-dot{display:inline-block}.qstrip .btn-sum{min-height:30px;padding:4px 10px}
   .brand{flex:0 0 auto} .brand h1{font-size:1.05rem}
   .status{flex-wrap:nowrap;gap:5px;min-width:0}
   #updated{display:none}
@@ -1693,6 +1697,16 @@ header .status>.btn{--water-fill:.72}
 .leaflet-tooltip.dlabel,.leaflet-tooltip.slabel{background:none !important;border:0 !important;box-shadow:none !important;color:var(--muted) !important;padding:0 !important;text-shadow:0 0 3px var(--land,#fff),0 0 3px var(--land,#fff),0 0 2px var(--land,#fff) !important}.leaflet-tooltip.dlabel{font:700 13px/1.15 var(--font-body,system-ui) !important;color:var(--fg) !important}.leaflet-tooltip.slabel{font:500 11.5px/1.15 var(--font-body,system-ui) !important;opacity:1 !important}.leaflet-tooltip.dlabel::before,.leaflet-tooltip.slabel::before{display:none}
 .savepop{max-height:calc(100dvh - 240px);overflow:auto;overscroll-behavior:contain}.savepop .saverange{display:grid;gap:6px;margin:4px 0 6px 22px}.savepop .saverange label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.8rem}.savepop .saverange input[type=date]{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
 
+@media (max-width:1599px) and (min-width:861px){ .tagline{display:none} }   /* room for the quick strip */
+/* quick strip in the header (owner, 28 Nov 2026): PM2.5 at my location, the warnings and the forecast summary */
+.qstrip{display:flex;align-items:center;gap:6px;margin-left:auto;min-width:0}.qs-dyn{display:contents}
+.qs-it{display:inline-flex;align-items:center;gap:5px;font:500 .82rem/1.2 inherit;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--fg);white-space:nowrap;cursor:pointer;min-height:32px}
+.qs-it .pill{font-size:.7rem;padding:1px 7px}.qs-it small{color:var(--muted);font-size:.7rem}.qs-it b.num{font-size:.95rem}.qs-it .qs-k{color:var(--muted)}
+.qs-it .wbell-w{margin-left:0}.qs-it:hover{border-color:var(--focus)}.qs-ok{cursor:default;color:var(--muted)}
+.qs-warn.whole{border-color:#c62828;background:rgba(198,40,40,.08)}.qs-warn.part{border-color:#e8590c;background:rgba(232,89,12,.08)}.qs-warn.meas{border-color:#c62828;background:rgba(198,40,40,.14)}
+.sumwarn{border-left:3px solid #c62828;padding-left:9px}.sumwarn .wbell-w{margin-left:0}
+.qs-dot,.qs-s{display:none}.qs-dot{width:10px;height:10px;border-radius:50%;flex:none}.status>*{flex:none}
+
 /* the area trend's temperature and rain chart is on the developer page only (owner, 28 Nov 2026); the PM2.5 chart stays */
 [data-mode="public"] #areaTrend .wxblock{display:none}
 </style>
@@ -1708,12 +1722,14 @@ header .status>.btn{--water-fill:.72}
     <h1>SEA<span class="dash">-</span>HAF</h1>
     <small class="tagline" id="tagline" data-th="พยากรณ์ฝุ่น PM&lt;sub&gt;2.5&lt;/sub&gt; ควันไฟ และอากาศความละเอียดสูง (0.025°) รายชั่วโมง 3 - 5 วัน">Hour-by-hour high-resolution (0.025°) forecast of PM<sub>2.5</sub>, smoke and weather, 3–5 days ahead</small>
   </div>
+  <div id="qstrip" class="qstrip" role="group" aria-label="At a glance · สรุปโดยย่อ"><span id="qsDyn" class="qs-dyn"></span>
+    <button id="btnSum" class="btn btn-sum" type="button" title="Forecast summary: today, tomorrow and the next two days"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg><span class="lbl-long" data-th="สรุปพยากรณ์">Forecast summary</span><span class="lbl-short" data-th="สรุป">Summary</span></button>
+  </div>
   <div class="status">
     <span id="modeChip" class="chip">No data</span>
     <span id="updated" class="note"></span><div id="toast" role="status" aria-live="polite"></div>
     <a class="btn dev-only" href="perf.html" title="Live model performance: scores, charts and maps, updated every 3 hours"><span class="lbl-long" data-th="ผลการประเมินแบบจำลอง">Model performance</span><span class="lbl-short" data-th="ผลประเมิน">Scores</span></a>
     <a class="btn btn-ico public-only" href="dev.html" title="Developer page (sign-in) · หน้าสำหรับผู้พัฒนา (ต้องเข้าสู่ระบบ)" aria-label="Developer page"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a>
-    <button id="btnSum" class="btn btn-sum" type="button" title="Forecast summary: today, tomorrow and the next two days"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg><span class="lbl-long" data-th="สรุปพยากรณ์">Forecast summary</span><span class="lbl-short" data-th="สรุป">Summary</span></button>
     <button id="btnLang" class="btn" type="button" lang="th" title="ภาษาไทย / English">ไทย</button>
     <button id="btnRun" class="btn" type="button" title="Reload the latest data (the page also checks for new data every 3 minutes)"><span class="lbl-long" data-th="รีเฟรช">Refresh</span><span class="lbl-short" data-th="รีเฟรช">Refresh</span></button>
   </div>
@@ -4070,8 +4086,8 @@ function renderHereBox(){
   const inside=!map.options.maxBounds||map.options.maxBounds.contains([hereLL.lat,hereLL.lon]);
   box.innerHTML=`<div class="hhead"><strong>${T('My location','ตำแหน่งของฉัน')}</strong><button class="x" type="button" id="hereClose" aria-label="${T('Close my location','ปิด')}">×</button></div>`+
     hereHTML(hereLL.lat,hereLL.lon,hereLL.acc)+(inside?'':`<p class="note">${T('You are outside the area shown. Pick a larger area in the menus above the tabs to see your location on the map.','คุณอยู่นอกพื้นที่ที่แสดง เลือกพื้นที่ที่ใหญ่ขึ้นจากเมนูเหนือแท็บเพื่อเห็นตำแหน่งบนแผนที่')}</p>`);
-  box.hidden=false;
-  $('hereClose').onclick=()=>{hereLL=null; ACC_AT=null; box.hidden=true; renderAcc(); if(hereLayer){map.removeLayer(hereLayer);hereLayer=null;} document.querySelector('.locate-btn')?.classList.remove('on');};
+  box.hidden=false; renderQStrip();
+  $('hereClose').onclick=()=>{hereLL=null; ACC_AT=null; box.hidden=true; renderAcc(); renderQStrip(); if(hereLayer){map.removeLayer(hereLayer);hereLayer=null;} document.querySelector('.locate-btn')?.classList.remove('on');};
   {const a=$('hereAcc'); if(a) a.onclick=()=>openAcc('here');}
   if(ACC_LEVEL==='here'&&$('accBox')?.open) renderAcc();
   const b=$('hereAdd'); if(b) b.onclick=()=>{
@@ -5146,6 +5162,7 @@ function renderSummary(){
   $('sFrp').textContent=Math.round([...cells.values()].reduce((a,v)=>a+v,0)).toLocaleString();
   $('sWarn').textContent=S.recep.some(r=>r.stT)||S.sim?warnedAreas().n:'–'; needAdm2(); renderWarnPlaces(); drawWarnMarks();
   $('sWarn').parentElement.classList.toggle('warnon',+$('sWarn').textContent>0);   // red, with a bell, while any town has a warning
+  renderQStrip();
 }
 // ---- the next 24 h and 24–48 h side by side (provinces, towns, stations alike): highest 24-h mean PM2.5 whose 24 h end in the
 // period (a series that already holds 24-h means is used as it is), with the lowest–highest temperature and rain total of the period
@@ -5216,6 +5233,35 @@ function warnedAreas(){ const W=warnedPlaces(), tNow=Math.floor(Date.now()/HR)*H
   for(const e of dist.values()){ e.lv=e.meas?'meas':e.whole?'whole':'part'; e.v=Math.max(e.whole?Math.max(e.whole.v,e.whole.pk>75?75.1:0):0,...e.places.map(q=>q.v)); }
   const val={W,ready:true,dist,outside,places,n:dist.size+outside.length,nProv:new Set([...dist.values()].map(e=>e.p.pth)).size};
   warnedAreas.key=key; warnedAreas.val=val; return val; }
+// warned districts counted by level, highest first; pth = one province's Thai name (the summary's area), null = the whole area
+function warnCounts(pth){ const WA=warnedAreas(), ds=[...WA.dist.values()].filter(e=>!pth||e.p.pth===pth).sort((a,b)=>(WLV_ORD[b.lv]-WLV_ORD[a.lv])||b.v-a.v);
+  const cnt={meas:0,whole:0,part:0}; for(const e of ds) cnt[e.lv]++;
+  return {WA,ds,cnt,nD:ds.length,nP:new Set(ds.map(e=>e.p.pth)).size,nOut:pth?0:WA.outside.length,n:pth?ds.length:WA.n,top:ds.length?(cnt.meas?'meas':cnt.whole?'whole':'part'):null}; }
+const warnProv=e=>LANG==='th'?(admBkk(e.p)?'กรุงเทพฯ':'จ.'+e.p.pth):e.p.pen;
+const warnHead=C=>C.nD?T(`${C.nD} district${C.nD===1?'':'s'} in ${C.nP} province${C.nP===1?'':'s'}`,`${C.nD} อำเภอ ใน ${C.nP} จังหวัด`)+(C.nOut?T(` + ${C.nOut} outside Thailand`,` + นอกไทย ${C.nOut} แห่ง`):'')
+  :T(`${C.n} place${C.n===1?'':'s'}`,`${C.n} แห่ง`);
+// the warnings, said in one paragraph for the forecast summary (owner, 28 Nov 2026): the same counts as the warnings box
+function warnSumText(pth){ if(!(S.recep.some(r=>r.stT)||S.sim)||!warnedAreas().ready) return null; const C=warnCounts(pth);
+  if(!C.n) return T('<b>Warnings:</b> none. No district is forecast above the Thai 24-h standard (37.5 µg/m³) or above 75 µg/m³ in any hour, and no monitor measures above the standard.',
+    '<b>คำเตือน:</b> ไม่มี ไม่มีอำเภอใดที่พยากรณ์ว่าค่าเฉลี่ย 24 ชม. จะเกินมาตรฐาน (37.5 µg/m³) หรือมีชั่วโมงใดเกิน 75 µg/m³ และไม่มีสถานีใดวัดได้เกินมาตรฐาน');
+  const lv=['meas','whole','part'].filter(k=>C.cnt[k]).map(k=>`${bellHtml(k,'')} ${T(WLV[k].en,WLV[k].th)} ${C.cnt[k]}`).join(' · ');
+  const top=C.ds.slice(0,3).map(e=>`${esc(admName(e.p,2))} ${esc(warnProv(e))} (${fmtN(e.v)})`).join(', ');
+  return T(`<b>Warnings: ${warnHead(C)}</b>${lv?` — ${lv}`:''}.${top?` Highest: ${top} µg/m³.`:''} The full list is under the Warnings tab.`,
+    `<b>คำเตือน ${warnHead(C)}</b>${lv?` — ${lv}`:''}${top?` สูงที่สุด: ${top} µg/m³`:''} ดูรายการทั้งหมดได้ที่แท็บคำเตือน`); }
+// ---- quick strip in the header (owner, 28 Nov 2026): PM2.5 at my location, the warnings and the forecast summary, where
+// visitors see them first; the warnings chip opens the warnings list, the location chip asks for the location once
+const QS_LOC='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>';
+function renderQStrip(){ const box=$('qsDyn'); if(!box) return; if(!P.data?.grid){ box.innerHTML=''; return; }
+  const tNow=Math.floor(Date.now()/HR)*HR, v=hereLL?totalAt(hereLL.lat,hereLL.lon,tNow):null;
+  const here=v!=null?`<button type="button" class="qs-it qs-here" id="qsHere" title="${T('PM2.5 at my location now (forecast map); tap for details','ค่าฝุ่นที่ตำแหน่งของฉันขณะนี้ (จากแผนที่พยากรณ์) แตะเพื่อดูรายละเอียด')}">${QS_LOC}<span class="qs-k">${T('My location','ที่ฉัน')}</span><b class="num">${fmtN(v)}</b><small>µg/m³</small>${pill(v)}<span class="qs-dot" style="background:${bandFor(v).color}" aria-label="${esc(bandFor(v).en)}"></span></button>`
+    :`<button type="button" class="qs-it qs-here" id="qsHere" title="${T('Show PM2.5 at my location','ดูค่าฝุ่นที่ตำแหน่งของฉัน')}">${QS_LOC}<span class="qs-l">${T('PM2.5 at my location','ค่าฝุ่นที่ตำแหน่งของฉัน')}</span><span class="qs-s">${T('My PM2.5','ฝุ่นที่ฉัน')}</span></button>`;
+  const ok=S.recep.some(r=>r.stT)||S.sim, C=ok?warnCounts(null):null;
+  const warn=!C?'':C.n?`<button type="button" class="qs-it qs-warn ${C.top}" id="qsWarn" title="${T('Open the list of warnings','เปิดรายการคำเตือน')}">${bellHtml(C.top,'')}<span>${T('Warnings','คำเตือน')} <b class="qs-l">${warnHead(C)}</b><b class="qs-s">${C.nD?T(`${C.nD} district${C.nD===1?'':'s'}`,`${C.nD} อำเภอ`):C.n}</b></span></button>`
+    :`<span class="qs-it qs-ok">${T('No warnings','ไม่มีคำเตือน')}</span>`;
+  box.innerHTML=here+warn;
+  $('qsHere').onclick=()=>{ if(hereLL){ renderHereBox(); if(window.PHONEUI?.active()){ PHONEUI.set('half','map'); PHONEUI.top(); } else $('hereBox').scrollIntoView({behavior:'smooth',block:'nearest'}); }
+    else document.querySelector('.locate-btn')?.click(); };
+  if($('qsWarn')) $('qsWarn').onclick=openWarnTowns; }
 const distWholeTxt=(e,prov)=>e.whole?T(`forecast above the standard across the ${prov?'province':'district'}`,`พยากรณ์เกินเกณฑ์ทั้ง${prov?'จังหวัด':admBkk(e.p)?'เขต':'อำเภอ'}`):'';
 const distBell=e=>e?{lv:e.lv,tip:bellTipOf(e.lv,e.places),why:bellWhy({lv:e.lv,wholeTxt:distWholeTxt(e),places:e.places})}:null;
 function focusDist(code){ const q=ADM[2]?.byCode.get(code); if(!q) return; if(window.PHONEUI?.active()) PHONEUI.set('peek'); map.fitBounds(L.geoJSON(q.f).getBounds(),{padding:[20,20],maxZoom:11});
@@ -5921,9 +5967,10 @@ function buildSummary(){
     const WXd=dailyWx(H,g.wx,now); for(const d of [keys[2],keys[3]]){ const o=D.get(d); if(!o||o.n<18) continue; const b=pcdBand(o.mean), w=WXd.get(d), prev=D.get(keys[keys.indexOf(d)-1]);
       const sp=spread(d), mx=sp&&sp.above.length, bb=sp?sp.typ:b;
       plain.push(`<b>${esc(dLong(d))}:</b> PM₂.₅ ${mx?T('mostly ','ส่วนใหญ่'):''}${T(bb.en,bb.th).toLowerCase()}${mx?T(`, ${sp.worst.en.toLowerCase()} in parts (${esc(nameList(sp.above.slice(0,2)))})`,` บางพื้นที่${sp.worst.th} (${esc(nameList(sp.above.slice(0,2)))})`):''}${prev&&prev.n>=18?` (${trendTxt(plainTrend(o.mean,prev.mean),'short')})`:''}${w&&isFinite(w.tmin)?`${th?' ':'; '}${Math.round(w.tmin)}–${Math.round(w.tmax)} °C, ${rainDayCat(w.rain)}`:''}${th?'':'.'}`); } }
-  return {area,ov,secs,foot,plain,provs:[...A.groups.entries()].filter(([k])=>k!=='__all').map(([k,x])=>[k,provName(x.p)]).sort((a,b)=>a[1].localeCompare(b[1],LOC())),regionName};
+  const warn=warnSumText(isAll?null:g.p.th);
+  return {area,ov,secs,foot,plain,warn,provs:[...A.groups.entries()].filter(([k])=>k!=='__all').map(([k,x])=>[k,provName(x.p)]).sort((a,b)=>a[1].localeCompare(b[1],LOC())),regionName};
 }
-function summaryText(S_){ const strip=h=>h.replace(/<[^>]+>/g,''); const L_=[T('PM₂.₅ forecast summary','สรุปพยากรณ์ PM₂.₅')+' — '+S_.area,'',...(S_.plain||[]).map(strip),'',T('— More detail —','— รายละเอียดเพิ่มเติม —'),S_.ov,''];
+function summaryText(S_){ const strip=h=>h.replace(/<[^>]+>/g,''); const L_=[T('PM₂.₅ forecast summary','สรุปพยากรณ์ PM₂.₅')+' — '+S_.area,'',...(S_.warn?[S_.warn]:[]).map(strip),...(S_.plain||[]).map(strip),'',T('— More detail —','— รายละเอียดเพิ่มเติม —'),S_.ov,''];
   for(const s of S_.secs){ if(s.sub){ L_.push(s.label); for(const x of s.sub){ L_.push(`• ${x.label}${x.band?` (${x.band.name})`:''}: `+x.text.join(' ')); } }
     else { L_.push(`${s.label}${s.band?` (${s.band.name})`:''}: `+s.text.join(' ')); if(s.why) L_.push(T('Why: ','เหตุผล: ')+s.why); } L_.push(''); }
   L_.push(S_.foot); return L_.join('\n'); }
@@ -5932,7 +5979,7 @@ function renderFcSummary(){ const box=$('sumPop'), card=$('sumCard'); const S_=b
   const head=`<div class="lphead"><h2 id="sumT">${T('Forecast summary','สรุปพยากรณ์')}</h2><button class="x" type="button" id="sumX" aria-label="${T('Close','ปิด')}">×</button></div>`;
   if(!S_){ card.innerHTML=head+`<p class="note">${T('The summary needs the hourly forecast data; load the live data first.','ต้องมีข้อมูลพยากรณ์รายชั่วโมงก่อน กรุณาโหลดข้อมูลล่าสุด')}</p>`; }
   else setCardHTML(card,head+`
-    <div class="sumbody">${(S_.plain||[]).map(x=>`<p class="sumplain">${x}</p>`).join('')}
+    <div class="sumbody">${S_.warn?`<p class="sumplain sumwarn">${S_.warn}</p>`:''}${(S_.plain||[]).map(x=>`<p class="sumplain">${x}</p>`).join('')}
     <details class="sumdet"><summary>${T('More detail','รายละเอียดเพิ่มเติม')}</summary><p class="sumov">${esc(S_.ov)}</p>
     ${S_.secs.map(s=>s.sub?`<div class="sumsec"><h3>${esc(s.label)}</h3>${s.sub.map(x=>`<p><b>${esc(x.label)}</b> ${pillB(x.band)}<br>${x.text.map(esc).join(' ')}</p>`).join('')}</div>`
       :`<div class="sumsec"><h3>${esc(s.label)} <span class="note">${esc(dayLabel(Date.parse(s.d+'T12:00:00+07:00')))}</span> ${pillB(s.band)}</h3><p>${s.text.map(esc).join(' ')}</p>${s.why?`<p class="sumwhy"><b>${T('Why:','เหตุผล:')}</b> ${esc(s.why)}</p>`:''}</div>`).join('')}

@@ -1324,12 +1324,6 @@ main.side-hidden .sidetoggle svg{transform:rotate(180deg)}
 .sheet-cta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .sheet-hint{font-size:var(--fs-md);color:var(--muted);line-height:1.35}
 @media (min-width:861px){   /* wide layout only: on phones the lowered sheet shows nothing but this block, so it must stay */
-  aside:has(#hereBox:not([hidden])) .sheet-peek .ask,aside:has(#hereBox:not([hidden])) .sheet-peek .sheet-cta{display:none}
-  aside:has(#hereBox:not([hidden])) .sheet-peek:not(:has(#clickCard:not([hidden]))){display:none}
-  /* your place's readout is taller than the panel on most screens: the whole panel scrolls then (readout, then the tabs),
-     instead of only the tab pane, which the readout squeezed to nothing */
-  main>aside:has(#hereBox:not([hidden])){overflow-y:auto;overscroll-behavior:contain}
-  aside:has(#hereBox:not([hidden])) .pane{flex:none;overflow:visible}
 }
 @media (max-width:860px){
   :root{--hdrH:92px;--tabH:calc(58px + env(safe-area-inset-bottom,0px));--peekH:84px}
@@ -1698,6 +1692,20 @@ header .status>.btn{--water-fill:.72}
 .savepop{max-height:calc(100dvh - 240px);overflow:auto;overscroll-behavior:contain}.savepop .saverange{display:grid;gap:6px;margin:4px 0 6px 22px}.savepop .saverange label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.8rem}.savepop .saverange input[type=date]{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
 
 @media (max-width:1599px) and (min-width:861px){ .tagline{display:none} }   /* room for the quick strip */
+/* map pop-ups (owner, 28 Nov 2026): my location and the warnings open over the map from the header strip, slightly see-through,
+   with a close button at the top right; they left the side panel */
+.mappop{position:absolute;z-index:1100;top:12px;left:58px;width:min(400px,calc(100% - 76px));max-height:calc(100% - 130px);overflow:auto;overscroll-behavior:contain;
+  background:color-mix(in srgb,var(--panel) 90%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:10px 14px 12px}
+.mappop[hidden]{display:none}
+.mappop .hhead{position:sticky;top:-10px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-10px -14px 6px;padding:10px 8px 6px 14px;background:inherit;border-radius:12px 12px 0 0}
+.mappop .hhead strong{font:600 .95rem/1.3 inherit;color:var(--fg);text-transform:none;letter-spacing:0}
+.mappop .x{flex:none;width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--panel);font-size:1.15rem;line-height:1;cursor:pointer;color:var(--fg);padding:0}
+.mappop .x:hover{border-color:var(--focus)}
+.mappop.herebox{border-bottom:1px solid var(--line)}
+.warnpop .wpsub{margin:0 0 6px;font-size:.82rem}.warnpop .wpinfo{margin-left:6px}
+.summary>div:has(#sWarn){display:none}   /* the warnings count is in the header strip now */
+@media (min-width:861px){ .sheet-peek{display:none} }   /* wide layout: "PM2.5 at my location" is in the header strip; phones keep it in the sheet */
+@media (max-width:860px){.mappop{left:8px;right:8px;width:auto;top:8px;max-height:calc(100% - 96px)}}
 /* quick strip in the header (owner, 28 Nov 2026): PM2.5 at my location, the warnings and the forecast summary */
 .qstrip{display:flex;align-items:center;gap:6px;margin-left:auto;min-width:0}.qs-dyn{display:contents}
 .qs-it{display:inline-flex;align-items:center;gap:5px;font:500 .82rem/1.2 inherit;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--fg);white-space:nowrap;cursor:pointer;min-height:32px}
@@ -1744,7 +1752,6 @@ header .status>.btn{--water-fill:.72}
       <div class="sheet-cta"><button type="button" class="btn primary" id="sheetLocate"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg><span data-th="ค่าฝุ่นที่ตำแหน่งของฉัน">PM₂.₅ where I am</span></button>
         <span class="sheet-hint" data-th="หรือแตะแผนที่เพื่อดูข้อมูลจุดนั้น">or tap the map for any place</span></div>
     </div>
-    <section id="hereBox" class="herebox" hidden aria-live="polite"></section>
     <div class="summary">
       <div><b id="sHot">–</b><span data-th="จุดความร้อน">fire hotspots</span></div>
       <div class="dev-only"><b id="sSrc">–</b><span data-th="กลุ่มไฟ">Fire clusters</span></div>
@@ -2030,6 +2037,8 @@ header .status>.btn{--water-fill:.72}
 
   <div class="mapwrap">
     <div id="map" aria-label="Map of hotspots and smoke forecast"></div>
+    <section id="hereBox" class="herebox mappop" hidden aria-live="polite"></section>
+    <section id="warnPop" class="mappop warnpop" hidden role="dialog" aria-labelledby="warnPopT"></section>
     <!-- hides / shows the side panel (page code: initSideToggle) -->
     <button type="button" id="btnSideToggle" class="sidetoggle" aria-expanded="true" title="Hide the side panel" aria-label="Hide the side panel"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 6-6 6 6 6"/></svg></button>
     <!-- hides / shows the layer panel (page code: initLegToggle) -->
@@ -4087,7 +4096,7 @@ function renderHereBox(){
   box.innerHTML=`<div class="hhead"><strong>${T('My location','ตำแหน่งของฉัน')}</strong><button class="x" type="button" id="hereClose" aria-label="${T('Close my location','ปิด')}">×</button></div>`+
     hereHTML(hereLL.lat,hereLL.lon,hereLL.acc)+(inside?'':`<p class="note">${T('You are outside the area shown. Pick a larger area in the menus above the tabs to see your location on the map.','คุณอยู่นอกพื้นที่ที่แสดง เลือกพื้นที่ที่ใหญ่ขึ้นจากเมนูเหนือแท็บเพื่อเห็นตำแหน่งบนแผนที่')}</p>`);
   box.hidden=false; renderQStrip();
-  $('hereClose').onclick=()=>{hereLL=null; ACC_AT=null; box.hidden=true; renderAcc(); renderQStrip(); if(hereLayer){map.removeLayer(hereLayer);hereLayer=null;} document.querySelector('.locate-btn')?.classList.remove('on');};
+  $('hereClose').onclick=()=>{ box.hidden=true; };   // closes the pop-up only: the location stays, and the header strip opens it again
   {const a=$('hereAcc'); if(a) a.onclick=()=>openAcc('here');}
   if(ACC_LEVEL==='here'&&$('accBox')?.open) renderAcc();
   const b=$('hereAdd'); if(b) b.onclick=()=>{
@@ -4108,14 +4117,15 @@ function showHere(lat,lon,acc,fly){
   if(hereLayer) map.removeLayer(hereLayer);
   const col=cssVar('--focus');
   const mk=L.circleMarker([lat,lon],{radius:7,color:'#fff',weight:2,fillColor:col,fillOpacity:1})
-    .bindTooltip(T('My location','ตำแหน่งของฉัน')).on('click',()=>{renderHereBox(); $('hereBox').scrollIntoView({behavior:'smooth',block:'nearest'});});
+    .bindTooltip(T('My location','ตำแหน่งของฉัน')).on('click',()=>openHere());
   hereLayer=L.layerGroup([L.circle([lat,lon],{radius:Math.max(acc||0,30),color:col,weight:1,fillColor:col,fillOpacity:.12,interactive:false}),mk]).addTo(map);
   const inside=!map.options.maxBounds||map.options.maxBounds.contains([lat,lon]);
   if(fly&&inside) map.setView([lat,lon],Math.max(map.getZoom(),10),{animate:true});
   renderHereBox();
-  if(window.PHONEUI?.active()){ PHONEUI.set('half','map'); PHONEUI.top(); return; }
-  if(matchMedia('(max-width:820px)').matches) $('hereBox').scrollIntoView({behavior:'smooth',block:'nearest'});
+  $('warnPop').hidden=true;   // one map pop-up at a time
+  if(window.PHONEUI?.active()) PHONEUI.set('peek');   // phones: the pop-up is on the map, so the sheet goes down
 }
+function openHere(){ if(!hereLL) return; $('warnPop').hidden=true; renderHereBox(); if(window.PHONEUI?.active()) PHONEUI.set('peek'); $('hereClose')?.focus({preventScroll:true}); }
 const LocateCtl=L.Control.extend({options:{position:'topleft'},onAdd(){
   const b=L.DomUtil.create('button','locate-btn'); b.type='button'; b.title=T('Show PM2.5 at my location','ดูค่าฝุ่นที่ตำแหน่งของฉัน'); b.setAttribute('aria-label',b.title);
   b.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>';
@@ -5259,8 +5269,7 @@ function renderQStrip(){ const box=$('qsDyn'); if(!box) return; if(!P.data?.grid
   const warn=!C?'':C.n?`<button type="button" class="qs-it qs-warn ${C.top}" id="qsWarn" title="${T('Open the list of warnings','เปิดรายการคำเตือน')}">${bellHtml(C.top,'')}<span>${T('Warnings','คำเตือน')} <b class="qs-l">${warnHead(C)}</b><b class="qs-s">${C.nD?T(`${C.nD} district${C.nD===1?'':'s'}`,`${C.nD} อำเภอ`):C.n}</b></span></button>`
     :`<span class="qs-it qs-ok">${T('No warnings','ไม่มีคำเตือน')}</span>`;
   box.innerHTML=here+warn;
-  $('qsHere').onclick=()=>{ if(hereLL){ renderHereBox(); if(window.PHONEUI?.active()){ PHONEUI.set('half','map'); PHONEUI.top(); } else $('hereBox').scrollIntoView({behavior:'smooth',block:'nearest'}); }
-    else document.querySelector('.locate-btn')?.click(); };
+  $('qsHere').onclick=()=>{ if(hereLL) openHere(); else document.querySelector('.locate-btn')?.click(); };
   if($('qsWarn')) $('qsWarn').onclick=openWarnTowns; }
 const distWholeTxt=(e,prov)=>e.whole?T(`forecast above the standard across the ${prov?'province':'district'}`,`พยากรณ์เกินเกณฑ์ทั้ง${prov?'จังหวัด':admBkk(e.p)?'เขต':'อำเภอ'}`):'';
 const distBell=e=>e?{lv:e.lv,tip:bellTipOf(e.lv,e.places),why:bellWhy({lv:e.lv,wholeTxt:distWholeTxt(e),places:e.places})}:null;
@@ -5327,13 +5336,13 @@ function placeWarnMarks(){ warnLayer.clearLayers(); if(!WARN_PRI.length) return;
   if(z>=WARN_MINOR_ZOOM) for(const m of WARN_MIN) mk(m,[m]); }
 map.on('zoomend',()=>{ if(P.data) placeWarnMarks(); });
 // the list behind the number: a collapsed box at the top of the Warnings tab, opened by a tap on the number
-function renderWarnPlaces(){ const pane=$('pane-warn'); if(!pane) return; let box=$('warnPlaces');
+function renderWarnPlaces(){ const box=$('warnPop'); if(!box||box.hidden) return;   // drawn only while the pop-up is open
   const WA=P.data?warnedAreas():{W:{towns:[],stations:[]},dist:new Map(),outside:[],n:0,ready:false}, W=WA.W;
-  if(!WA.n){ if(box) box.hidden=true; return; }
-  if(!box){ box=document.createElement('details'); box.id='warnPlaces'; box.className='accbox warnplaces'; const ref=$('accBox'); ref?ref.before(box):pane.prepend(box); }
-  const open=box.open, row=(key,name,sub,tag,lv,why)=>`<div class="plrow"><div class="pcol"><button type="button" class="pn" ${key}><b>${esc(name)}${bellHtml(lv,'')}</b><span>${sub}</span></button>${why||''}</div><span class="note">${tag}</span></div>`;
+  const hh=t=>`<div class="hhead"><strong id="warnPopT">${t}</strong><button class="x" type="button" id="warnClose" aria-label="${T('Close','ปิด')}">×</button></div>`;
+  const bind=()=>{ $('warnClose').onclick=()=>{ box.hidden=true; }; };
+  if(!WA.n){ box.innerHTML=hh(T('Warnings','คำเตือน'))+`<p class="note">${T('No warnings now.','ขณะนี้ไม่มีคำเตือน')}</p>`; bind(); return; }
+  const row=(key,name,sub,tag,lv,why)=>`<div class="plrow"><div class="pcol"><button type="button" class="pn" ${key}><b>${esc(name)}${bellHtml(lv,'')}</b><span>${sub}</span></button>${why||''}</div><span class="note">${tag}</span></div>`;
   const mTag=T('measured above the standard','วัดได้เกินมาตรฐานแล้ว'), fTag=T('forecast to exceed','พยากรณ์ว่าจะเกิน'), tagOf=lv=>lv==='meas'?`<b class="heldtxt">${T(WLV.meas.en,WLV.meas.th)}</b>`:T(WLV[lv].en,WLV[lv].th);
-  box.hidden=false;
   const showRule=box.querySelector('.wprule')?.hidden===false;
   const ds=[...WA.dist.values()].sort((a,b)=>(WLV_ORD[b.lv]-WLV_ORD[a.lv])||b.v-a.v), cnt=lv=>ds.filter(e=>e.lv===lv).length, MAXR=10, nOut=WA.outside.length;
   const head=ds.length?T(`Warnings: ${ds.length} district${ds.length===1?'':'s'} in ${WA.nProv} province${WA.nProv===1?'':'s'}`,`คำเตือน ${ds.length} อำเภอ ใน ${WA.nProv} จังหวัด`)+(nOut?T(`, and ${nOut} place${nOut===1?'':'s'} outside Thailand`,` และนอกประเทศไทย ${nOut} แห่ง`):'')
@@ -5343,25 +5352,28 @@ function renderWarnPlaces(){ const pane=$('pane-warn'); if(!pane) return; let bo
   const provOf=e=>LANG==='th'?(admBkk(e.p)?'กรุงเทพฯ':'จ.'+e.p.pth):e.p.pen;
   const dsub=e=>e.whole?`${T('highest 24-h mean ahead, district','ค่าเฉลี่ย 24 ชม. สูงสุดข้างหน้า ทั้ง'+(admBkk(e.p)?'เขต':'อำเภอ'))} ${fmtN(e.whole.v)} µg/m³`:T('the district as a whole stays below the standard','ภาพรวมทั้ง'+(admBkk(e.p)?'เขต':'อำเภอ')+'ยังไม่เกินเกณฑ์');
   const placeRow=q=>row(q.sid!=null?`data-sid="${esc(q.sid)}"`:`data-town="${esc(q.town)}"`,q.n,`${q.sid!=null?T('monitoring station','สถานีตรวจวัด'):T('town','เมือง')} · ${q.meas&&q.sid!=null?T('24-h mean now','เฉลี่ย 24 ชม. ตอนนี้'):T('highest 24-h mean ahead','ค่าเฉลี่ย 24 ชม. สูงสุดข้างหน้า')} ${fmtN(q.v)} µg/m³`,q.meas?`<b class="heldtxt">${mTag}</b>`:fTag,q.meas?'meas':'whole');
-  box.innerHTML=`<summary><span class="acct">${head}<button type="button" class="wpinfo" aria-expanded="${showRule}" aria-label="${T('How warnings are counted','เกณฑ์การนับคำเตือน')}" title="${T('How warnings are counted','เกณฑ์การนับคำเตือน')}">i</button></span><span class="acchead">${sub}</span></summary>`+
+  box.innerHTML=hh(`${head}<button type="button" class="wpinfo" aria-expanded="${showRule}" aria-label="${T('How warnings are counted','เกณฑ์การนับคำเตือน')}" title="${T('How warnings are counted','เกณฑ์การนับคำเตือน')}">i</button>`)+`<p class="note wpsub">${sub}</p>`+
     `<p class="note wprule"${showRule?'':' hidden'}>${T(`One rule everywhere: ${WARN_RULE0()}. A district has a warning when a monitoring station in it has measured a 24-h mean above the standard (white bell on red), when the forecast averaged over the district passes the rule (red bell), or when the forecast at a town or station inside it does (orange bell: some places only). A station within ${WARN_MERGE_KM} km of a warned town counts with that town. Districts without a station rest on the forecast map alone. Outside Thailand, towns and stations are counted one by one.`+` On the map: a coloured border = the whole district is forecast to exceed; one point per warned district, at its town or station, else a smaller ring at the district's centre (solid centre = measured, ring = forecast; points close together are shown as one with +n); light orange 37.5–55, dark orange 55–75, red above 75 µg/m³.`,
       `ใช้เกณฑ์เดียวทุกระดับ: ${WARN_RULE0()} อำเภอมีคำเตือนเมื่อ (1) สถานีตรวจวัดในอำเภอวัดค่าเฉลี่ย 24 ชม. ได้เกินมาตรฐานแล้ว (กระดิ่งขาวบนพื้นแดง) (2) พยากรณ์เฉลี่ยทั้งอำเภอเข้าเกณฑ์ (กระดิ่งแดง) หรือ (3) พยากรณ์ที่เมืองหรือสถานีในอำเภอเข้าเกณฑ์ (กระดิ่งส้ม: เฉพาะบางจุด) สถานีที่อยู่ห่างจากเมืองที่มีคำเตือนไม่เกิน ${WARN_MERGE_KM} กม. นับรวมกับเมืองนั้น อำเภอที่ไม่มีสถานีใช้ค่าจากแผนที่พยากรณ์อย่างเดียว นอกประเทศไทยนับเป็นเมืองและสถานีทีละแห่ง`+` บนแผนที่: เส้นขอบสี = พยากรณ์ว่าจะเกินทั้งอำเภอ หนึ่งจุดต่อหนึ่งอำเภอที่มีคำเตือน วางที่เมืองหรือสถานีในอำเภอ ถ้าไม่มีจะเป็นวงแหวนเล็กที่กลางอำเภอ (จุดทึบ = วัดได้เกินแล้ว วงแหวน = พยากรณ์ จุดที่อยู่ใกล้กันรวมเป็นจุดเดียวพร้อม +n) ส้มอ่อน 37.5–55 ส้มเข้ม 55–75 แดง เกิน 75 µg/m³`)}</p>`+
     ds.slice(0,MAXR).map((e,k)=>row(`data-wdist="${esc(e.p.c)}"`,(k+1)+'. '+admName(e.p,2)+' '+provOf(e),dsub(e),tagOf(e.lv),e.lv,bellWhy({lv:e.lv,places:e.places}))).join('')+
     (ds.length>MAXR?`<p class="note">${T(`The ${MAXR} most severe are shown (measured first, then the highest value). ${ds.length-MAXR} more districts: `,`แสดง ${MAXR} อันดับแรก (วัดได้เกินแล้วก่อน แล้วเรียงตามค่าสูงสุด) อีก ${ds.length-MAXR} อำเภอ: `)+`<button type="button" class="wwhy-go" data-wlist="1">${T('see the list by district','ดูในรายการรายอำเภอ')}</button>`}</p>`:'')+
     WA.outside.map(placeRow).join('');
-  box.open=open;
-  // the (i) after the heading shows / hides the counting rule; inside <summary>, so it must not fold the box
+  bind();
+  // the (i) after the heading shows / hides the counting rule
   { const ib=box.querySelector('.wpinfo'), rule=box.querySelector('.wprule');
-    ib.onclick=e=>{ e.preventDefault(); e.stopPropagation(); const on=rule.hidden; rule.hidden=!on; ib.setAttribute('aria-expanded',String(on)); if(on) box.open=true; }; }
+    ib.onclick=e=>{ e.preventDefault(); e.stopPropagation(); const on=rule.hidden; rule.hidden=!on; ib.setAttribute('aria-expanded',String(on)); }; }
   box.querySelectorAll('[data-wdist]').forEach(el=>el.onclick=()=>focusDist(el.dataset.wdist));
-  box.querySelectorAll('[data-wlist]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); setWarnView('dist'); $('distList')?.scrollIntoView({behavior:'smooth',block:'start'}); });
+  box.querySelectorAll('[data-wlist]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); box.hidden=true; setWarnView('dist');
+    if(window.PHONEUI?.active()){ document.querySelector('#tabbar [data-go="warn"]')?.click(); PHONEUI.set('full'); } else $('tab-warn')?.click();
+    requestAnimationFrame(()=>$('distList')?.scrollIntoView({behavior:'smooth',block:'start'})); });
   box.querySelectorAll('[data-town]').forEach(el=>el.onclick=()=>focusTown(el.dataset.town));
   box.querySelectorAll('[data-sid]').forEach(el=>el.onclick=()=>focusStation(el.dataset.sid)); }
-// tapping that number: the Warnings tab with the list of places open and in view
-function openWarnTowns(){ renderWarnPlaces();
-  if(window.PHONEUI?.active()){ document.querySelector('#tabbar [data-go="warn"]')?.click(); PHONEUI.set('full'); } else $('tab-warn')?.click();
-  const box=$('warnPlaces'); if(!box||box.hidden) return; box.open=true;
-  requestAnimationFrame(()=>{ box.scrollIntoView({behavior:'smooth',block:'start'}); box.classList.add('warned-hl'); clearTimeout(openWarnTowns.tm); openWarnTowns.tm=setTimeout(()=>box.classList.remove('warned-hl'),4000); }); }
+// tapping the warnings (header strip or the number in the side panel): the list of warned districts in a pop-up on the map
+function openWarnTowns(){ const box=$('warnPop'); if(!box) return; $('hereBox').hidden=true; box.hidden=false; box.scrollTop=0; renderWarnPlaces();
+  if(window.PHONEUI?.active()) PHONEUI.set('peek'); $('warnClose')?.focus({preventScroll:true}); }
+// the pop-ups sit on the map: clicks, drags and wheel inside them must not move the map; Esc closes them
+for(const id of ['hereBox','warnPop']){ const el=$(id); if(el){ L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); } }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('sumPop').hidden){ if(!$('warnPop').hidden) $('warnPop').hidden=true; else if(!$('hereBox').hidden) $('hereBox').hidden=true; } });
 { const d=$('sWarn')?.parentElement; if(d){ d.classList.add('tap'); d.setAttribute('role','button'); d.tabIndex=0;
     const lab=()=>{ const t=T(`Warnings, counted by district (outside Thailand: by town or station). Rule: ${WARN_RULE0()}. A district has a warning when a station in it has measured above the standard, when the forecast averaged over the district passes the rule, or when the forecast at a town or station in it does. Tap to show them.`,`คำเตือน นับเป็นอำเภอ (นอกประเทศไทยนับเป็นเมืองหรือสถานี) เกณฑ์: ${WARN_RULE0()} อำเภอมีคำเตือนเมื่อสถานีในอำเภอวัดได้เกินมาตรฐานแล้ว เมื่อพยากรณ์เฉลี่ยทั้งอำเภอเข้าเกณฑ์ หรือเมื่อพยากรณ์ที่เมืองหรือสถานีในอำเภอเข้าเกณฑ์ แตะเพื่อดูรายชื่อ`); d.title=t; d.setAttribute('aria-label',t); }; lab(); d.addEventListener('focus',lab); d.addEventListener('mouseenter',lab);
     d.addEventListener('click',openWarnTowns); d.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openWarnTowns(); } }); } }

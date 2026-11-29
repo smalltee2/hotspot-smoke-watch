@@ -56,9 +56,15 @@ const CFG = {
   firmsDays: 2,
   // Kalman filter on log-ratio bias b = ln(obs+1) - ln(raw+1)
   kf: { Q: 0.02, R: 0.15, P0: 0.5, maxGapH: 48 },
-  // slow station bias (long memory, ~ weeks): removed from the innovations of the fire-emission assimilation so that only the
+  // slow station bias (meant as a long memory; with these constants the steady gain is 0.11, ~9 fire-free hours): removed from the innovations of the fire-emission assimilation so that only the
   // episodic, fire-driven part of the CAMS error is attributed to fires
   kfSlow: { Q: 0.002, R: 0.15, P0: 0.5, maxGapH: 168 },
+  // shadow test (owner, 29 Nov 2026): kfSlow's Q 0.002 gives a steady gain of 0.11, a memory of ~9 fire-free hours, not weeks. The
+  // shadow runs a second slow filter with a memory of ~2 weeks (gain 1/336 per hour: Q/R = K²/(1−K)), a second fire assimilation on
+  // its innovations and a second kfA (kfAW), logged only as correctedAW in fcst-*.csv beside correctedA. It changes nothing published;
+  // kfSlow takes this Q only if, over 14 days at the hourly reference monitors, correctedAW catches at least as many hours >= 37.5
+  // with no larger false-alarm share and no larger RMSE than correctedA. CAMS only (SILAM has no assimilation).
+  kfSlowW: { Q: 1.3e-6, R: 0.15, P0: 0.5, maxGapH: 168 },
   assimilate: true,              // fire-emission assimilation; both pages forecast with it (the developer page can switch it off)
   biasLeadEfoldH: 48,            // bias correction fades with lead time
   // map: correction on a 0.025° grid from reference monitors + quality-checked low-cost sensors (2024–26 hindcast: leave-one-out RMSE
@@ -863,11 +869,13 @@ async function main() {
   //     group (0.5° × local day) in our puff model; the rescaled fires give a forecast increment that moves with the wind.
   //     Innovations: measured − CAMS with the station's slow bias removed. The slow bias is learned only from hours with little
   //     modelled fire smoke, so persistent burning-season smoke is not absorbed into it.
-  let assim = null;
+  let assim = null, assimW = null;
+  const SHADOW = CFG.assimilate && !SIL; state.kfSlowW ||= {}; state.kfAW ||= {}; state.incFcW ||= {};
   if (CFG.assimilate && met && hot.length) {
+    let M = null, hots = null, aobsW = [];
     try {
-      const M = loadModel();
-      const hots = hot.map(([lat, lon, frp, t, conf, sat, igbp]) => ({ lat, lon, frp, t, igbp: igbp ?? null, sat: sat || 'VIIRS', level: conf === 'l' ? 'l' : conf === 'h' ? 'h' : 'n', pass: `${sat}|${Math.round(t / 6e5)}` }));
+      M = loadModel();
+      hots = hot.map(([lat, lon, frp, t, conf, sat, igbp]) => ({ lat, lon, frp, t, igbp: igbp ?? null, sat: sat || 'VIIRS', level: conf === 'l' ? 'l' : conf === 'h' ? 'h' : 'n', pass: `${sat}|${Math.round(t / 6e5)}` }));
       const aobs = [];
       stations.forEach((s, i) => {
         if (!s.monitor) return;   // reference monitors only: uncorrected low-cost sensors (humidity growth of optical PM) would bias the emission factors
@@ -876,15 +884,22 @@ async function main() {
         const use = kind === '24' ? H.filter(([t]) => { const last = H[H.length - 1][0]; return t === last || Math.abs(t - (last - 24 * HOUR)) < HOUR / 2; }) : H;
         for (const [t, v] of use) {
           const raw = kind === '24' ? mean24T(C.times, C.st[i], t) : interpT(C.times, C.st[i], kind === 'hm' ? t - HOUR / 2 : t); if (raw == null) continue;
-          aobs.push({ id: s.id, lat: s.lat, lon: s.lon, t, y: v, c: (raw + 1) * Math.exp(bs) - 1, kind }); } });
+          aobs.push({ id: s.id, lat: s.lat, lon: s.lon, t, y: v, c: (raw + 1) * Math.exp(bs) - 1, kind });
+          if (SHADOW) aobsW.push({ id: s.id, lat: s.lat, lon: s.lon, t, y: v, c: (raw + 1) * Math.exp(state.kfSlowW[s.id]?.b || 0) - 1, kind }); } });
       assim = assimilateFires({ M, hots, W: { times: met.times, sample: (la, lo, t) => sampleMet(met, la, lo, t) }, obs: aobs, now, kappa: state.assimKappa || undefined, log });
       assim.at = now;
       if (assim.status === 'ok') state.assimKappa = assim.kappaNext; else log(`fire assimilation: ${assim.status}`);
       if (assim.diag) log(`fire model at the monitors (last ${assim.cfg.windowH} h): ${assim.diag.nObs} observations, modelled fire smoke >= 0.1 µg/m³ at ${assim.diag.n01}, >= 1 at ${assim.diag.n1}, highest ${assim.diag.maxF}; ${assim.diag.nSrc} fire clusters, FRP total ${assim.diag.frp} MW`);
     } catch (e) { log(`fire assimilation failed: ${e.message}`); assim = null; }
+    // shadow: the same assimilation on innovations without the slow bias of the weeks-long filter (logged only; never stops the run)
+    if (SHADOW && M && hots) try {
+      assimW = assimilateFires({ M, hots, W: { times: met.times, sample: (la, lo, t) => sampleMet(met, la, lo, t) }, obs: aobsW, now, kappa: state.assimKappaW || undefined, log: m => log(`shadow (slow bias of weeks): ${m}`) });
+      if (assimW.status === 'ok') state.assimKappaW = assimW.kappaNext;
+    } catch (e) { log(`shadow fire assimilation failed: ${e.message}`); assimW = null; }
   }
   const incAt = (s, t, kind) => assim?.inc ? assim.incAt(s.lat, s.lon, t, kind) : 0;
   const fireAt = (s, t, kind) => assim?.prior ? assim.fireAt(s.lat, s.lon, t, kind) : 0;
+  const incAtW = (s, t, kind) => assimW?.inc ? assimW.incAt(s.lat, s.lon, t, kind) : 0;
 
   // 3e. Kalman filters, in sequence after the assimilation:
   //     kf   — bias of CAMS (public forecast, unchanged method)
@@ -892,18 +907,22 @@ async function main() {
   //     kfSlow — slow bias of CAMS, updated only at hours with < 1 µg/m³ of modelled fire smoke
   state.kfA ||= {}; state.incFc ||= {};
   // a spike whose hour the filters already took in (dropped only now): start that station's filters again, once (obsqc.mjs)
-  { const rs = resetAfterSpikes(spikeDrops, (state.spikeSeen ||= {}), [state.kf, state.kfA, state.kfSlow], now); if (rs.length) log(`Kalman filters reset after a dropped spike: ${rs.join(', ')}`); }
+  { const rs = resetAfterSpikes(spikeDrops, (state.spikeSeen ||= {}), [state.kf, state.kfA, state.kfSlow, state.kfSlowW, state.kfAW], now); if (rs.length) log(`Kalman filters reset after a dropped spike: ${rs.join(', ')}`); }
   // the increment used to update kfA is the one FORECAST for that hour by an earlier run (stored in state.incFc), not this
   // run's posterior, which was fitted to the same observations; this run's value is the fallback when none was stored
   const incPrev = (s, t, kind) => { const v = state.incFc[s.id]?.[kind === '24' ? 'm' : 'h']?.[t]; return v != null ? v : incAt(s, t, kind); };
+  const incPrevW = (s, t, kind) => { const v = state.incFcW[s.id]?.[kind === '24' ? 'm' : 'h']?.[t]; return v != null ? v : incAtW(s, t, kind); };
   const obsRows = [];
-  const kf24 = { ...CFG.kf, R: CFG.kf.R * 24 }, kfSlow24 = { ...CFG.kfSlow, R: CFG.kfSlow.R * 24 };   // 24-h running means updated hourly overlap 23/24: one hour carries 1/24 of the information
+  const kf24 = { ...CFG.kf, R: CFG.kf.R * 24 }, kfSlow24 = { ...CFG.kfSlow, R: CFG.kfSlow.R * 24 }, kfSlowW24 = { ...CFG.kfSlowW, R: CFG.kfSlowW.R * 24 };   // 24-h running means updated hourly overlap 23/24: one hour carries 1/24 of the information
   const updateAll = (s, t, v, raw, kind) => {
     const inc = incPrev(s, t, kind), rawA = Math.max(0, raw + inc), par = kind === '24' ? kf24 : CFG.kf, parS = kind === '24' ? kfSlow24 : CFG.kfSlow;
     const y = Math.log(v + 1) - Math.log(raw + 1), yA = Math.log(v + 1) - Math.log(rawA + 1);
     if (!(state.kf[s.id] && t <= state.kf[s.id].t)) state.kf[s.id] = kfStep(state.kf[s.id], y, t, par);
     if (!(state.kfA[s.id] && t <= state.kfA[s.id].t)) state.kfA[s.id] = kfStep(state.kfA[s.id], yA, t, par);
     if (!(state.kfSlow[s.id] && t <= state.kfSlow[s.id].t) && fireAt(s, t, kind) < 1) state.kfSlow[s.id] = kfStep(state.kfSlow[s.id], y, t, parS);
+    if (SHADOW) { const yAW = Math.log(v + 1) - Math.log(Math.max(0, raw + incPrevW(s, t, kind)) + 1);
+      if (!(state.kfAW[s.id] && t <= state.kfAW[s.id].t)) state.kfAW[s.id] = kfStep(state.kfAW[s.id], yAW, t, par);
+      if (!(state.kfSlowW[s.id] && t <= state.kfSlowW[s.id].t) && fireAt(s, t, kind) < 1) state.kfSlowW[s.id] = kfStep(state.kfSlowW[s.id], y, t, kind === '24' ? kfSlowW24 : CFG.kfSlowW); }
     obsRows.push([new Date(t).toISOString(), s.id, r1(v), r1(raw), r1(rawA)]);
   };
   stations.forEach((s, i) => {
@@ -922,8 +941,8 @@ async function main() {
   });
   log(`Kalman updated at ${new Set(obsRows.map(r => r[1])).size} stations (${obsRows.length} values)`);
   { const ids = new Set(stations.map(s => s.id)); let pruned = 0;   // filters of stations that left the list and went quiet
-    for (const K of [state.kf, state.kfA, state.kfSlow]) for (const id of Object.keys(K)) if (!ids.has(isNaN(+id) ? id : +id) && !ids.has(id) && now - K[id].t > 14 * 864e5) { delete K[id]; pruned++; }
-    for (const id of Object.keys(state.incFc)) if (!ids.has(isNaN(+id) ? id : +id) && !ids.has(id)) delete state.incFc[id];
+    for (const K of [state.kf, state.kfA, state.kfSlow, state.kfSlowW, state.kfAW]) for (const id of Object.keys(K)) if (!ids.has(isNaN(+id) ? id : +id) && !ids.has(id) && now - K[id].t > 14 * 864e5) { delete K[id]; pruned++; }
+    for (const F_ of [state.incFc, state.incFcW]) for (const id of Object.keys(F_)) if (!ids.has(isNaN(+id) ? id : +id) && !ids.has(id)) delete F_[id];
     if (pruned) log(`pruned ${pruned} stale filter states`); }
 
   // 4. corrected forecasts at stations: without (corr, fc24) and with (corrA, fc24A) the fire assimilation
@@ -957,7 +976,7 @@ async function main() {
     }
     return { b, corr, fc24 };
   }
-  const anyInc = !!assim?.inc;
+  const anyInc = !!assim?.inc, anyIncW = !!assimW?.inc, corrAWOf = new Map();   // corrAWOf: the shadow series, for the forecast log only
   const outStations = stations.map((s, i) => {
     // hourly (hour-ending mean) stations are compared with, and corrected on, the CAMS mean of the same hour: (C[t−1] + C[t])/2
     const inst = C.st[i].slice(i0), raw = s.hourly ? inst.map((v, j) => { const p = i0 + j - 1 >= 0 ? C.st[i][i0 + j - 1] : null; return v == null ? null : p == null ? v : (p + v) / 2; }) : inst;
@@ -966,6 +985,11 @@ async function main() {
     if (anyInc) { incS = hours.map(t => r1(incAt(s, t, kind === '24' ? 'h' : kind))); const rawA = raw.map((v, j) => v == null ? null : Math.max(0, v + incS[j]));
       A = stationForecast(s, rawA, state.kfA[s.id]); }
     else { const kA = state.kfA[s.id]; A = stationForecast(s, raw, kA); }   // no increment: same as CAMS, but with its own filter state
+    if (SHADOW) { const rawW = anyIncW ? raw.map((v, j) => v == null ? null : Math.max(0, v + r1(incAtW(s, hours[j], kind === '24' ? 'h' : kind)))) : raw;
+      corrAWOf.set(s.id, stationForecast(s, rawW, state.kfAW[s.id]).corr);
+      const W_ = (state.incFcW[s.id] ||= { h: {}, m: {} });
+      for (const key of ['h', 'm']) for (const t of Object.keys(W_[key])) if (+t < now - 50 * HOUR) delete W_[key][t];
+      hours.forEach((t, j) => { if (j > jNow && j <= jNow + 12) { W_.h[t] = anyIncW ? r1(incAtW(s, t, s.hourly ? 'hm' : 'h')) : 0; W_.m[t] = anyIncW ? r1(incAtW(s, t, '24')) : 0; } }); }
     // remember the increment forecast for the next 12 h (hourly basis, and 24-h basis for 24-h stations): the next runs' kfA updates use it
     { const F_ = (state.incFc[s.id] ||= { h: {}, m: {} });
       for (const key of ['h', 'm']) for (const t of Object.keys(F_[key])) if (+t < now - 50 * HOUR) delete F_[key][t];
@@ -1287,9 +1311,9 @@ async function main() {
       s.fc24 ? m24(s.raw, j) : '', s.fc24 ? m24(s.corr, j) : '', s.fc24?.[j] != null ? s.fc24[j] : '', s.avg24 ? '24' : 'h',
       s.corrA?.[j] ?? '', s.fc24A?.[j] != null ? s.fc24A[j] : '', s.corrM?.[j] ?? '', s.fc24M?.[j] != null ? s.fc24M[j] : '',
       ...(() => { const i = stIndex.get(s.id), f = feats(stations[i], i, j); return FEAT_COLS.map(k => f[k] === '' || f[k] == null ? '' : (typeof f[k] === 'number' ? +f[k].toFixed(3) : f[k])); })(), s.monitor ? 1 : 0,
-      corr1Of.get(s.id)?.[j] ?? '', corr2Of.get(s.id)?.[j] ?? '', preOf.get(s.id)?.[j] ?? '', ncOf.get(s.id)?.[j] ?? '']); }   // the live correction and the candidate v2, whichever is published (correctedML); the series without / with the nowcast
+      corr1Of.get(s.id)?.[j] ?? '', corr2Of.get(s.id)?.[j] ?? '', preOf.get(s.id)?.[j] ?? '', ncOf.get(s.id)?.[j] ?? '', corrAWOf.get(s.id)?.[j] ?? '']); }   // the live correction and the candidate v2, whichever is published (correctedML); the series without / with the nowcast
   const fcstFile = path.join(hdir, `fcst-${stamp}.csv`);   // one file per issue hour: a second run in the same hour must not double-count it
-  if (logSlot && await fs.access(fcstFile).then(() => false, () => true)) await appendCSV(fcstFile, 'issued_utc,valid_utc,station_id,lead_h,cams_raw,corrected,cams24,corr24,blend24,obs_basis,correctedA,blend24A,correctedML,blend24ML,' + FEAT_COLS.join(',') + ',monitor,correctedML1,correctedML2,correctedPre,correctedNC', fRows);
+  if (logSlot && await fs.access(fcstFile).then(() => false, () => true)) await appendCSV(fcstFile, 'issued_utc,valid_utc,station_id,lead_h,cams_raw,corrected,cams24,corr24,blend24,obs_basis,correctedA,blend24A,correctedML,blend24ML,' + FEAT_COLS.join(',') + ',monitor,correctedML1,correctedML2,correctedPre,correctedNC,correctedAW', fRows);
   else if (logSlot) log(`forecast log for ${stamp} already written this hour`);
   // long-lead forecasts beside the station climatology, to fit CFG.climBlend (scripts/fit_clim_blend.mjs): the published hourly
   // forecast F and the climatological mean and 90th percentile of the station for the valid month and hour; every 3 h

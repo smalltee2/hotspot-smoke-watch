@@ -39,6 +39,17 @@ a4 = read(a4f, {'hour_end_utc', 'station_id', 'pm25'}); a4['station_id'] = a4.st
 a4['t'] = pd.to_datetime(a4.hour_end_utc.astype(str).str.replace(r'Z$', ':00Z', regex=True), utc=True, errors='coerce'); a4 = a4.rename(columns={'pm25': 'obs_pm25'})
 O = pd.concat([a4[['station_id', 't', 'obs_pm25']], ob[['station_id', 't', 'obs_pm25']]]); O['obs_pm25'] = pd.to_numeric(O.obs_pm25, errors='coerce')
 O = O.dropna().query('obs_pm25 >= 0 and obs_pm25 < 1000').drop_duplicates(['station_id', 't'], keep='first')
+# instrument spikes kept in the logs: the pipeline's rule (scripts/obsqc.mjs dropSpikes: above 300 and more than 5 x the largest value kept in the 3 h before)
+O = O.reset_index(drop=True)
+def _spikes(g):
+    kept, bad = [], []
+    for i, t, v in zip(g.index, g.t, g.obs_pm25):
+        mx = max((kv for kt, kv in kept[-3:] if pd.Timedelta(0) < t - kt <= pd.Timedelta(hours=3)), default=None)
+        if mx is not None and v > 300 and v > 5 * mx: bad.append(i)
+        else: kept.append((t, v))
+    return bad
+_bad = [i for _, g in O[O.station_id.isin(O.station_id[O.obs_pm25 > 300].unique())].sort_values('t').groupby('station_id') for i in _spikes(g)]
+if _bad: print(f'{len(_bad)} instrument spike(s) dropped from the measurements', file=sys.stderr); O = O.drop(index=_bad)
 m = fc.merge(O.rename(columns={'t': 'tv', 'obs_pm25': 'obs'}), on=['station_id', 'tv'])
 m['preML'] = m.correctedA.fillna(m.corrected); m['page'] = m.correctedML.fillna(m.preML)
 if m.obs_last.isna().all():   # older logs: persistence from the observations themselves

@@ -1,6 +1,6 @@
 // Fit of CFG.climBlend (scripts/update.mjs): how much the long-lead PM2.5 forecast should be pulled toward the station
 // climatology, by lead, for one model. Reads the climfc-*.csv logs (published forecast F and climatological mean C at the hourly
-// reference monitors) and the measured hourly values, and for each lead tries w = 0, 0.05, …, 1 on
+// reference monitors) and the measured hourly values (without the instrument spikes the pipeline drops), and for each lead tries w = 0, 0.05, …, 1 on
 //   ln(B+1) = (1−w)·ln(F+1) + w·ln(C+1)
 // A lead keeps w > 0 only when that w lowers the RMSE AND catches at least as many hours >= 37.5 µg/m³ as w = 0 AND has no larger
 // false-alarm share, on at least MINROWS rows with MINHIGH high hours; otherwise its weight stays 0. Paste the printed weights
@@ -10,6 +10,7 @@
 //   SILAM: node scripts/fit_clim_blend.mjs data/history/silam data/history
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { dropSpikesHourKeys } from './obsqc.mjs';
 
 export const FIT = { thr: 37.5, minRows: 2000, minHigh: 50, step: 0.05 };
 const H = 3600e3;
@@ -37,6 +38,7 @@ async function main() {
   for (const f of await files(obsDir, /^a4t-\d{8}\.csv$/)) for (const r of parse(await fs.readFile(f, 'utf8'))) { const v = +r.pm25; if (r.pm25 !== '' && isFinite(v)) obs.set(`${r.station_id}|${r.hour_end_utc.slice(0, 13)}`, v); }
   for (const f of await files(obsDir, /^obs-\d{8}T\d{2}\.csv$/)) for (const r of parse(await fs.readFile(f, 'utf8'))) { const v = +r.obs_pm25, t = Date.parse(r.time_utc);
     if (r.obs_pm25 === '' || !isFinite(v) || !isFinite(t)) continue; const k = `${r.station_id}|${new Date(Math.round(t / H) * H).toISOString().slice(0, 13)}`; if (!obs.has(k)) obs.set(k, v); }
+  dropSpikesHourKeys(obs);   // instrument spikes kept in the logs (scripts/obsqc.mjs), as accuracy.mjs, perf.mjs and verify.mjs do: a real run never sees them
   const byLead = new Map();
   for (const f of await files(hist, /^climfc-\d{8}T\d{2}\.csv$/)) for (const r of parse(await fs.readFile(f, 'utf8'))) {
     const O = obs.get(`${r.station_id}|${r.valid_utc.slice(0, 13)}`), F = +r.forecast, C = +r.clim_mean; if (O == null || !isFinite(F) || !isFinite(C)) continue;

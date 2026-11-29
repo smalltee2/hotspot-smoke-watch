@@ -52,8 +52,8 @@ export function storeForecast(store, id, base, hours, jNow, now, par = PMNOW) {
 /** the daily check over the forecast log: Air4Thai hourly stations (the stations the pipeline nowcasts), leads <= maxLeadH, the
  *  published series without the nowcast (correctedPre, or correctedML in logs written before 28 Nov 2026, when the nowcast was
  *  logged only) and the same series moved as the CURRENT definition (par) would have moved it at that run: the error of the
- *  newest measured hour the run really had (the obs-*.csv logs list the hours each run saw first, with the value as first
- *  published), at most maxAgeH old on the run's hour, against the 1-h forecast an earlier run made for that hour; none at the
+ *  newest measured hour the run really had (the obs-*.csv logs list the hours each hour's first run saw first, with the value as
+ *  first published; hours a later run of the same clock hour saw first are written into the next hour's file), at most maxAgeH old on the run's hour, against the 1-h forecast an earlier run made for that hour; none at the
  *  stations in par.skip. Every row is rebuilt this way, also those logged with correctedNC, so a change of the definition is
  *  judged on the whole window at once (owner, 28 Nov 2026: the rebuild must match what a real run can do). */
 export async function pmNowCheck(histDir, dayEnd, obs, days = PMNOW.checkDays, since = 0, par = PMNOW) {

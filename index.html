@@ -1042,7 +1042,7 @@ function nowcast(vals){   // vals[0] = newest hour, vals[k] = k hours before it 
   const c=vals.slice(0,12); if(c.slice(0,3).filter(v=>v!=null).length<2) return null; const ok=c.filter(v=>v!=null), mx=Math.max(...ok);
   const w=Math.max(mx>0?Math.min(...ok)/mx:1,0.5); let s=0,n=0; c.forEach((v,k)=>{ if(v!=null){ s+=w**k*v; n+=w**k; } }); return s/n; }
 // a station's NowCast from its measured hours on the page's hour axis: reference monitors with hourly values only, the newest
-// measured hour at most 3 h old
+// measured hour ended less than 4 h ago
 function stNowcast(s){ if(!s?.monitor||s.avg24||!s.obsSeries||!P.data?.hours) return null; const O=s.obsSeries, H=P.data.hours;
   let j=O.length-1; while(j>=0&&O[j]==null) j--; if(j<0||Date.now()-H[j]>4*HR) return null;
   const v=nowcast(Array.from({length:12},(_,k)=>j-k>=0?O[j-k]:null)); return v==null?null:{v:Math.round(v*10)/10,t:H[j]}; }
@@ -2956,8 +2956,8 @@ function hereHTML(lat,lon,acc){
     <div class="act"><button class="btn" type="button" id="hereAdd">${T('Add as my point','เพิ่มเป็นจุดของฉัน')}</button></div>
     <div class="note" style="font-size:.68rem">${T('Your location stays on this device.','ตำแหน่งของคุณเก็บอยู่ในเครื่องนี้เท่านั้น')}</div></div>`;
 }
-// the readout sits in the side panel (below the map on phones), not in a map popup:
-// a popup makes Leaflet auto-pan, which fights the region lock and makes the map shake
+// the readout is a box fixed on the map (#hereBox, class mappop; since 28 Nov 2026, before that in the side panel), not a Leaflet
+// popup: a popup makes Leaflet auto-pan, which fights the region lock and makes the map shake
 function renderHereBox(){
   const box=$('hereBox'); if(!hereLL){box.hidden=true;return;}
   const inside=!map.options.maxBounds||map.options.maxBounds.contains([hereLL.lat,hereLL.lon]);
@@ -4967,7 +4967,8 @@ function renderLegend(){
 applyStaticLang(); if(!S.mode) $('modeChip').textContent=T('No data','ไม่มีข้อมูล');
 // labels read by screen readers on the redesign's phone controls follow the language too
 function relabelPhone(){ const g=$('sheetGrip'), c=$('legClose'); if(g) g.setAttribute('aria-label',document.body.dataset.sheet==='full'?T('Lower the panel','ย่อแผง'):T('Raise the panel','ขยายแผง'));
-  if(c){ c.setAttribute('aria-label',T('Close','ปิด')); c.title=T('Close','ปิด'); } }
+  if(c){ c.setAttribute('aria-label',T('Close','ปิด')); c.title=T('Close','ปิด'); }
+  const bs=$('btnSum'); if(bs) bs.title=T('Forecast summary: today, tomorrow and the next two days','สรุปพยากรณ์: วันนี้ พรุ่งนี้ และอีกสองวันถัดไป'); }   // the header button's hover text follows the language too
 relabelPhone();
 $('btnLang').onclick=()=>{ LANG=LANG==='th'?'en':'th'; store.set('hsw.lang',LANG); applyStaticLang(); chatRelabel(); S.saveRelabel?.(); relabelPhone(); initLegToggle.relabel?.(); initSideToggle.relabel?.(); refreshClickInfo();
   {const lb=document.querySelector('.locate-btn'); if(lb){lb.title=T('Show PM2.5 at my location','ดูค่าฝุ่นที่ตำแหน่งของฉัน'); lb.setAttribute('aria-label',lb.title);}} if(S.mode) setMode(S.mode); else $('modeChip').textContent=T('No data','ไม่มีข้อมูล');

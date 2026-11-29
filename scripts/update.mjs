@@ -96,7 +96,7 @@ const CFG = {
   // means): 48-h MSE −12 % [7, 17], sites beating persistence at 48 h 55 % → 87 %; 24 h unchanged; outside the belt nothing changes.
   blendBelt: { box: [97, 17.5, 105.5, 22.5], byLead: [[1, 0.97], [3, 0.94], [6, 0.89], [12, 0.78], [24, 0.74], [48, 0.65]] },
   // rain forecast, the PM2.5 way (scripts/radar.mjs rainDiag; page rainBlend): weights by lead (h) of the members blended with ECMWF on
-  // ln(R + 0.2): ECMWF read shiftH earlier (timing), ECMWF × the 72-h radar/ECMWF factor (amount), the radar of the same hour on the
+  // ln(R + 0.2): ECMWF read shiftH later (timing), ECMWF × the 72-h radar/ECMWF factor (amount), the radar of the same hour on the
   // latest observed day (diurnal persistence), and the radar nowcast (fitted weights replace the page's provisional ones; null = page
   // default). Fitted with scripts/fit_rain_blend.py on rainfc-*.csv against the gauge-adjusted radar, 15 Oct - 8 Nov 2026 (206k
   // station-leads, 15.6k wet hours), checked leaving one week out; a lead is kept only if it lowers the error, catches at least as
@@ -1065,7 +1065,7 @@ async function main() {
       o.corrM = corrM; o.fc24M = fc24M; nAdj++;
     });
     log(`ML correction applied at ${nAdj} hourly stations (weights ${JSON.stringify(state.ml.weights)})`);
-    // map: the stations' learned log-corrections r̂ = ln((corrM+1)/(corrA+1)) kriged to a 0.1° grid every 3 h out to 48 h;
+    // map: the stations' learned log-corrections r̂ = ln((corrM+1)/(corrA+1)) kriged to a 0.1° grid every 3 h out to MLCFG.applyMaxLeadH (24 h);
     // the page interpolates in space and time and applies (C+1)·e^r̂ − 1 on top of the assimilated, kriged map
     try {
       const fs_ = CFG.mlField, fnx = Math.round((g[2] - g[0]) / fs_) + 1, fny = Math.round((g[3] - g[1]) / fs_) + 1, leads = [], fields = [];
@@ -1257,7 +1257,12 @@ async function main() {
     if (JSON.stringify(nw) !== JSON.stringify(old)) { await fs.mkdir(path.dirname(sf), { recursive: true }); await fs.writeFile(sf, JSON.stringify(nw, null, 1)); log(`station list for the logs: ${Object.keys(nw.stations).length} stations (data/history/stations.json)`); }
   } catch (e) { log(`station list for the logs failed: ${e.message}`); }
   const newRun = await fs.access(path.join(hdir, `obs-${stamp}.csv`)).then(() => false, () => true);   // a second run in the same hour (backup cron, manual run) must not append the rows again
-  if (newRun) await appendCSV(path.join(hdir, `obs-${stamp}.csv`), 'time_utc,station_id,obs_pm25,cams_raw,cams_plus_inc', obsRows);
+  // The measurements a second run takes into the filters would never be logged (the next hour's first run finds them used already:
+  // on days with many runs after merges, 21–28 Nov 2026, a fifth to a third of the Air4Thai hours and up to half of the other
+  // stations' values were missing from obs-*.csv). They wait in the state (obsCarry, per model) and go into the next hour's file, whose
+  // run has them too, so the file still lists what its run had (the nowcast check, scripts/pmnow.mjs, reads it that way).
+  if (newRun) { await appendCSV(path.join(hdir, `obs-${stamp}.csv`), 'time_utc,station_id,obs_pm25,cams_raw,cams_plus_inc', [...(state.obsCarry || []), ...obsRows]); delete state.obsCarry; }
+  else if (obsRows.length) state.obsCarry = [...(state.obsCarry || []), ...obsRows].slice(-20000);
   // decisions of the neighbour spike and stuck-at-zero checks (scripts/obsqc.mjs), only the new ones of each run; CAMS run only (the SILAM run sees the same measurements)
   if (!SIL) await appendCSV(path.join(hdir, `qc-${stamp.slice(0, 8)}.csv`), 'issued_utc,station_id,rule,decision,hour_utc,value,base,neighbours', qcRows);
   // IQAir readings of this run (scripts/iqair.mjs), for the 7-day comparison in accuracy.mjs

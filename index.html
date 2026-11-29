@@ -568,6 +568,7 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
 .mappop .x:hover{border-color:var(--focus)}
 .mappop.herebox{border-bottom:1px solid var(--line)}
 .warnpop .wpsub{margin:0 0 6px;font-size:.82rem}.warnpop .wpinfo{margin-left:6px}
+.ncnow .pill{font-size:.7rem;padding:1px 7px}.ncadv{display:block;font-size:.78rem;color:var(--muted);margin-top:2px}.ncbox{margin:4px 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 .summary>div:has(#sWarn){display:none}   /* the warnings count is in the header strip now */
 [data-mode="public"] .summary>div:has(#sHot){border-right:0}
 @media (max-width:860px){.mappop{left:8px;right:8px;width:auto;top:8px;max-height:calc(100% - 96px)}}
@@ -1033,6 +1034,26 @@ const PCD = [
   {max:Infinity, key:'aq5', th:'มีผลต่อสุขภาพ', en:'Affects health'},
 ];
 const pcdBand = c => PCD.find(b => c <= b.max);
+// "now" at a reference monitor (owner, 29 Nov 2026): US EPA NowCast of the last 12 measured hours, weights w^k with w = min/max of
+// the 12 h, at least 0.5, so recent hours count more when the air changes fast. Shown beside the warnings, not used by them: the
+// warnings stay on the 24-h mean (the Thai standard). Tested on the 2023/24–2025/26 haze seasons: about as accurate as the 24-h
+// mean for the next hours, but it turns on when the air turns bad (median 0 h; the 24-h mean 12–18 h later).
+function nowcast(vals){   // vals[0] = newest hour, vals[k] = k hours before it (null = missing)
+  const c=vals.slice(0,12); if(c.slice(0,3).filter(v=>v!=null).length<2) return null; const ok=c.filter(v=>v!=null), mx=Math.max(...ok);
+  const w=Math.max(mx>0?Math.min(...ok)/mx:1,0.5); let s=0,n=0; c.forEach((v,k)=>{ if(v!=null){ s+=w**k*v; n+=w**k; } }); return s/n; }
+// a station's NowCast from its measured hours on the page's hour axis: reference monitors with hourly values only, the newest
+// measured hour at most 3 h old
+function stNowcast(s){ if(!s?.monitor||s.avg24||!s.obsSeries||!P.data?.hours) return null; const O=s.obsSeries, H=P.data.hours;
+  let j=O.length-1; while(j>=0&&O[j]==null) j--; if(j<0||Date.now()-H[j]>4*HR) return null;
+  const v=nowcast(Array.from({length:12},(_,k)=>j-k>=0?O[j-k]:null)); return v==null?null:{v:Math.round(v*10)/10,t:H[j]}; }
+// short advice for a level (the same as the legend's list)
+const PCD_ADV={aq1:['Outdoor activities as usual.','ทำกิจกรรมกลางแจ้งได้ตามปกติ'],aq2:['Outdoor activities as usual.','ทำกิจกรรมกลางแจ้งได้ตามปกติ'],
+  aq3:['Sensitive groups should cut down long, hard outdoor activity.','กลุ่มเสี่ยงควรลดกิจกรรมกลางแจ้งที่ใช้แรงนาน ๆ'],
+  aq4:['Spend less time outdoors; sensitive groups stay indoors or wear a mask.','ลดเวลาอยู่กลางแจ้ง กลุ่มเสี่ยงควรอยู่ในอาคารหรือใส่หน้ากาก'],
+  aq5:['Avoid outdoor activity; wear an N95 mask outside.','งดกิจกรรมกลางแจ้ง ใส่หน้ากาก N95 เมื่อออกนอกอาคาร']};
+const NC_TIP=()=>T('NowCast (US EPA): mean of the last 12 measured hours, the newest hours counting more when the air changes fast, so it shows the air now. Warnings use the 24-h mean (the Thai standard).','NowCast (US EPA): ค่าเฉลี่ย 12 ชม. ล่าสุดที่ให้น้ำหนักชั่วโมงล่าสุดมากขึ้นเมื่ออากาศเปลี่ยนเร็ว จึงบอกสภาพอากาศตอนนี้ ส่วนคำเตือนใช้ค่าเฉลี่ย 24 ชม. ตามมาตรฐานไทย');
+// the "now" line: value, level and advice
+function ncLine(n,adv=true){ const b=pcdBand(n.v); return `<span class="ncnow" title="${esc(NC_TIP())}"><b>${T('Now','ตอนนี้')}</b> ${fmtN(n.v)} µg/m³ <span class="pill" style="background:var(--${b.key});color:${b.key==='aq1'||b.key==='aq2'||b.key==='aq3'?'#1d2321':'#fff'}">${T(b.en,b.th)}</span>${adv?` <span class="ncadv">${T(...PCD_ADV[b.key])}</span>`:''}</span>`; }
 // Thai AQI (PCD, from 1 Jun 2023) and US AQI (EPA, PM2.5 breakpoints revised 2024), both defined on 24-h mean PM2.5
 const AQI_TH=[[0,15,0,25],[15.1,25,26,50],[25.1,37.5,51,100],[37.6,75,101,200]];   // above 75.1: 201+, extended at the 101–200 slope
 const AQI_US=[[0,9,0,50],[9.1,35.4,51,100],[35.5,55.4,101,150],[55.5,125.4,151,200],[125.5,225.4,201,300],[225.5,325.4,301,500]];
@@ -2923,6 +2944,7 @@ function hereHTML(lat,lon,acc){
       ${vSl!=null?`<tr><th>${T('At slider time','ณ เวลาที่เลือก')}</th><td class="num">${fmtN(vSl)} µg/m³</td></tr>`:''}
       ${(()=>{const w=wxAt(lat,lon,tNow); return w?`<tr><th>${T('Weather now','อากาศขณะนี้')}</th><td>${wxText(w)}</td></tr>`:'';})()}
       <tr class="dev-only"><th>${T('Fire smoke now','ควันไฟขณะนี้')}</th><td class="num">${fire>=0.1?fmtN(fire)+' µg/m³':T('none modelled','ไม่พบในแบบจำลอง')}</td></tr>
+      ${(n=>n&&dSt<=30?`<tr><th>${T('Measured now, nearest monitor','ค่าวัดตอนนี้ สถานีใกล้สุด')}</th><td>${ncLine(n)}</td></tr>`:'')(stNowcast(st))}
       <tr><th>${T('Nearest monitor','สถานีใกล้ที่สุด')}</th><td>${st?`${esc(stName(st))}<br>${fmtN(st.obs.v)} µg/m³${st.avg24?T(' (24-h avg)',' (เฉลี่ย 24 ชม.)'):''}, ${dSt.toFixed(0)} ${T('km','กม.')}`:'–'}</td></tr>
       ${accHereRow(lat,lon)}
       <tr><th>${T('Hotspots','จุดความร้อน')}</th><td class="num">${nHot} ${T('within 20 km','ในรัศมี 20 กม.')}${dHot<1e9?`, ${T('nearest','ใกล้สุด')} ${dHot.toFixed(1)} ${T('km','กม.')}`:''}</td></tr>
@@ -3882,6 +3904,7 @@ function drawStations(){
     const vc=s.monitor?v:lcScale(v);
     const icon=L.divIcon({className:'',html:`<div class="stmark" style="background:${pcdColor(vc)};${s.monitor?'':'opacity:.6'}"></div>`,iconSize:[12,12],iconAnchor:[6,6]});
     L.marker([s.lat,s.lon],{icon,keyboard:false}).bindTooltip(()=>`<b>${esc(stName(s))}</b>${s.provider?` · ${esc(s.provider)}${s.hourly?T(' (hourly)',' (รายชั่วโมง)'):''}`:''}<br>`+
+      ((n=>n?ncLine(n,false)+'<br>':'')(stNowcast(s)))+
       (s.obs?`${s.avg24?T('Measured 24-h average','ค่าเฉลี่ย 24 ชม. ที่วัดได้'):T('Measured','ค่าตรวจวัด')} ${fmtN(s.obs.v)} µg/m³ ${T('at','เมื่อ')} ${fmtT(s.obs.t)}<br>`:T('No recent reading','ไม่มีค่าตรวจวัดล่าสุด')+'<br>')+(s.obs24?`${T('24-h mean','เฉลี่ย 24 ชม.')} ${fmtN(s.obs24.v)} µg/m³ (${s.obs24.n}/24 ${T('h','ชม.')}${s.obs24.valid?'':T(', incomplete',', ไม่ครบ')}) · ${T('Thai AQI','AQI ไทย')} ${aqiTH(s.obs24.v)} · ${T('US AQI','AQI สหรัฐฯ')} ${aqiUS(s.obs24.v)}<br>`:'')+
       (f!=null?`${T('Forecast','พยากรณ์')} ${fmtN(f)} µg/m³ ${T('at slider time','ณ เวลาที่เลือก')}`:'')+(!s.monitor&&s.obs&&lcScale(s.obs.v)!==s.obs.v?`<br>${T('Low-cost sensor; on the reference scale','เซ็นเซอร์ราคาประหยัด; เทียบสเกลสถานีอ้างอิง')} ≈ ${fmtN(lcScale(s.obs.v))} µg/m³`:'')+(s.bias!=null&&!PUBLIC?`<br>CAMS ×${Math.exp(s.bias).toFixed(2)} ${T('at this station','ที่สถานีนี้')}`:''))
       .on('click',()=>focusStation(s.id)).addTo(stationLayer);
@@ -3916,7 +3939,8 @@ function focusStation(id){
   const line=a=>a.map((v,i)=>`${i?'L':'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
   const lines=[15,25,37.5,75].filter(l=>l<max).map((l,k)=>`<line x1="${pad}" x2="${W-6}" y1="${Y(l)}" y2="${Y(l)}" stroke="var(--${PCD[k].key})" stroke-dasharray="3 3"/><text x="${pad-4}" y="${Y(l)+3}" text-anchor="end" font-size="8" fill="var(--muted)">${l}</text>`).join('');
   const oi=s.obs?idxIn(H,Math.round(s.obs.t/HR)*HR):-1;
-  $('townDetail').innerHTML=`<h3>${esc(stName(s))}: ${T('PM₂.₅ forecast','พยากรณ์ PM₂.₅')}</h3><div class="tablewrap"><svg viewBox="0 0 ${W} ${Ht}" width="100%" role="img" aria-label="PM2.5 forecast at ${esc(s.name)}">
+  const ncS=stNowcast(s);
+  $('townDetail').innerHTML=`<h3>${esc(stName(s))}: ${T('PM₂.₅ forecast','พยากรณ์ PM₂.₅')}</h3>${ncS?`<p class="ncbox">${ncLine(ncS)} <span class="note">(NowCast, ${T('to','ถึง')} ${fmtT(ncS.t)})</span></p>`:''}<div class="tablewrap"><svg viewBox="0 0 ${W} ${Ht}" width="100%" role="img" aria-label="PM2.5 forecast at ${esc(s.name)}">
     <rect width="${W}" height="${Ht}" fill="var(--panel)"/>${lines}
     ${PUBLIC?'':`<path d="${line(r)}" fill="none" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="2 2"/>`}
     <path d="${line(c)}" fill="none" stroke="var(--ember)" stroke-width="1.8"/>

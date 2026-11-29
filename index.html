@@ -4131,13 +4131,18 @@ function warnSumText(pth){ if(!(S.recep.some(r=>r.stT)||S.sim)||!warnedAreas().r
 // ---- quick strip in the header (owner, 28 Nov 2026): PM2.5 at my location, the warnings and the forecast summary, where
 // visitors see them first; the warnings chip opens the warnings list, the location chip asks for the location once
 const QS_LOC='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>';
+// the rule in a few lines, for the warnings chip's tooltip (owner, 29 Nov 2026)
+const QS_WARN_TIP=(open=true)=>T(`Warnings, counted by district. Rule: ${WARN_RULE0()} (37.5 is the Thai 24-h standard), now or in the forecast for the next 3 days.\n`+
+  `• Measured above the standard: a monitoring station in the district measured a 24-h mean above 37.5 µg/m³\n• Forecast to exceed, whole area: the district's forecast meets the rule\n• Forecast to exceed at some places: a town or station in it does`+(open?'\nClick to see the list.':''),
+  `คำเตือนนับเป็นอำเภอ เกณฑ์: ${WARN_RULE0()} (37.5 คือมาตรฐานค่าเฉลี่ย 24 ชม. ของไทย) ทั้งค่าที่วัดได้ตอนนี้และพยากรณ์ 3 วันข้างหน้า\n`+
+  `• วัดได้เกินมาตรฐานแล้ว: สถานีในอำเภอวัดค่าเฉลี่ย 24 ชม. ได้เกิน 37.5 µg/m³\n• พยากรณ์ว่าจะเกินทั้งพื้นที่: พยากรณ์เฉลี่ยทั้งอำเภอเข้าเกณฑ์\n• พยากรณ์ว่าจะเกินบางจุด: เมืองหรือสถานีในอำเภอเข้าเกณฑ์`+(open?'\nคลิกเพื่อดูรายการ':''));
 function renderQStrip(){ const box=$('qsDyn'); if(!box) return; if(!P.data?.grid){ box.innerHTML=''; return; }
   const tNow=Math.floor(Date.now()/HR)*HR, v=hereLL?totalAt(hereLL.lat,hereLL.lon,tNow):null;
   const here=v!=null?`<button type="button" class="qs-it qs-here" id="qsHere" title="${T('PM2.5 at my location now (forecast map); tap for details','ค่าฝุ่นที่ตำแหน่งของฉันขณะนี้ (จากแผนที่พยากรณ์) แตะเพื่อดูรายละเอียด')}">${QS_LOC}<span class="qs-k">${T('My location','ที่ฉัน')}</span><b class="num">${fmtN(v)}</b><small>µg/m³</small>${pill(v)}<span class="qs-dot" style="background:${bandFor(v).color}" aria-label="${esc(bandFor(v).en)}"></span></button>`
     :`<button type="button" class="qs-it qs-here" id="qsHere" title="${T('Show PM2.5 at my location','ดูค่าฝุ่นที่ตำแหน่งของฉัน')}">${QS_LOC}<span class="qs-l">${T('PM2.5 at my location','ค่าฝุ่นที่ตำแหน่งของฉัน')}</span><span class="qs-s">${T('My PM2.5','ฝุ่นที่ฉัน')}</span></button>`;
   const ok=S.recep.some(r=>r.stT)||S.sim, C=ok?warnCounts(null):null;
-  const warn=!C?'':C.n?`<button type="button" class="qs-it qs-warn ${C.top}" id="qsWarn" title="${T('Open the list of warnings','เปิดรายการคำเตือน')}">${bellHtml(C.top,'')}<span>${T('Warnings','คำเตือน')} <b class="qs-l">${warnHead(C)}</b><b class="qs-s">${C.nD?T(`${C.nD} district${C.nD===1?'':'s'}`,`${C.nD} อำเภอ`):C.n}</b></span></button>`
-    :`<span class="qs-it qs-ok">${T('No warnings','ไม่มีคำเตือน')}</span>`;
+  const warn=!C?'':C.n?`<button type="button" class="qs-it qs-warn ${C.top}" id="qsWarn" title="${esc(QS_WARN_TIP())}">${bellHtml(C.top,'')}<span>${T('Warnings','คำเตือน')} <b class="qs-l">${warnHead(C)}</b><b class="qs-s">${C.nD?T(`${C.nD} district${C.nD===1?'':'s'}`,`${C.nD} อำเภอ`):C.n}</b></span></button>`
+    :`<span class="qs-it qs-ok" title="${esc(QS_WARN_TIP(false))}">${T('No warnings','ไม่มีคำเตือน')}</span>`;
   box.innerHTML=here+warn;
   $('qsHere').onclick=()=>{ if(hereLL) openHere(); else document.querySelector('.locate-btn')?.click(); };
   if($('qsWarn')) $('qsWarn').onclick=openWarnTowns; }

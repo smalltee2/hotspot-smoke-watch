@@ -1,7 +1,7 @@
 // Unit tests of the climatology-blend fit: node --test scripts/fit_clim_blend.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blend, fitLead, FIT } from './fit_clim_blend.mjs';
+import { blend, fitLead, lodoLead, FIT } from './fit_clim_blend.mjs';
 
 test('blend in log space: w = 0 keeps the forecast, w = 1 gives the climatology, between is geometric', () => {
   assert.ok(Math.abs(blend(80, 20, 0) - 80) < 1e-9); assert.ok(Math.abs(blend(80, 20, 1) - 20) < 1e-9);
@@ -19,4 +19,13 @@ test('a pull that would miss high hours is refused; too few rows keep 0', () => 
   assert.equal(fitLead(rows).w, 0);
   const few = Array.from({ length: 100 }, () => [60, 15, 15]); const r = fitLead(few);
   assert.equal(r.decided, false); assert.equal(r.w, 0); assert.ok(FIT.minRows > 100);
+});
+test('leave-one-day-out: a pull that holds on every day passes; one that only fits a single odd day fails; too few days fail', () => {
+  const rows = []; for (let d = 0; d < 10; d++) { const day = `2026-11-${10 + d}`;
+    for (let i = 0; i < 300; i++) rows.push([60, 15, 15, day]); for (let i = 0; i < 20; i++) rows.push([90, 20, 80, day]); }
+  const r = lodoLead(rows); assert.ok(r.enough); assert.ok(r.pass); assert.ok(r.oos.rmse < r.base.rmse); assert.ok(r.oos.hit >= r.base.hit);
+  const odd = []; for (let d = 0; d < 10; d++) { const day = `2026-11-${10 + d}`;
+    for (let i = 0; i < 300; i++) odd.push(d === 0 ? [60, 15, 15, day] : [20, 20, 20, day]); for (let i = 0; i < 20; i++) odd.push(d === 0 ? [90, 20, 80, day] : [45, 10, 50, day]); }
+  assert.equal(lodoLead(odd).pass, false);
+  assert.equal(lodoLead(rows.filter(x => x[3] < '2026-11-13')).enough, false);
 });

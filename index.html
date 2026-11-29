@@ -1051,6 +1051,7 @@ const PCD_ADV={aq1:['Outdoor activities as usual.','ทำกิจกรรม�
   aq3:['Sensitive groups should cut down long, hard outdoor activity.','กลุ่มเสี่ยงควรลดกิจกรรมกลางแจ้งที่ใช้แรงนาน ๆ'],
   aq4:['Spend less time outdoors; sensitive groups stay indoors or wear a mask.','ลดเวลาอยู่กลางแจ้ง กลุ่มเสี่ยงควรอยู่ในอาคารหรือใส่หน้ากาก'],
   aq5:['Avoid outdoor activity; wear an N95 mask outside.','งดกิจกรรมกลางแจ้ง ใส่หน้ากาก N95 เมื่อออกนอกอาคาร']};
+const NC_NEAR_KM=20;
 const NC_TIP=()=>T('NowCast (US EPA): mean of the last 12 measured hours, the newest hours counting more when the air changes fast, so it shows the air now. Warnings use the 24-h mean (the Thai standard).','NowCast (US EPA): ค่าเฉลี่ย 12 ชม. ล่าสุดที่ให้น้ำหนักชั่วโมงล่าสุดมากขึ้นเมื่ออากาศเปลี่ยนเร็ว จึงบอกสภาพอากาศตอนนี้ ส่วนคำเตือนใช้ค่าเฉลี่ย 24 ชม. ตามมาตรฐานไทย');
 // the "now" line: value, level and advice
 function ncLine(n,adv=true){ const b=pcdBand(n.v); return `<span class="ncnow" title="${esc(NC_TIP())}"><b>${T('Now','ตอนนี้')}</b> ${fmtN(n.v)} µg/m³ <span class="pill" style="background:var(--${b.key});color:${b.key==='aq1'||b.key==='aq2'||b.key==='aq3'?'#1d2321':'#fff'}">${T(b.en,b.th)}</span>${adv?` <span class="ncadv">${T(...PCD_ADV[b.key])}</span>`:''}</span>`; }
@@ -2944,7 +2945,9 @@ function hereHTML(lat,lon,acc){
       ${vSl!=null?`<tr><th>${T('At slider time','ณ เวลาที่เลือก')}</th><td class="num">${fmtN(vSl)} µg/m³</td></tr>`:''}
       ${(()=>{const w=wxAt(lat,lon,tNow); return w?`<tr><th>${T('Weather now','อากาศขณะนี้')}</th><td>${wxText(w)}</td></tr>`:'';})()}
       <tr class="dev-only"><th>${T('Fire smoke now','ควันไฟขณะนี้')}</th><td class="num">${fire>=0.1?fmtN(fire)+' µg/m³':T('none modelled','ไม่พบในแบบจำลอง')}</td></tr>
-      ${(n=>n&&dSt<=30?`<tr><th>${T('Measured now, nearest monitor','ค่าวัดตอนนี้ สถานีใกล้สุด')}</th><td>${ncLine(n)}</td></tr>`:'')(stNowcast(st))}
+      ${/* the nearest monitor's "now" only within NC_NEAR_KM (owner, 29 Nov 2026): tested 24 Oct – 28 Nov 2026 with each Air4Thai hourly
+         station left out, the nearest other station's NowCast beat the map on every score (high hours caught, false-alarm share,
+         RMSE) within 20 km; at 20–30 km it was no better (the next 6 h: CSI 0.086 vs the map's 0.150) */''}${(n=>n&&dSt<=NC_NEAR_KM?`<tr><th>${T('Measured now, nearest monitor','ค่าวัดตอนนี้ สถานีใกล้สุด')}</th><td>${ncLine(n)}</td></tr>`:'')(stNowcast(st))}
       <tr><th>${T('Nearest monitor','สถานีใกล้ที่สุด')}</th><td>${st?`${esc(stName(st))}<br>${fmtN(st.obs.v)} µg/m³${st.avg24?T(' (24-h avg)',' (เฉลี่ย 24 ชม.)'):''}, ${dSt.toFixed(0)} ${T('km','กม.')}`:'–'}</td></tr>
       ${accHereRow(lat,lon)}
       <tr><th>${T('Hotspots','จุดความร้อน')}</th><td class="num">${nHot} ${T('within 20 km','ในรัศมี 20 กม.')}${dHot<1e9?`, ${T('nearest','ใกล้สุด')} ${dHot.toFixed(1)} ${T('km','กม.')}`:''}</td></tr>

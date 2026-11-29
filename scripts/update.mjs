@@ -1256,7 +1256,13 @@ async function main() {
   if (!SIL) try { const sf = path.join(DATA, 'history', 'stations.json'), old = await readJSON(sf, null), nw = mergeStations(old, stations, thaiDate(now));
     if (JSON.stringify(nw) !== JSON.stringify(old)) { await fs.mkdir(path.dirname(sf), { recursive: true }); await fs.writeFile(sf, JSON.stringify(nw, null, 1)); log(`station list for the logs: ${Object.keys(nw.stations).length} stations (data/history/stations.json)`); }
   } catch (e) { log(`station list for the logs failed: ${e.message}`); }
-  const newRun = await fs.access(path.join(hdir, `obs-${stamp}.csv`)).then(() => false, () => true);   // a second run in the same hour (backup cron, manual run) must not append the rows again
+  // Which run writes the hour's logs (owner, 29 Nov 2026): the first run at minute 40 or later. The hourly run starts at :40 (external
+  // cron), when Air4Thai's newest hour is in and the nowcast covers most stations; a run before :40 (a push, a late backup run) had
+  // the nowcast at almost no station, so its forecast is not the one the public sees for that hour. Such a run writes no log; its
+  // measurements wait in obsCarry like a second run's. A second run in the same hour must not append the rows again either.
+  const logSlot = new Date(now).getUTCMinutes() >= 40;
+  const newRun = logSlot && await fs.access(path.join(hdir, `obs-${stamp}.csv`)).then(() => false, () => true);
+  if (!logSlot) log(`run before minute 40: no logs for ${stamp} (the run at :40 writes them); its measurements are carried to the next obs log`);
   // The measurements a second run takes into the filters would never be logged (the next hour's first run finds them used already:
   // on days with many runs after merges, 21–28 Nov 2026, a fifth to a third of the Air4Thai hours and up to half of the other
   // stations' values were missing from obs-*.csv). They wait in the state (obsCarry, per model) and go into the next hour's file, whose
@@ -1283,8 +1289,8 @@ async function main() {
       ...(() => { const i = stIndex.get(s.id), f = feats(stations[i], i, j); return FEAT_COLS.map(k => f[k] === '' || f[k] == null ? '' : (typeof f[k] === 'number' ? +f[k].toFixed(3) : f[k])); })(), s.monitor ? 1 : 0,
       corr1Of.get(s.id)?.[j] ?? '', corr2Of.get(s.id)?.[j] ?? '', preOf.get(s.id)?.[j] ?? '', ncOf.get(s.id)?.[j] ?? '']); }   // the live correction and the candidate v2, whichever is published (correctedML); the series without / with the nowcast
   const fcstFile = path.join(hdir, `fcst-${stamp}.csv`);   // one file per issue hour: a second run in the same hour must not double-count it
-  if (await fs.access(fcstFile).then(() => false, () => true)) await appendCSV(fcstFile, 'issued_utc,valid_utc,station_id,lead_h,cams_raw,corrected,cams24,corr24,blend24,obs_basis,correctedA,blend24A,correctedML,blend24ML,' + FEAT_COLS.join(',') + ',monitor,correctedML1,correctedML2,correctedPre,correctedNC', fRows);
-  else log(`forecast log for ${stamp} already written this hour`);
+  if (logSlot && await fs.access(fcstFile).then(() => false, () => true)) await appendCSV(fcstFile, 'issued_utc,valid_utc,station_id,lead_h,cams_raw,corrected,cams24,corr24,blend24,obs_basis,correctedA,blend24A,correctedML,blend24ML,' + FEAT_COLS.join(',') + ',monitor,correctedML1,correctedML2,correctedPre,correctedNC', fRows);
+  else if (logSlot) log(`forecast log for ${stamp} already written this hour`);
   // long-lead forecasts beside the station climatology, to fit CFG.climBlend (scripts/fit_clim_blend.mjs): the published hourly
   // forecast F and the climatological mean and 90th percentile of the station for the valid month and hour; every 3 h
   if (newRun && new Date(now).getUTCHours() % 3 === 0) {

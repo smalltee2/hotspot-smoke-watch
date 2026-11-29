@@ -2,7 +2,7 @@ name: Hourly update
 
 on:
   schedule:
-    - cron: '37 */3 * * *'   # backup only; the hourly trigger is an external cron (cron-job.org → workflow_dispatch at :07)
+    - cron: '52 */3 * * *'   # backup only, after the main run; the hourly trigger is an external cron (cron-job.org → workflow_dispatch at :40, when Air4Thai has published the hour that just ended; owner, 29 Nov 2026)
   workflow_dispatch: {}    # "Run workflow" button for manual runs
   push:
     branches: [main]

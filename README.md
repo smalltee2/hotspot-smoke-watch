@@ -54,7 +54,7 @@ Hourly PM2.5 warning page for Northern Thailand and mainland Southeast Asia.
 
 | Part | Where | What |
 |---|---|---|
-| `scripts/silam.py`, `scripts/ecmwf_pr.py` | GitHub Actions, hourly (started by an external cron at :07; a schedule every 3 h at :37 is the backup) | a new SILAM run (NetCDF-4) and ECMWF open-data rain (GRIB2), when one is out; kept on the `history` branch |
+| `scripts/silam.py`, `scripts/ecmwf_pr.py` | GitHub Actions, hourly (started by an external cron at :40, after Air4Thai has published the hour that just ended; a schedule every 3 h at :52 is the backup) | a new SILAM run (NetCDF-4) and ECMWF open-data rain (GRIB2), when one is out; kept on the `history` branch |
 | `scripts/update.mjs` | same job | stations (Air4Thai hourly, the BMA feed, OpenAQ), CAMS, ECMWF meteorology, radar / PARDIG / GSMaP / ThaiWater gauges, FIRMS → spike, neighbour-spike and stuck-sensor checks → fire-emission assimilation → Kalman filters → ML correction v1 (v2 candidate logged) → nowcast (logged; published while its check passes) → regression-kriging map and ML map field → `data/latest.json` and the logs |
 | `scripts/verify.mjs` | same job | RMSE / bias / r by lead time → `data/verify.json` |
 | `scripts/silam_chain.mjs` | same job | `update.mjs` again with SILAM in the place of CAMS → `data/silam/`, `data/history/silam/` |

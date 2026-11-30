@@ -21,7 +21,7 @@ import { updateRadar, scoreRadar, mergeRadarIntoMet, nowcast as radarNowcast, we
 import { updateGsmap, mergeIntoMet, webRain, GSCFG } from './gsmap.mjs';
 import { fetchGauges, scoreGauges, gsmapAt, rainFactor } from './thaiwater.mjs';
 import { updatePardig, obsRain } from './pardig.mjs';
-import { dropSpikes, isSpike, resetAfterSpikes, neighbourSpikes, stuckNow, STUCK } from './obsqc.mjs';
+import { dropSpikes, isSpike, latestCheck, resetAfterSpikes, neighbourSpikes, stuckNow, STUCK, SPIKE } from './obsqc.mjs';
 import { ENG2, ML2, NAMES2, loadObsHourly, rows2From, predict2, pmHighCheck, setClimatology, climFeatures } from './ml2.mjs';
 import { climActive, climBlendSeries } from './climblend.mjs';
 import { loadSilam, seriesAt } from './silam.mjs';
@@ -514,18 +514,26 @@ async function main() {
   // IQAir real-time AQI at Thai and neighbouring cities (page layer "compared with IQAir"): CAMS run only, 9 cities each hour in
   // groups of 5 a minute apart (free plan), so it runs beside the next steps and is awaited before the outputs
   const iqairP = !SIL && process.env.IQAIR_API_KEY ? updateIqair(state, now, process.env.IQAIR_API_KEY, log).catch(() => 0) : Promise.resolve(0);
-  const spikeLatest = [];
+  const spikeLatest = [], pendLog = [];
   stations.forEach(s => {
     const o = obs.get(s.id); if (!o || now - o.t > CFG.obsMaxAgeH * HOUR || o.v < 0 || o.v > 1500) return;
     // stations that give only their latest value (OpenAQ, the BMA feed): the same spike rule against their last hours (27 Nov 2026;
     // on the Oct–Nov 2026 logs, 134,452 OpenAQ station-hours, it drops the 5 values above 300 µg/m³ and nothing else)
-    if (!s.hourly && isSpike(state.obsHist[s.id], Math.round(o.t / HOUR) * HOUR, o.v)) { spikeDrops.push({ id: s.id, t: o.t }); held.set(s.id, { t: o.t, v: o.v }); spikeLatest.push(`${s.id} ${new Date(o.t).toISOString().slice(0, 13)}Z ${o.v}`); return; }
+    if (!s.hourly) { const hk = Math.round(o.t / HOUR) * HOUR, P = (state.obsPending ||= {}), r = latestCheck(state.obsHist[s.id], P[s.id] || null, hk, o.v);
+      // a high value with nothing before it waits for the next hour (obsqc.mjs latestCheck, 30 Nov 2026); a confirmed one joins the history
+      if (r.confirmed) { const Hc = (state.obsHist[s.id] ||= []); if (!Hc.some(([t]) => t === r.confirmed.t)) { Hc.push([r.confirmed.t, r1(r.confirmed.v)]); Hc.sort((a, b) => a[0] - b[0]); } pendLog.push(`${s.id} ${new Date(r.confirmed.t).toISOString().slice(0, 13)}Z ${r.confirmed.v} confirmed`); delete P[s.id]; }
+      if (r.rejected) { pendLog.push(`${s.id} ${new Date(r.rejected.t).toISOString().slice(0, 13)}Z ${r.rejected.v} dropped`); delete P[s.id]; }
+      if (r.action === 'hold') { if (!P[s.id]) { P[s.id] = { t: hk, v: o.v }; pendLog.push(`${s.id} ${new Date(hk).toISOString().slice(0, 13)}Z ${o.v} held`); } held.set(s.id, { t: o.t, v: o.v }); return; }
+      if (r.action === 'drop') { spikeDrops.push({ id: s.id, t: o.t }); held.set(s.id, { t: o.t, v: o.v }); spikeLatest.push(`${s.id} ${new Date(o.t).toISOString().slice(0, 13)}Z ${o.v}`); return; } }
     s.obs = o;
     if (s.hourly) { state.obsHist[s.id] = (a4tH.get(s.id) || []).filter(([t]) => t > now - 50 * HOUR).map(([t, v]) => [t, r1(v)]); return; }
     const hk = Math.round(o.t / HOUR) * HOUR, H = (state.obsHist[s.id] ||= []);
     if (!H.some(([t]) => t === hk)) H.push([hk, r1(o.v)]);
   });
   if (spikeLatest.length) log(`latest values: spike check dropped ${spikeLatest.length} value(s): ${spikeLatest.join(', ')}`);
+  { const P = state.obsPending || {};   // held values whose station sent nothing newer within SPIKE.backH hours: dropped
+    for (const [id, p] of Object.entries(P)) if (now - p.t > (SPIKE.backH + 1) * HOUR) { pendLog.push(`${id} ${new Date(p.t).toISOString().slice(0, 13)}Z ${p.v} dropped (no next value)`); delete P[id]; }
+    if (pendLog.length) log(`latest values above ${SPIKE.min} with nothing before them: ${pendLog.join(', ')}`); }
   for (const id of Object.keys(state.obsHist)) { state.obsHist[id] = state.obsHist[id].filter(([t]) => t > now - 50 * HOUR); if (!state.obsHist[id].length) delete state.obsHist[id]; }
   // stuck-at-zero sensors (scripts/obsqc.mjs, 28 Nov 2026), on the raw values of every station with hourly values: the reading goes
   // to `held` (the page shows it as unconfirmed) and s.obs is removed, so the Kalman filters, the map correction and the page's

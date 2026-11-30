@@ -51,6 +51,24 @@ export function isSpike(recent, t, v, par = SPIKE) {
   return mx > -Infinity && v > par.min && v > par.ratio * mx;
 }
 
+/** Latest-only stations (27 Nov rule above, extended 30 Nov 2026, owner's decision): a value above SPIKE.min with no value in the
+ *  SPIKE.backH hours before it cannot be judged by isSpike, so it is held (pending) until the station's next hour decides:
+ *  kept when that next value is at least 1/SPIKE.ratio of it, dropped when it falls below that or when no value follows within
+ *  SPIKE.backH hours. Case: AirGradient 1236013 (Lampang) reported 892.7 µg/m³ on 30 Nov 01Z after days of silence and then went
+ *  silent; its filter took a bias of +3.88 (×48) and its station forecast stood at 150–350 µg/m³ against CAMS 5–9.
+ *  recent: [[t, v], …] kept hours; pending: {t, v} or null; returns { action: 'keep' | 'drop' | 'hold', confirmed, rejected }
+ *  (confirmed / rejected: the pending value decided now, or null). */
+export function latestCheck(recent, pending, t, v, par = SPIKE) {
+  let confirmed = null, rejected = null, rec = recent || [];
+  if (pending && pending.t < t) {
+    if (t - pending.t <= par.backH * HOUR && v >= pending.v / par.ratio) { confirmed = pending; rec = [...rec, [pending.t, pending.v]]; }
+    else rejected = pending;
+  } else if (pending && pending.t >= t) return { action: 'hold', confirmed, rejected };   // the same (or an older) reading again
+  if (isSpike(rec, t, v, par)) return { action: 'drop', confirmed, rejected };
+  if (v > par.min && !rec.some(([tt]) => tt < t && tt >= t - par.backH * HOUR)) return { action: 'hold', confirmed, rejected };
+  return { action: 'keep', confirmed, rejected };
+}
+
 /** Spikes whose hour a bias filter already took in: the filter holds the wrong value until it expires (a4t:19t, 25–27 Nov 2026:
  *  about 46 h of forecasts at 30–87 µg/m³ against CAMS 5–13). dropped: [{id, t}], seen: state object (key -> time first seen,
  *  so each spike is handled once), filters: [{id: {t, ...}}, ...]. Deletes the station's entry in every filter when any of them

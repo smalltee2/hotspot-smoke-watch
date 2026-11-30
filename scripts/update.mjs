@@ -6,9 +6,10 @@
 //   data/latest.json   – what the web page reads
 //   data/state.json    – Kalman filter state, station list, cached CAMS forecast
 //   data/static/elev.json – terrain elevation grid (built once)
-//   data/met.json      – ECMWF IFS HRES meteorology on nested grids (refreshed every 6 h)
+//   data/met.json      – ECMWF IFS HRES meteorology on nested grids (refreshed every 12 h, CFG.met.refreshH)
 //   data/history/YYYY-MM/obs-YYYYMMDDTHH.csv, fcst-YYYYMMDDTHH.csv – for verification (committed)
-//   latest/met/state/runlog/verify JSON are published to GitHub Pages and carried between runs in the Actions cache, not committed
+//   none of latest/met/state/runlog/verify JSON is committed: latest, runlog and verify are published with the site (met.json as its
+//   compact copy met-web.json; state.json is not published), and latest, met, state and verify are carried between runs in the Actions cache
 import fs from 'node:fs/promises';
 import { mergeStations } from './stationlist.mjs';
 import { PMNOW, errNow, nowcastSeries, storeForecast, pmNowCheck } from './pmnow.mjs';
@@ -443,19 +444,19 @@ async function main() {
         times = SILRUN.times; series = pts.map(([la, lo]) => seriesAt(SILRUN, la, lo));
       } else ({ times, series } = await camsSeries(pts));
       state.cams = { at: now, times, stIds, gridKey, st: series.slice(0, stations.length), grid: series.slice(stations.length) };
-      log(`CAMS refreshed: ${pts.length} points × ${times.length} h`);
+      log(`${SIL ? 'SILAM loaded' : 'CAMS refreshed'}: ${pts.length} points × ${times.length} h`);
     } catch (e) {
-      log(`CAMS refresh failed: ${e.message}`);
+      log(`${SIL ? 'SILAM load' : 'CAMS refresh'} failed: ${e.message}`);
       const prevOK = state.cams && state.cams.gridKey === gridKey;
       if (prevOK && state.cams.stIds !== stIds && state.prevStations && state.prevStations.map(s => s.id).join(',') === state.cams.stIds) {
         stations = state.stations = state.prevStations; state.stationsAt = now - (CFG.stationRefreshH - CFG.a4t.retryH) * HOUR; state.a4tTried = now;   // go back to the list the old forecast matches; retry in retryH hours, not every hour (a rate-limited CAMS refetch would otherwise repeat hourly)
-        log('using the previous CAMS forecast and the previous station list');
+        log(`using the previous ${SIL ? 'SILAM' : 'CAMS'} forecast and the previous station list`);
       } else if (!prevOK || state.cams.stIds !== stIds) throw e;   // cannot continue without a forecast for these stations
-      else log('using the previous CAMS forecast');
+      else log(`using the previous ${SIL ? 'SILAM' : 'CAMS'} forecast`);
     }
   }
   const C = state.cams;
-  if (C.times[C.times.length - 1] < Math.floor(now / HOUR) * HOUR + 24 * HOUR) throw new Error(`CAMS forecast too old (ends ${new Date(C.times[C.times.length - 1]).toISOString()})`);
+  if (C.times[C.times.length - 1] < Math.floor(now / HOUR) * HOUR + 24 * HOUR) throw new Error(`${SIL ? 'SILAM' : 'CAMS'} forecast too old (ends ${new Date(C.times[C.times.length - 1]).toISOString()})`);
 
   // 3a. observations (no correction yet: the fire assimilation runs first, and the corrections are then fitted to what it leaves)
   const obs = await oaqLatest(stations.filter(s => !s.hourly && !s.feed24));

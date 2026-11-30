@@ -96,26 +96,34 @@ export function scoreRows(rows, obs, tEnd, isMonitor = () => true, out = new Map
   return out;
 }
 
-// IQAir comparison (page layer "AQI compared with IQAir"): our forecast for the hour of each IQAir reading (issued 1 h before,
-// correctedML / correctedA) at the nearest of our forecast points within IQ_KM (any station: reference monitor or low-cost sensor),
+// IQAir comparison (page layer "AQI compared with IQAir"): our published forecast for the hour of each IQAir reading (issued 1 h
+// before: correctedNC, else correctedML / correctedA) at the nearest reference monitor within IQ_KM, or, where there is none, the
+// nearest low-cost sensor that passes its neighbour check (since 1 Dec 2026: the nearest point of any kind picked AirGradient
+// 1236013 for Lampang, whose station forecast stood at up to 164 µg/m³ after a faulty 892.7 reading, and the city showed 0 %),
 // scored against IQAir's real-time city AQI turned back into µg/m³, with the same sums as above (Thai concentration bands): how often
 // SEA-HAF falls in the same band as IQAir and how far apart they are. IQAir is the reference here, not the measurements.
+// Where the point is a monitor, the same hours are also scored against its measurement (ref: IQAir vs the monitor, seaObs: SEA-HAF
+// vs the monitor), so the page can show how far IQAir itself is from the monitor: on 24 Nov – 1 Dec 2026 IQAir's city value was
+// 3.8 µg/m³ below the nearest Air4Thai monitor with an RMSE of 9.9 (mean 19.5), which caps any "accuracy against IQAir".
 export const IQ_KM = 15;
 const AQI_US = [[0, 9, 0, 50], [9.1, 35.4, 51, 100], [35.5, 55.4, 101, 150], [55.5, 125.4, 151, 200], [125.5, 225.4, 201, 300], [225.5, 325.4, 301, 500]];
 /** US AQI (EPA 2024) -> PM2.5 µg/m³, the middle of the concentrations that give it */
 export function usAqiToPm(a) { if (!(a >= 0)) return null; for (const [cl, ch, il, ih] of AQI_US) if (a <= ih) return +(cl + (ch - cl) * (a - il) / (ih - il)).toFixed(1); return 325.4; }
 const kmBetween = (a, b, c, d) => { const p = Math.PI / 180, x = (d - b) * p * Math.cos((a + c) / 2 * p), y = (c - a) * p; return 6371 * Math.hypot(x, y); };
-/** iq: iqair log rows; fc1: Map id|hour -> our 1-h forecast; points: [{id, lat, lon}] (our stations); t0..tEnd: window
- *  -> [{id, name, lat, lon, station, km, sea: sums of SEA-HAF against IQAir}] */
-export function scoreIqair(iq, fc1, points, t0, tEnd) {
+/** iq: iqair log rows; fc1: Map id|hour -> our 1-h forecast; points: [{id, lat, lon, mon, ok}] (our stations; mon = reference
+ *  monitor, ok = may be used: monitors, and low-cost sensors that pass their check); t0..tEnd: window; obs: Map id|hour -> measured
+ *  -> [{id, name, lat, lon, station, km, mon, sea: SEA-HAF against IQAir, ref: IQAir against the monitor, seaObs: SEA-HAF against the monitor}] */
+export function scoreIqair(iq, fc1, points, t0, tEnd, obs = new Map()) {
   const out = new Map(), seen = new Set();
   for (const r of iq) {
     const t = Math.round(Date.parse(r.time_utc) / H) * H, a = num(r.aqius), lat = num(r.lat), lon = num(r.lon); if (!(t > t0 && t <= tEnd) || a == null || lat == null) continue;
     const key = `${r.city_id}|${t}`; if (seen.has(key)) continue; seen.add(key);
-    let best = null, dB = IQ_KM; for (const m of points) { if (!fc1.has(`${m.id}|${k13(t)}`)) continue; const d = kmBetween(lat, lon, m.lat, m.lon); if (d < dB) { dB = d; best = m; } }
-    if (!best) continue;
-    let c = out.get(r.city_id); if (!c) out.set(r.city_id, c = { id: r.city_id, name: r.name, lat, lon, station: best.id, km: +dB.toFixed(1), sea: NEW() });
-    addPair(c.sea, fc1.get(`${best.id}|${k13(t)}`), usAqiToPm(a));
+    const near = want => { let b = null, dB = IQ_KM; for (const m of points) { if (!want(m) || !fc1.has(`${m.id}|${k13(t)}`)) continue; const d = kmBetween(lat, lon, m.lat, m.lon); if (d < dB) { dB = d; b = m; } } return b && { m: b, d: dB }; };
+    const hit = near(m => m.mon !== false) || near(m => m.mon === false && m.ok !== false); if (!hit) continue;
+    const best = hit.m, f = fc1.get(`${best.id}|${k13(t)}`), p = usAqiToPm(a);
+    let c = out.get(r.city_id); if (!c) out.set(r.city_id, c = { id: r.city_id, name: r.name, lat, lon, station: best.id, km: +hit.d.toFixed(1), mon: best.mon !== false, sea: NEW(), ref: NEW(), seaObs: NEW() });
+    addPair(c.sea, f, p);
+    const o = best.mon !== false ? obs.get(`${best.id}|${k13(t)}`) : null; if (o != null) { addPair(c.ref, p, o); addPair(c.seaObs, f, o); }
   }
   return [...out.values()].filter(c => c.sea[0] > 0);
 }
@@ -148,10 +156,10 @@ async function main() {
     if (t17) { scoreDays(rows, obs, tEnd, isMon, out); scoreDays(rows, obs, tEnd, isMon, outLc, false); }
     if (!recent) continue;
     scoreRows(rows, obs, tEnd, isMon, out); scoreRows(rows, obs, tEnd, isMon, outLc, false);
-    for (const r of rows) if (r.lead_h === '1') { const v = first(r.correctedML, r.correctedA, r.corrected); if (v != null) fc1.set(`${r.station_id}|${r.valid_utc.slice(0, 13)}`, v); } }
+    for (const r of rows) if (r.lead_h === '1') { const v = first(r.correctedNC, r.correctedML, r.correctedA, r.corrected); if (v != null) fc1.set(`${r.station_id}|${r.valid_utc.slice(0, 13)}`, v); } }
   const iqRows = []; for (const f of files.filter(f => /iqair-\d{8}T\d{2}\.csv$/.test(f))) iqRows.push(...parse(await fs.readFile(f, 'utf8')));
-  const points = (latest.stations || []).filter(s => s.lat != null).map(s => ({ id: String(s.id), lat: s.lat, lon: s.lon }));
-  const iqCities = scoreIqair(iqRows, fc1, points, tEnd - ACC.days * 24 * H, tEnd);
+  const points = (latest.stations || []).filter(s => s.lat != null).map(s => ({ id: String(s.id), lat: s.lat, lon: s.lon, mon: s.monitor !== false, ok: s.monitor !== false || ['pass', 'isolated'].includes(s.qc) }));
+  const iqCities = scoreIqair(iqRows, fc1, points, tEnd - ACC.days * 24 * H, tEnd, obs);
   const r1 = a => a.map((v, i) => (i === 13 ? +v.toFixed(3) : [1, 2, 3, 8, 9, 10, 11].includes(i) ? +v.toFixed(1) : v)), stations = [];
   for (const [id, s] of out) { const m = meta.get(id); if (!m || m.lat == null) continue;
     stations.push({ id, name: m.name || id, ...(m.nameTH ? { nameTH: m.nameTH } : {}), lat: m.lat, lon: m.lon, cc: m.cc || '', s: r1(s.s), l: r1(s.l), d2: r1(s.d2), y1: r1(s.y1), y2: r1(s.y2), m1: r1(s.m1), m2: r1(s.m2) }); }
@@ -164,7 +172,7 @@ async function main() {
     lowcost.push({ id, name: m.name || id, lat: m.lat, lon: m.lon, cc: m.cc || '', s: r1(s.s), l: r1(s.l), d2: r1(s.d2), y1: r1(s.y1), y2: r1(s.y2), m1: r1(s.m1), m2: r1(s.m2) }); }
   const r1i = r1;
   const doc = { version: 1, generated: Date.now(), tEnd, days: ACC.days, horizons: ACC.horizons, daily: ACC.daily, month: ACC.month, bands: ACC.bands, thr: ACC.thr,
-    iqair: iqCities.map(c => ({ ...c, sea: r1i(c.sea) })), lowcost,
+    iqair: iqCities.map(c => ({ ...c, sea: r1i(c.sea), ref: r1i(c.ref), seaObs: r1i(c.seaObs) })), lowcost,
     mapeMin: ACC.mapeMin, cols: COLS, stations };
   await fs.writeFile(path.join(DATA, 'accuracy.json'), JSON.stringify(doc));
   const part = (k, list = stations) => { const a = NEW(); for (const s of list) s[k].forEach((v, i) => a[i] += v); const S = scores(a);

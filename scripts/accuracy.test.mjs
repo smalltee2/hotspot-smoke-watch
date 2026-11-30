@@ -105,3 +105,15 @@ test('NRMSE from the sums', async () => {
   const rmse = Math.sqrt(P.reduce((s, [f, o]) => s + (f - o) ** 2, 0) / 4), mo = P.reduce((s, [, o]) => s + o, 0) / 4;
   assert.ok(Math.abs(nrmseOf(a) - 100 * rmse / mo) < 1e-9); assert.ok(Math.abs(scores(a).nrmse - 100 * rmse / mo) < 1e-9);
 });
+
+test('IQAir comparison: a reference monitor is preferred to a nearer low-cost sensor; IQAir and SEA-HAF are also scored against it', async () => {
+  const { scoreIqair } = await import('./accuracy.mjs');
+  const t = Date.parse('2026-11-30T07:00Z'), hr = new Date(t).toISOString().slice(0, 13);
+  const fc1 = new Map([[`lc|${hr}`, 160], [`mon|${hr}`, 20], [`bad|${hr}`, 300]]);
+  const pts = [{ id: 'lc', lat: 18.29, lon: 99.49, mon: false, ok: true }, { id: 'mon', lat: 18.33, lon: 99.52, mon: true }, { id: 'bad', lat: 18.29, lon: 99.50, mon: false, ok: false }];
+  const iq = [{ time_utc: '2026-11-30T07:01:00Z', city_id: 'lpg', name: 'Lampang', lat: '18.29', lon: '99.49', aqius: '60' }];
+  const [c] = scoreIqair(iq, fc1, pts, t - 7 * 864e5, t, new Map([[`mon|${hr}`, 18]]));
+  assert.equal(c.station, 'mon'); assert.equal(c.mon, true); assert.equal(c.sea[0], 1); assert.equal(c.ref[0], 1); assert.equal(c.seaObs[0], 1); assert.equal(c.seaObs[2], 2);
+  const [d] = scoreIqair(iq, fc1, pts.filter(p => p.id !== 'mon'), t - 7 * 864e5, t);
+  assert.equal(d.station, 'lc'); assert.equal(d.ref[0], 0);                      // no monitor: the sensor that passes its check, never 'bad'
+});

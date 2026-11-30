@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { isSpike, resetAfterSpikes, dropSpikes, neighbourSpikes, stuckNow, NSPIKE, STUCK } from './obsqc.mjs';
+import { isSpike, latestCheck, resetAfterSpikes, dropSpikes, neighbourSpikes, stuckNow, NSPIKE, STUCK } from './obsqc.mjs';
 const H = 3600e3, ser = vals => vals.map((v, i) => [i * H, v]);
 test('the a4t:19t fault of 25 Nov 2026 is dropped, both hours', () => {
   const { kept, dropped } = dropSpikes(ser([50, 54, 33, 904, 998, 37]));
@@ -104,3 +104,17 @@ test('stuck: the latch holds until a value above Z, also when the neighbours tur
   // values after `now` are not looked at; numeric ids come back as strings
   assert.equal(stuckNow({ z: hrs(13, i => (i === 12 ? 6 : 0)), a: hrs(13, 17), b: hrs(13, 17) }, sxy, 11 * H).size, 1);
   assert.deepEqual([...stuckNow(new Map([[7, hrs(12, 0)], ['a', hrs(12, 17)], ['b', hrs(12, 17)]]), new Map([...sxy, ['7', sxy.get('z')]]), 11 * H)], ['7']); });
+
+test('latestCheck: a high latest value with nothing before it waits for the next hour', () => {
+  const H = 3600e3, t = Date.UTC(2026, 10, 30, 1);
+  assert.equal(latestCheck([], null, t, 892.7).action, 'hold');                                   // 1236013, 30 Nov 01Z
+  assert.equal(latestCheck([[t - 5 * H, 10]], null, t, 892.7).action, 'hold');                    // only an old value
+  assert.equal(latestCheck([], null, t, 120).action, 'keep');                                     // not above 300
+  assert.equal(latestCheck([[t - H, 20]], null, t, 400).action, 'drop');                           // the 27 Nov spike rule
+  assert.equal(latestCheck([[t - H, 200]], null, t, 400).action, 'keep');                          // a real rise
+  const p = { t, v: 892.7 };
+  assert.equal(latestCheck([], p, t, 892.7).action, 'hold');                                      // the same reading again
+  let r = latestCheck([], p, t + H, 20); assert.equal(r.rejected, p); assert.equal(r.action, 'keep');   // fell back: dropped
+  r = latestCheck([], p, t + H, 650); assert.equal(r.confirmed, p); assert.equal(r.action, 'keep');     // confirmed: both kept
+  r = latestCheck([], p, t + 5 * H, 650); assert.equal(r.rejected, p); assert.equal(r.action, 'hold');  // too late to confirm
+});

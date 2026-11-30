@@ -47,8 +47,9 @@ See `README.md` for the method and data sources.
   checks of the logs, fit and analysis scripts, docs, comments, page texts and layout, tests, workflow upkeep) is decided on
   scientific grounds and fixed directly (PR, merge, check the next run), then reported. Changes to the forecast or a correction
   (its weights, constants, inputs, the gates and thresholds that decide what is published) still go to the owner first.
-- `data/latest.json`, `data/met.json`, `data/state.json` are not committed: they are published to Pages and carried between
-  runs in the Actions cache. Git keeps the per-run CSVs in `data/history/` and the static grids in `data/static/`.
+- `data/latest.json`, `data/met.json`, `data/state.json` are not committed: they are carried between runs in the Actions cache, and
+  `latest.json` is published to Pages (the meteorology as its compact copy `met-web.json`; `state.json` is not published). Git keeps the per-run CSVs in
+  `data/history/` and the static grids in `data/static/`.
 - Check syntax before committing: `for f in scripts/*.mjs; do node --check "$f"; done`.
 - The page is bilingual (Thai/English via `data-th` and `T()`); keep both strings when changing user-facing text.
 - Judge rain corrections by rain hours caught (>= 0.5 mm/h) and false alarms, not only by error on ln(R + 0.2): that error

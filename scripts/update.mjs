@@ -501,6 +501,12 @@ async function main() {
       for (const d of [...(got.droppedAt || []), ...nsOut]) { const rows = a4tH.get(d.id) || [], lastKept = rows.length ? rows[rows.length - 1][0] : 0;   // only when nothing newer was kept
         if (d.t > lastKept && now - d.t <= CFG.obsMaxAgeH * HOUR && !(held.get(d.id)?.t > d.t)) held.set(d.id, { t: d.t, v: d.v }); }
       log(`Air4Thai hourly: ${[...a4tH.values()].filter(r => r.length).length}/${a4tSt.length} stations, latest hour ${new Date(Math.max(0, ...[...obs.entries()].filter(([k]) => String(k).startsWith('a4t:')).map(([, o]) => o.t))).toISOString().slice(0, 16)}Z`);
+      // how fresh the hourly stations are at this minute of the hour (1 Dec 2026: at :40 most still end one hour back, so the run
+      // minute set at cron-job.org is checked against when Air4Thai publishes): stations whose newest hour is the one that just ended,
+      // the one before, or older
+      { const h0 = Math.floor(now / HOUR) * HOUR, c = [0, 0, 0];
+        for (const s of a4tSt) { const r = a4tH.get(s.id); if (!r?.length) continue; const t = r[r.length - 1][0]; c[t >= h0 ? 0 : t >= h0 - HOUR ? 1 : 2]++; }
+        log(`Air4Thai freshness at minute ${new Date(now).getUTCMinutes()}: ${c[0]} stations with the hour ending ${new Date(h0).toISOString().slice(11, 16)}Z, ${c[1]} with the hour before, ${c[2]} older`); }
       const yday = thaiDate(now - 24 * HOUR), arch = path.join(DATA, 'history', yday.slice(0, 7), `a4t-${yday.replace(/-/g, '')}.csv`);
       const dayRows = []; for (const s of a4tSt) for (const [t, v] of a4tH.get(s.id) || []) if (thaiDate(t - HOUR) === yday) dayRows.push([new Date(t).toISOString().slice(0, 16) + 'Z', s.id, v]);
       // written once, from 03:00 Thai time, so the last hours of the day (published ~20 min late) are complete

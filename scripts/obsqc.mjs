@@ -27,10 +27,15 @@ const median = a => { const s = [...a].sort((x, y) => x - y), n = s.length; retu
 /** rows: [[t_ms, value, ...], ...] sorted by time. Returns { kept, dropped } (dropped: the rows removed). */
 export function dropSpikes(rows, par = SPIKE) {
   const kept = [], dropped = [];
-  for (const r of rows) {
+  for (let i = 0; i < rows.length; i++) { const r = rows[i];
     const [t, v] = r; let mx = -Infinity;
     for (let k = kept.length - 1; k >= 0 && kept[k][0] >= t - par.backH * HOUR; k--) if (kept[k][0] < t) mx = Math.max(mx, kept[k][1]);
-    if (mx > -Infinity && v > par.min && v > par.ratio * mx) dropped.push(r); else kept.push(r);
+    // nothing kept in the backH hours before it (a station back after a silence): the value cannot be judged against its past, so
+    // the station's next hour decides, as latestCheck does for the latest-only stations: kept when that hour is within backH hours
+    // and at least 1/ratio of it, left out otherwise and while no next hour has come (owner, 1 Dec 2026: a4t:19t came back after
+    // 6 silent days with 998 µg/m³; its filter took a bias of +3.56 and its forecast stood near 150–220 µg/m³ against CAMS 9–20)
+    const alone = mx === -Infinity && v > par.min, nx = alone ? rows[i + 1] : null;
+    if (alone ? !(nx && nx[0] - t <= par.backH * HOUR && nx[1] >= v / par.ratio) : v > par.min && v > par.ratio * mx) dropped.push(r); else kept.push(r);
   }
   return { kept, dropped };
 }

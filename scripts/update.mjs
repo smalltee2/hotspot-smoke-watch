@@ -515,8 +515,10 @@ async function main() {
             // the history service is an hour behind, so the live value of hour t is compared with its 1-h value and its 24-h mean of
             // hour t − 1: a 1-h value is close to the 1-h value an hour before, a 24-h mean to the 24-h mean an hour before
             const r = a4tH.get(s.id) || [], tc = x.last - (r.some(q => q[0] === x.last) ? 0 : HOUR), i = r.findIndex(q => q[0] === tc); if (i < 0) continue;
-            const w = r.filter(q => q[0] > tc - 24 * HOUR && q[0] <= tc); if (w.length < 18) continue; n1++; d1 += Math.abs(x.pm - r[i][1]); d24 += Math.abs(x.pm - w.reduce((a, q) => a + q[1], 0) / w.length); }
-          log(`Air4Thai live feed: ${L[0]} stations with the hour ending ${new Date(h0).toISOString().slice(11, 16)}Z, ${L[1]} with the hour before, ${L[2]} older; PM2.5 vs history at the same hour or the one before (${n1} stations): mean |diff| ${n1 ? (d1 / n1).toFixed(1) : '–'} to the 1-h value, ${n1 ? (d24 / n1).toFixed(1) : '–'} to the 24-h mean`); } }
+            const w = r.filter(q => q[0] > tc - 24 * HOUR && q[0] <= tc); if (w.length < 18) continue; const m24 = w.reduce((a, q) => a + q[1], 0) / w.length; n1++; d1 += Math.abs(x.pm - r[i][1]); d24 += Math.abs(x.pm - m24);
+            (a4tLive.cmp ||= []).push(`${s.id} live ${x.pm} at ${new Date(x.last).toISOString().slice(11, 13)}Z, 1-h ${r[i][1]}, 24-h ${m24.toFixed(1)} at ${new Date(tc).toISOString().slice(11, 13)}Z`); }
+          log(`Air4Thai live feed: ${L[0]} stations with the hour ending ${new Date(h0).toISOString().slice(11, 16)}Z, ${L[1]} with the hour before, ${L[2]} older; PM2.5 vs history at the same hour or the one before (${n1} stations): mean |diff| ${n1 ? (d1 / n1).toFixed(1) : '–'} to the 1-h value, ${n1 ? (d24 / n1).toFixed(1) : '–'} to the 24-h mean`);
+          log(`Air4Thai live vs history by station: ${(a4tLive.cmp || []).join('; ')}`); } }
       const yday = thaiDate(now - 24 * HOUR), arch = path.join(DATA, 'history', yday.slice(0, 7), `a4t-${yday.replace(/-/g, '')}.csv`);
       const dayRows = []; for (const s of a4tSt) for (const [t, v] of a4tH.get(s.id) || []) if (thaiDate(t - HOUR) === yday) dayRows.push([new Date(t).toISOString().slice(0, 16) + 'Z', s.id, v]);
       // written once, from 03:00 Thai time, so the last hours of the day (published ~20 min late) are complete

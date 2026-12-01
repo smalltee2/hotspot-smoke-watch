@@ -23,6 +23,7 @@
 import fs from 'node:fs/promises'; import path from 'node:path';
 import { solve } from './rk.mjs';
 import { hcExpert } from './hindcast.mjs';
+import { dropSpikes } from './obsqc.mjs';
 // hindcast expert (scripts/hindcast.mjs): a fixed model trained once on three burning seasons of archived CAMS forecasts; set by
 // update.mjs from data/static/hc-model.json (CAMS run only), never stored in the state; scored and weighted like the others
 let HCM = null;
@@ -110,6 +111,10 @@ export async function loadDataset(histDir, meta, { from = 0, to = Infinity, lowc
     const t = Date.parse(r.hour_end_utc), v = +r.pm25; if (isFinite(t) && isFinite(v)) obs.set(`${r.station_id}|${t}`, v); }
   for (const f of files.filter(f => /obs-\d{8}T\d{2}\.csv$/.test(f))) for (const r of parseCSV(await fs.readFile(f, 'utf8'))) {
     const t = Math.round(Date.parse(r.time_utc) / HOUR) * HOUR, v = +r.obs_pm25, k = `${r.station_id}|${t}`; if (isFinite(t) && isFinite(v) && !obs.has(k)) obs.set(k, v); }
+  // the logs keep what was measured, instrument spikes included: the same spike check as at intake and in v2 (scripts/obsqc.mjs;
+  // owner, 1 Dec 2026: a4t:19t's 998 µg/m³ of 1 Dec 05Z would otherwise be learned as a target)
+  const ser = new Map(); for (const [k, v] of obs) { const i = k.lastIndexOf('|'), id = k.slice(0, i); if (!ser.has(id)) ser.set(id, []); ser.get(id).push([+k.slice(i + 1), v]); }
+  for (const [id, sr] of ser) for (const [t] of dropSpikes(sr.sort((a, b) => a[0] - b[0])).dropped) obs.delete(`${id}|${t}`);
   const rows = [];
   for (const f of files.filter(f => /fcst-\d{8}T\d{2}\.csv$/.test(f)).sort()) {
     const txt = await fs.readFile(f, 'utf8'); if (!txt.slice(0, 400).includes(',hloc')) continue;   // logs with ML features only

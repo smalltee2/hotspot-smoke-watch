@@ -586,6 +586,9 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
 
 /* the area trend's temperature and rain chart is on the developer page only (owner, 28 Nov 2026); the PM2.5 chart stays */
 [data-mode="public"] #areaTrend .wxblock{display:none}
+  .a4tmark.a4twait{background:transparent!important;box-shadow:none!important;border:2px dashed var(--muted)}
+  .a4tnote{background:var(--panel);color:var(--fg);padding:6px 8px;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.25);font-size:.75rem;max-width:240px;line-height:1.35}
+  .a4tnote button{margin-top:4px;font-size:.75rem}
 </style>
 </head>
 <body>
@@ -2886,9 +2889,10 @@ const isA4t=s=>String(s.id).startsWith('a4t:');
 function meanBack(f,i){let a=0,n=0; for(let k=i-23;k<=i;k++){if(k<0) continue; const v=f(k); if(v!=null){a+=v;n++;}} return n>=18?a/n:null;}
 function a4tPair(s,i){
   const O=s.obsSeries; if(!O||i<0) return null;
-  // the latest hour is published about 20 min after it closes, so at "now" the newest value is usually 1–2 h old:
-  // use the most recent measured hour up to 2 h before the slider time, and compare the model at that same hour
-  let k=Math.min(i,O.length-1); while(k>=0&&k>i-3&&O[k]==null) k--; if(k<0||k<=i-3||O[k]==null) return null; i=k;
+  // only the slider's own hour (owner, 2 Dec 2026): the map field is drawn for the slider hour, so a station shows a measurement only
+  // when it has one for that same hour; Air4Thai publishes an hour about 1 h after it closes, so the newest hours show hollow markers
+  // and a note that leads to the latest measured hour (a4tLatestIdx)
+  if(i>=O.length||O[i]==null) return null; const k=i;
   const want24=avg24()||!s.hourly, H=P.data.hours;
   const meas=want24?(s.hourly?meanBack(k=>O[k]??null,i):O[i]):O[i]; if(meas==null) return null;
   // hour-ending measured means are compared with the model mean of that hour, (model[t−1] + model[t])/2
@@ -2898,14 +2902,27 @@ function a4tPair(s,i){
   const model=want24?meanBack(mapAt,i):mapAt(i), raw=want24?meanBack(rawAt,i):rawAt(i); if(model==null) return null;
   return {meas,model,raw,basis:want24?'24':'1',t:H[i]};
 }
+// the newest hour with an Air4Thai measurement at any station in the region (index into P.data.hours), or -1
+function a4tLatestIdx(){ let m=-1; for(const s of P.data?.stations||[]){ if(!isA4t(s)||!inRegion(s.lat,s.lon)||!s.obsSeries) continue;
+  for(let k=s.obsSeries.length-1;k>m;k--) if(s.obsSeries[k]!=null){ m=k; break; } } return m; }
+// measured values are means of the hour ending at their time: shown as the hour range, e.g. 03:00–04:00
+const fmtHourEnd=t=>{ const h=x=>new Date(x).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'}); return `${fmtT(t-HR).replace(/\s*\S+$/,'')} ${h(t-HR)}–${h(t)}`; };
+let a4tNote=null;   // map note when the slider hour has no measurement yet (public and developer pages)
+function a4tNoteSet(html){ if(!html){ if(a4tNote){ a4tNote.remove(); a4tNote=null; } return; }
+  if(!a4tNote){ a4tNote=L.control({position:'bottomleft'}); a4tNote.onAdd=()=>{ const d=L.DomUtil.create('div','a4tnote'); L.DomEvent.disableClickPropagation(d); return d; }; a4tNote.addTo(map); }
+  const d=a4tNote.getContainer(); d.innerHTML=html; const b=d.querySelector('button'); if(b) b.onclick=()=>{ const k=S.times.indexOf(+b.dataset.t); if(k<0) return; setSl(k); S.hour=k; redrawTime(); }; }
 function drawA4t(){
-  a4tLayer.clearLayers(); const box=$('a4tStat'); if(box) box.textContent='';
+  a4tLayer.clearLayers(); const box=$('a4tStat'); if(box) box.textContent=''; a4tNoteSet(null);
   if(!P.data) return; const t=curT(), i=gIdx(t); let n=0,sd=0,se=0,sr=0,ser=0,nr=0;
+  const kL=a4tLatestIdx(), H0=P.data.hours, pending=obsOn('a4t')&&kL>=0&&i>kL&&t<=Date.now()+HR;   // a recent hour not measured yet
   for(const s of P.data.stations){ if(!isA4t(s)||!inRegion(s.lat,s.lon)) continue;
-    const q=a4tPair(s,i); if(!q) continue;
+    const q=a4tPair(s,i);
+    if(!q){ if(pending) L.marker([s.lat,s.lon],{keyboard:false,icon:L.divIcon({className:'',html:'<div class="a4tmark a4twait"></div>',iconSize:[12,12],iconAnchor:[6,6]})})
+      .bindTooltip(()=>`<b>${esc(stName(s))}</b> · ${esc(s.provider)}<br>${T('No measurement for this hour yet (Air4Thai publishes about 1 h after the hour ends).','ยังไม่มีค่าตรวจวัดของชั่วโมงนี้ (Air4Thai เผยแพร่หลังชั่วโมงสิ้นสุดราว 1 ชม.)')}`).on('click',()=>focusStation(s.id)).addTo(a4tLayer);
+      continue; }
     n++; sd+=q.model-q.meas; se+=(q.model-q.meas)**2; if(q.raw!=null){nr++; sr+=q.raw-q.meas; ser+=(q.raw-q.meas)**2;}
     const icon=L.divIcon({className:'',html:`<div class="a4tmark" style="background:${pcdColor(q.meas)};box-shadow:0 0 0 3px ${pcdColor(q.model)}"></div>`,iconSize:[12,12],iconAnchor:[6,6]});
-    L.marker([s.lat,s.lon],{icon,keyboard:false}).bindTooltip(()=>`<b>${esc(stName(s))}</b> · ${esc(s.provider)}<br>${fmtT(q.t)} · ${q.basis==='1'?T('1-h values','ค่า 1 ชม.'):T('24-h means','ค่าเฉลี่ย 24 ชม.')}<br>`+
+    L.marker([s.lat,s.lon],{icon,keyboard:false}).bindTooltip(()=>`<b>${esc(stName(s))}</b> · ${esc(s.provider)}<br>${q.basis==='1'?T('1-h mean','ค่าเฉลี่ย 1 ชม.')+' '+fmtHourEnd(q.t):T('24-h mean to','ค่าเฉลี่ย 24 ชม. ถึง')+' '+fmtT(q.t)}<br>`+
       `${T('Measured','ค่าตรวจวัด')} <b>${fmtN(q.meas)}</b> µg/m³<br>${T('Our map','แผนที่ของเรา')} ${fmtN(q.model)} µg/m³ (${q.model>=q.meas?'+':''}${fmtN(q.model-q.meas)})`+
       (q.raw!=null&&!PUBLIC?`<br>CAMS ${T('raw','ดิบ')} ${fmtN(q.raw)} µg/m³ (${q.raw>=q.meas?'+':''}${fmtN(q.raw-q.meas)})`:''))
       .on('click',()=>focusStation(s.id)).addTo(a4tLayer);
@@ -2914,6 +2931,8 @@ function drawA4t(){
     (!PUBLIC&&nr?T(` · raw CAMS: mean ${fmtN(sr/nr)}, RMSE ${fmtN(Math.sqrt(ser/nr))}`,` · CAMS ดิบ: เฉลี่ย ${fmtN(sr/nr)}, RMSE ${fmtN(Math.sqrt(ser/nr))}`):'')+
     (!PUBLIC?T(' (the map is fitted to these stations at the analysis hour, so raw CAMS is the independent check)',' (แผนที่ปรับด้วยสถานีเหล่านี้ ณ ชั่วโมงวิเคราะห์ จึงใช้ CAMS ดิบเป็นตัวเทียบอิสระ)'):'');
   else if(box&&i>=0&&P.data.hours[i]>Date.now()) box.textContent=T('Measurements appear for past hours; move the slider back.','ค่าตรวจวัดแสดงเฉพาะเวลาที่ผ่านมา เลื่อนแถบเวลาย้อนกลับ');
+  // the map field and the stations are always the same hour: when this hour has no measurement yet, say which is the latest and offer it
+  if(obsOn('a4t')&&!n&&kL>=0&&i>kL) a4tNoteSet(`${T('Latest Air4Thai measurement','ค่าตรวจวัด Air4Thai ล่าสุด')}: ${fmtHourEnd(H0[kL])}<br><span class="note">${T('The map shows','แผนที่แสดง')} ${fmtT(t)}${T('; Air4Thai web pages show 24-h means.','; เว็บ Air4Thai แสดงค่าเฉลี่ย 24 ชม.')}</span><br><button type="button" data-t="${H0[kL]}">${T('Show that hour','ไปยังชั่วโมงนั้น')}</button>`);
 }
 
 // ---- "my location": PM2.5 and nearby fires at the viewer's position (stays in the browser)

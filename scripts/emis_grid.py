@@ -32,7 +32,9 @@ for s in SUBS:
     if not url.endswith('.zip'):
         zs = sorted([l for l in links(url) if l.endswith('.zip')]); url = url.rstrip('/') + '/' + zs[-1]   # the newest year
     print(s, url)
-    z = zipfile.ZipFile(io.BytesIO(get(url))); nc = [n for n in z.namelist() if n.endswith('.nc')][0]
+    z = zipfile.ZipFile(io.BytesIO(get(url))); ncs = [n for n in z.namelist() if n.endswith('.nc')]
+    yr = lambda n: max([int(y) for y in re.findall(r'(?<!\d)(19\d\d|20\d\d)(?!\d)', n.split('/')[-1])] or [0])
+    nc = max(ncs, key=yr); print('  files in zip', len(ncs), 'newest', nc)   # the zip holds one file per year: use the newest
     d = Dataset('mem', memory=z.read(nc)); var = [v for v in d.variables if d.variables[v].ndim == 2][0]
     lat = d.variables['lat'][:]; lon = d.variables['lon'][:]; f = np.array(d.variables[var][:], dtype=float)
     unit = getattr(d.variables[var], 'units', '?'); print('  var', var, unit, f.shape)
@@ -46,6 +48,6 @@ for s in SUBS:
     out['fields'][s] = np.round(np.log1p(np.nan_to_num(np.maximum(g, 0))), 2).tolist()
     out.setdefault('lat0', float(np.sort(lat[iy])[0])); out.setdefault('lon0', float(lon[ix][0]))
     out.setdefault('ny', int(len(iy))); out.setdefault('nx', int(len(ix)))
-    out.setdefault('files', {})[s] = url.split('/')[-1]; out.setdefault('units_in', {})[s] = unit
+    out.setdefault('files', {})[s] = nc.split('/')[-1]; out.setdefault('units_in', {})[s] = unit
 json.dump(out, open('data/static/emis.json', 'w'), separators=(',', ':'))
 print('wrote data/static/emis.json with', list(out['fields']))

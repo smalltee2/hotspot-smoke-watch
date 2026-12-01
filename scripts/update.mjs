@@ -55,6 +55,9 @@ const CFG = {
   obsMaxAgeH: 3,                 // ignore station values older than this
   firmsSources: ['VIIRS_NOAA20_NRT', 'VIIRS_NOAA21_NRT'],   // S-NPP removed 1 Dec 2026: NASA ended its FIRMS products on 2 Nov 2026 (0 detections since)
   firmsDays: 2,
+  // shadow source (1 Dec 2026, logged only, never used by the smoke model or the page): MODIS Terra/Aqua, candidate to replace S-NPP;
+  // Terra's morning pass is the one view VIIRS lacks. Archived once a day in hotm-YYYYMMDD.csv beside hot-YYYYMMDD.csv
+  firmsShadow: ['MODIS_NRT'],
   // Kalman filter on log-ratio bias b = ln(obs+1) - ln(raw+1)
   kf: { Q: 0.02, R: 0.15, P0: 0.5, maxGapH: 48 },
   // slow station bias (meant as a long memory; with these constants the steady gain is 0.11, ~9 fire-free hours): removed from the innovations of the fire-emission assimilation so that only the
@@ -874,6 +877,24 @@ async function main() {
       const rowsH = hot.filter(r => new Date(r[3]).toISOString().slice(0, 10) === dU).map(r => [new Date(r[3]).toISOString().slice(0, 16) + 'Z', r[0], r[1], r[2], r[4] ?? '', r[5] ?? '', r[6] ?? '']);
       if (rowsH.length) { await appendCSV(hf, 'time_utc,lat,lon,frp_mw,conf,sat,igbp', rowsH); log(`hotspot archive ${path.basename(hf)}: ${rowsH.length} detections`); } } }
   catch (e) { log(`hotspot archive failed: ${e.message}`); }
+  // shadow archive of the candidate sources (CFG.firmsShadow), same day and hour rule; one request a day, CAMS run only
+  if (!SIL) try { const dU = new Date(now - 24 * HOUR).toISOString().slice(0, 10), hf = path.join(DATA, 'history', dU.slice(0, 7), `hotm-${dU.replace(/-/g, '')}.csv`);
+    const key = (process.env.FIRMS_MAP_KEY || '').trim();
+    if (key && CFG.firmsShadow.length && new Date(now).getUTCHours() >= 8 && await fs.access(hf).then(() => false, () => true)) {
+      const rowsM = [];
+      for (const src of CFG.firmsShadow) {
+        const txt = await (await get(`https://firms.modaps.eosdis.nasa.gov/api/area/csv/${key}/${src}/${CFG.bbox.join(',')}/${CFG.firmsDays}`, {}, 3, 10000, 20e3)).text();
+        const lines = txt.trim().split('\n'), head = lines[0].split(','), ix = k => head.indexOf(k);
+        if (!head.includes('latitude')) { log(`FIRMS shadow ${src}: unexpected reply: ${txt.slice(0, 120).replace(/\s+/g, ' ')}`); continue; }
+        let n = 0;
+        for (const l of lines.slice(1)) { const v = l.split(','), tm = String(v[ix('acq_time')]).padStart(4, '0'), d = v[ix('acq_date')];
+          if (d !== dU) continue; n++;
+          rowsM.push([`${d}T${tm.slice(0, 2)}:${tm.slice(2)}Z`, +(+v[ix('latitude')]).toFixed(4), +(+v[ix('longitude')]).toFixed(4), r1(+v[ix('frp')] || 0),
+            v[ix('confidence')] ?? '', `${src.split('_')[0]}${ix('satellite') >= 0 ? '-' + v[ix('satellite')] : ''}`, ix('daynight') >= 0 ? v[ix('daynight')] : '']); }
+        log(`FIRMS shadow ${src}: ${lines.length - 1} in ${CFG.firmsDays} d, ${n} on ${dU}`);
+      }
+      if (rowsM.length) { await appendCSV(hf, 'time_utc,lat,lon,frp_mw,conf,sat,daynight', rowsM); log(`shadow hotspot archive ${path.basename(hf)}: ${rowsM.length} detections`); } } }
+  catch (e) { log(`shadow hotspot archive failed: ${e.message}`); }
 
   // 3d. fire-emission data assimilation (scripts/assim.mjs): the last ~48 h of measurements correct the emissions of each fire
   //     group (0.5° × local day) in our puff model; the rescaled fires give a forecast increment that moves with the wind.

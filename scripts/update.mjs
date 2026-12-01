@@ -13,6 +13,7 @@
 import fs from 'node:fs/promises';
 import { mergeStations } from './stationlist.mjs';
 import { PMNOW, errNow, nowcastSeries, storeForecast, pmNowCheck } from './pmnow.mjs';
+import { DIURNAL, diurnalCheck, loadRows as diurnalRows, fitAt as diurnalFit, applyShape } from './diurnal.mjs';
 import path from 'node:path';
 import { buildDEM, sampleGrid } from './dem.mjs';
 import { regressionKriging, krigeField, clampAux } from './rk.mjs';
@@ -1093,6 +1094,17 @@ async function main() {
         log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=PM2.5 nowcast::${m}`);
         if (mlRec) { mlRec.nowcast = k; await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `ml-${yday.replace(/-/g, '')}.json`), mlRec); }
       } catch (e) { log(`PM2.5 nowcast check failed: ${e.message}`); }
+      // the diurnal shape correction (scripts/diurnal.mjs, owner 2 Dec 2026): refitted daily on the last winDays days of logged
+      // forecasts (without the step) and measurements; published only while its 14-day walk-forward check passes
+      try {
+        const obsD = await loadObsHourly(path.join(DATA, 'history'), dayEnd - (DIURNAL.checkDays + DIURNAL.winDays + 2) * 864e5);
+        const fitRows = await diurnalRows(path.join(DATA, 'history'), dayEnd - (DIURNAL.winDays + 3) * 864e5, dayEnd, obsD);
+        state.diurnal = { fit: diurnalFit(fitRows, dayEnd), fitted: now, nFit: fitRows.length, check: await diurnalCheck(path.join(DATA, 'history'), dayEnd, obsD) };
+        const k = state.diurnal.check, ev = [19, 20, 21, 22].map(h => state.diurnal.fit.G[h]);
+        const m = `PM2.5 diurnal shape check (${k.days} d, ${k.n} station-hours at leads 1–${DIURNAL.maxLeadH} h, ${k.high} at >= ${DIURNAL.thr}): caught ${k.hit2} with vs ${k.hit1} without, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'not enough rows yet, logged only' : k.ok ? 'published' : 'logged only'}; fit on ${fitRows.length} rows, shape at 19–22 h ${ev.map(v => (v >= 0 ? '+' : '') + v.toFixed(3)).join(' ')}`;
+        log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=PM2.5 diurnal shape::${m}`);
+        if (mlRec) { mlRec.diurnal = k; await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `ml-${yday.replace(/-/g, '')}.json`), mlRec); }
+      } catch (e) { log(`PM2.5 diurnal shape check failed: ${e.message}`); }
     } catch (e) { log(`ML daily learning failed: ${e.message}`); }
   }
   const mlOn = mlActive(state, season); let mlField = null;
@@ -1179,6 +1191,17 @@ async function main() {
       if (useNC && e != null) { if (o.corrM) o.corrM = nc; else if (o.corrA) o.corrA = nc; else o.corr = nc; } });
     for (const id of Object.keys(state.pmNowFc)) if (!ids.has(String(id))) delete state.pmNowFc[id];
     log(`PM2.5 nowcast (1–${PMNOW.maxLeadH} h): ${nE} of ${preOf.size} hourly stations with a recent measured error; ${useNC ? 'published' : 'logged only'} (none: ${Object.entries(why).filter(([, n]) => n).map(([k, n]) => k + ' ' + n).join(', ') || '–'}; newest hour age in h on the run hour: ${JSON.stringify(ages)}; stored forecasts for ${Object.keys(state.pmNowFc).length} stations)`); }
+  // diurnal shape correction (scripts/diurnal.mjs, owner 2 Dec 2026): reshapes the published series of the Air4Thai hourly stations
+  // at leads 1–48 h (after the nowcast, as backtested) while its daily check passes; the series without it is always logged
+  // (correctedPreDS) so the fit never learns from its own output. The 24-h means (fc24M) and the map are not changed.
+  const preDSOf = new Map();
+  { const ds = state.diurnal, useDS = ds?.check?.ok === true && !!ds.fit; let nD = 0;
+    outStations.forEach((o, i) => { const s = stations[i]; if (!s.hourly || !String(s.id).startsWith('a4t:')) return; const base = o.corrM || o.corrA || o.corr; if (!base) return;
+      preDSOf.set(s.id, base);
+      if (!useDS) return;
+      const adj = base.map((v, j) => { if (v == null || j <= jNow || (hours[j] - t0) / HOUR > DIURNAL.maxLeadH) return v; return applyShape(ds.fit, String(s.id), hours[j], v); });
+      if (o.corrM) o.corrM = adj; else if (o.corrA) o.corrA = adj; else o.corr = adj; nD++; });
+    log(`PM2.5 diurnal shape: ${useDS ? `published at ${nD} hourly stations` : `logged only (${ds?.check ? (ds.check.decided ? 'check not passed' : 'not enough rows yet') : 'no check yet'})`}`); }
 
   globalThis.TIMER('rk...');
   // 5. regression kriging (RIMM-type) at the analysis hour, in log space:
@@ -1360,9 +1383,9 @@ async function main() {
       s.fc24 ? m24(s.raw, j) : '', s.fc24 ? m24(s.corr, j) : '', s.fc24?.[j] != null ? s.fc24[j] : '', s.avg24 ? '24' : 'h',
       s.corrA?.[j] ?? '', s.fc24A?.[j] != null ? s.fc24A[j] : '', s.corrM?.[j] ?? '', s.fc24M?.[j] != null ? s.fc24M[j] : '',
       ...(() => { const i = stIndex.get(s.id), f = feats(stations[i], i, j); return FEAT_COLS.map(k => f[k] === '' || f[k] == null ? '' : (typeof f[k] === 'number' ? +f[k].toFixed(3) : f[k])); })(), s.monitor ? 1 : 0,
-      corr1Of.get(s.id)?.[j] ?? '', corr2Of.get(s.id)?.[j] ?? '', preOf.get(s.id)?.[j] ?? '', ncOf.get(s.id)?.[j] ?? '', corrAWOf.get(s.id)?.[j] ?? '']); }   // the live correction and the candidate v2, whichever is published (correctedML); the series without / with the nowcast
+      corr1Of.get(s.id)?.[j] ?? '', corr2Of.get(s.id)?.[j] ?? '', preOf.get(s.id)?.[j] ?? '', ncOf.get(s.id)?.[j] ?? '', corrAWOf.get(s.id)?.[j] ?? '', preDSOf.get(s.id)?.[j] ?? '']); }   // the live correction and the candidate v2, whichever is published (correctedML); the series without / with the nowcast
   const fcstFile = path.join(hdir, `fcst-${stamp}.csv`);   // one file per issue hour: a second run in the same hour must not double-count it
-  if (logSlot && await fs.access(fcstFile).then(() => false, () => true)) await appendCSV(fcstFile, 'issued_utc,valid_utc,station_id,lead_h,cams_raw,corrected,cams24,corr24,blend24,obs_basis,correctedA,blend24A,correctedML,blend24ML,' + FEAT_COLS.join(',') + ',monitor,correctedML1,correctedML2,correctedPre,correctedNC,correctedAW', fRows);
+  if (logSlot && await fs.access(fcstFile).then(() => false, () => true)) await appendCSV(fcstFile, 'issued_utc,valid_utc,station_id,lead_h,cams_raw,corrected,cams24,corr24,blend24,obs_basis,correctedA,blend24A,correctedML,blend24ML,' + FEAT_COLS.join(',') + ',monitor,correctedML1,correctedML2,correctedPre,correctedNC,correctedAW,correctedPreDS', fRows);
   else if (logSlot) log(`forecast log for ${stamp} already written this hour`);
   // long-lead forecasts beside the station climatology, to fit CFG.climBlend (scripts/fit_clim_blend.mjs): the published hourly
   // forecast F and the climatological mean and 90th percentile of the station for the valid month and hour; every 3 h

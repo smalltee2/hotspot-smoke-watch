@@ -1,0 +1,31 @@
+name: Emission grid
+
+# One-off (safe to run again): EDGAR annual emission totals at 0.1° cut to the map box (scripts/emis_grid.py ->
+# data/static/emis.json), pushed to the branch "emission-grid" (not main) for an offline test of emissions as an input of the
+# map correction. The session that tests it cannot reach EDGAR; GitHub's runners can. Nothing in the hourly run reads it.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -q numpy netCDF4
+      - name: Download and cut the EDGAR grids
+        run: mkdir -p data/static && python3 scripts/emis_grid.py https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/EDGAR/datasets/
+      - name: Push data/static/emis.json to the branch emission-grid
+        run: |
+          git config user.name "hotspot-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -B emission-grid
+          git add -f data/static/emis.json
+          git commit -qm "EDGAR emission grid for the map-correction test ($(date -u +%F))"
+          git push -qf origin emission-grid

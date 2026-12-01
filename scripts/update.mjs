@@ -53,7 +53,7 @@ const CFG = {
   budget: { optionalMin: 16, fallbackMin: 6 },
   maxStations: 700,              // reference monitors first, then low-cost sensors (the MSEA low-cost networks, e.g. AirGradient in Laos, need room)
   obsMaxAgeH: 3,                 // ignore station values older than this
-  firmsSources: ['VIIRS_SNPP_NRT', 'VIIRS_NOAA20_NRT', 'VIIRS_NOAA21_NRT'],
+  firmsSources: ['VIIRS_NOAA20_NRT', 'VIIRS_NOAA21_NRT'],   // S-NPP removed 1 Dec 2026: NASA ended its FIRMS products on 2 Nov 2026 (0 detections since)
   firmsDays: 2,
   // Kalman filter on log-ratio bias b = ln(obs+1) - ln(raw+1)
   kf: { Q: 0.02, R: 0.15, P0: 0.5, maxGapH: 48 },

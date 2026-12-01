@@ -33,7 +33,7 @@ for s in SUBS:
         zs = sorted([l for l in links(url) if l.endswith('.zip')]); url = url.rstrip('/') + '/' + zs[-1]   # the newest year
     print(s, url)
     z = zipfile.ZipFile(io.BytesIO(get(url))); ncs = [n for n in z.namelist() if n.endswith('.nc')]
-    yr = lambda n: max([int(y) for y in re.findall(r'(?<!\d)(19\d\d|20\d\d)(?!\d)', n.split('/')[-1])] or [0])
+    yr = lambda n: max([int(y) for y in re.findall(r'_(19\d\d|20\d\d)_', n.split('/')[-1])] or [0])   # the year field, not the FTyyyy release tag
     nc = max(ncs, key=yr); print('  files in zip', len(ncs), 'newest', nc)   # the zip holds one file per year: use the newest
     d = Dataset('mem', memory=z.read(nc)); var = [v for v in d.variables if d.variables[v].ndim == 2][0]
     lat = d.variables['lat'][:]; lon = d.variables['lon'][:]; f = np.array(d.variables[var][:], dtype=float)

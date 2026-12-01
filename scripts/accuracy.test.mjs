@@ -116,4 +116,9 @@ test('IQAir comparison: a reference monitor is preferred to a nearer low-cost se
   assert.equal(c.station, 'mon'); assert.equal(c.mon, true); assert.equal(c.sea[0], 1); assert.equal(c.ref[0], 1); assert.equal(c.seaObs[0], 1); assert.equal(c.seaObs[2], 2);
   const [d] = scoreIqair(iq, fc1, pts.filter(p => p.id !== 'mon'), t - 7 * 864e5, t);
   assert.equal(d.station, 'lc'); assert.equal(d.ref[0], 0);                      // no monitor: the sensor that passes its check, never 'bad'
+  // a monitor that has not measured in the window (no bias correction, only CAMS) gives way to one that has, and to a passing sensor
+  const pts2 = [{ id: 'silent', lat: 18.29, lon: 99.49, mon: true }, ...pts], fc2 = new Map([...fc1, [`silent|${hr}`, 5]]);
+  assert.equal(scoreIqair(iq, fc2, pts2, t - 7 * 864e5, t, new Map([[`mon|${hr}`, 18]]))[0].station, 'mon');
+  assert.equal(scoreIqair(iq, fc2, pts2.filter(p => p.id !== 'mon'), t - 7 * 864e5, t)[0].station, 'lc');
+  assert.equal(scoreIqair(iq, fc2, pts2.filter(p => p.id === 'silent'), t - 7 * 864e5, t)[0].station, 'silent');   // nothing else within reach
 });

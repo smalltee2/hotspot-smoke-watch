@@ -120,6 +120,12 @@ jobs:
           HSW_HTTP_CACHE: ${{ runner.temp }}/http
         run: node scripts/silam_chain.mjs
 
+      - name: Long-lead correction, shadow test (logged only; scripts/longlead.mjs, every 3 h when a climfc log was written)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node scripts/longlead.mjs
+
       - name: Model performance (perf.html; recomputed every 3 h from the logs)
         if: always()
         continue-on-error: true

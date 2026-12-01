@@ -7,9 +7,12 @@ test('the a4t:19t fault of 25 Nov 2026 is dropped, both hours', () => {
 test('a real smoke rise is kept', () => {
   assert.equal(dropSpikes(ser([31, 153, 221, 180])).dropped.length, 0);
   assert.equal(dropSpikes(ser([60, 140, 320, 450, 400])).dropped.length, 0); });
-test('a first value or one after a gap of more than 3 h is kept', () => {
-  assert.equal(dropSpikes([[0, 900]]).dropped.length, 0);
-  assert.equal(dropSpikes([[0, 20], [5 * H, 900]]).dropped.length, 0); });
+test('a first value or one after a gap of more than 3 h: kept up to 300, above it only once the next hour confirms it', () => {
+  assert.equal(dropSpikes([[0, 250]]).dropped.length, 0);
+  assert.equal(dropSpikes([[0, 20], [5 * H, 250]]).dropped.length, 0);
+  assert.equal(dropSpikes([[0, 900]]).dropped.length, 1);
+  assert.equal(dropSpikes([[0, 20], [5 * H, 900]]).dropped.length, 1);
+  assert.equal(dropSpikes([[0, 20], [5 * H, 900], [6 * H, 700]]).dropped.length, 0); });
 test('hour-keyed maps of the scoring scripts', async () => {
   const { dropSpikesHourKeys } = await import('./obsqc.mjs');
   const m = new Map([['a4t:19t|2026-11-24T18', 54], ['a4t:19t|2026-11-24T19', 33], ['a4t:19t|2026-11-24T20', 904], ['a4t:19t|2026-11-24T21', 998], ['a4t:19t|2026-11-24T22', 37], ['x|2026-11-24T20', 40]]);
@@ -117,4 +120,13 @@ test('latestCheck: a high latest value with nothing before it waits for the next
   let r = latestCheck([], p, t + H, 20); assert.equal(r.rejected, p); assert.equal(r.action, 'keep');   // fell back: dropped
   r = latestCheck([], p, t + H, 650); assert.equal(r.confirmed, p); assert.equal(r.action, 'keep');     // confirmed: both kept
   r = latestCheck([], p, t + 5 * H, 650); assert.equal(r.rejected, p); assert.equal(r.action, 'hold');  // too late to confirm
+});
+
+test('a value above 300 with nothing in the 3 hours before it waits for the next hour (hourly stations)', () => {
+  const h = k => Date.parse('2026-12-01T00:00Z') + k * 3600e3;
+  assert.deepEqual(dropSpikes([[h(-150), 33], [h(5), 998]]).dropped, [[h(5), 998]]);                 // a4t:19t, 1 Dec 2026: back after 6 days, no next hour yet
+  assert.deepEqual(dropSpikes([[h(5), 998], [h(6), 24]]).dropped, [[h(5), 998]]);                    // the next hour is far below it
+  assert.deepEqual(dropSpikes([[h(5), 998], [h(9), 600]]).dropped, [[h(5), 998], [h(9), 600]]);       // nothing within 3 hours; the later value waits in its turn
+  assert.equal(dropSpikes([[h(5), 420], [h(6), 380], [h(7), 400]]).dropped.length, 0);               // a real episode at the start of the window
+  assert.equal(dropSpikes([[h(5), 250], [h(6), 20]]).dropped.length, 0);                             // not above 300: as before
 });

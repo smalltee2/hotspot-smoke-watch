@@ -1,4 +1,4 @@
-// Long-lead PM2.5 correction, SHADOW TEST (owner, 2 Dec 2026): logged only, nothing published changes.
+// Long-lead PM2.5 correction, SHADOW TEST (owner, 1 Dec 2026): logged only, nothing published changes.
 // Beyond 24 h the published station forecast has only the fading Kalman bias (48 h, 21 Nov – 1 Dec 2026 at the hourly reference
 // monitors: bias −4.9 µg/m³, 41 of 1038 hours >= 37.5 caught). Idea taken from Aurora (Bodnar et al., Nature 641, 2025): a correction
 // trained for the long leads themselves, on forecasts as they were issued, with a second model's forecast among its inputs.

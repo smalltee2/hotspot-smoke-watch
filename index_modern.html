@@ -5093,10 +5093,14 @@ function drawStations(){
     const bad=lcBad(s), f=bad?null:stationNow(s,t);
     // Air4Thai stations report a 24-h running mean: in the hourly view they show the hourly forecast, in 24-h views the measured
     // 24-h mean now and the blended 24-h forecast later
-    let v=live&&s.obs&&!s.avg24?s.obs.v:f;
-    if(bad&&!live) continue;   // no forecast marker for a sensor that fails its neighbour check
-    if(avg24()&&sFc24(s)){ const i=gIdx(t); v=live&&s.obs24&&s.obs24.valid?s.obs24.v:(i>=0?sFc24(s)[i]:null); }
-    else if(avg24()){ if(live&&s.obs24&&s.obs24.valid) v=s.obs24.v; else { const i=gIdx(t); if(i>=17){let a=0,n=0; for(let k=Math.max(0,i-23);k<=i;k++){const c=sCorr(s)[k]; if(c!=null){a+=c;n++;}} v=n>=18?a/n:null;} else v=null; } }
+    // the same hour as the map field (owner, 2 Dec 2026): a reading colours the marker only when it falls in the slider's hour;
+    // otherwise the marker shows the forecast of that hour, as at every other hour (the tooltip still gives the latest reading and its time)
+    const obsHere=!!s.obs&&Math.round(s.obs.t/HR)*HR===t;
+    let v=obsHere&&!s.avg24?s.obs.v:f;
+    if(bad&&!obsHere) continue;   // no forecast marker for a sensor that fails its neighbour check
+    const o24Here=!!s.obs24&&s.obs24.valid&&Math.round(s.obs24.tEnd/HR)*HR===t;   // a measured 24-h mean that ends in the slider's hour
+    if(avg24()&&sFc24(s)){ const i=gIdx(t); v=o24Here?s.obs24.v:(i>=0?sFc24(s)[i]:null); }
+    else if(avg24()){ if(o24Here) v=s.obs24.v; else { const i=gIdx(t); if(i>=17){let a=0,n=0; for(let k=Math.max(0,i-23);k<=i;k++){const c=sCorr(s)[k]; if(c!=null){a+=c;n++;}} v=n>=18?a/n:null;} else v=null; } }
     if(v==null) continue;
     // low-cost sensors: coloured on the reference scale the map uses (ref = a + b·sensor, from the pipeline's co-location fit)
     const vc=s.monitor?v:lcScale(v);

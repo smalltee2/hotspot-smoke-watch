@@ -467,8 +467,9 @@ async function main() {
   // Air4Thai direct: the last ~2 days of hourly values in one or a few requests; also kept as a daily archive (one file per Thai day)
   const a4tSt = stations.filter(s => s.hourly), a4tH = new Map(), spikeDrops = [], held = new Map();   // spikeDrops: {id, t} of every value the spike check dropped this run; held: id -> {t, v}, a station's newest reading when the check dropped it (shown on the page as unconfirmed, not used for any correction)
   const qcRows = [], hr = t => new Date(t).toISOString().slice(0, 13) + 'Z';   // qcRows: this run's new decisions of the neighbour spike and stuck-at-zero checks, for the log qc-YYYYMMDD.csv
+  let a4tLive = null;   // the Air4Thai live feed (station list with the latest AQI values), when read this run
   if (stations.some(s => s.feed24)) {   // Bangkok (BMA) stations: latest 24-h mean from the live feed
-    try { const cur = new Map((await a4tStations()).map(x => [x.id, x]));
+    try { const cur = new Map((await a4tStations()).map(x => [x.id, x])); a4tLive = cur;
       let n = 0; for (const s of stations) if (s.feed24) { const x = cur.get(s.id); if (x && x.pm != null && x.last) { obs.set(s.id, { t: x.last, v: x.pm }); n++; } }
       log(`Air4Thai Bangkok (BMA) feed: ${n} stations`); } catch (e) { log(`Air4Thai live feed unavailable: ${e.message}`); }
   }
@@ -506,7 +507,14 @@ async function main() {
       // the one before, or older
       { const h0 = Math.floor(now / HOUR) * HOUR, c = [0, 0, 0];
         for (const s of a4tSt) { const r = a4tH.get(s.id); if (!r?.length) continue; const t = r[r.length - 1][0]; c[t >= h0 ? 0 : t >= h0 - HOUR ? 1 : 2]++; }
-        log(`Air4Thai freshness at minute ${new Date(now).getUTCMinutes()}: ${c[0]} stations with the hour ending ${new Date(h0).toISOString().slice(11, 16)}Z, ${c[1]} with the hour before, ${c[2]} older`); }
+        log(`Air4Thai freshness at minute ${new Date(now).getUTCMinutes()}: ${c[0]} stations with the hour ending ${new Date(h0).toISOString().slice(11, 16)}Z, ${c[1]} with the hour before, ${c[2]} older`);
+        // the Air4Thai web pages can show a newer hour than the history service read above: the same count for the live feed, and
+        // how its PM2.5 compares with the history service's 1-h value and 24-h mean at the same hour (which of the two it is)
+        if (a4tLive) { const L = [0, 0, 0]; let n1 = 0, d1 = 0, d24 = 0;
+          for (const s of a4tSt) { const x = a4tLive.get(s.id); if (!x?.last || x.pm == null) continue; L[x.last >= h0 ? 0 : x.last >= h0 - HOUR ? 1 : 2]++;
+            const r = a4tH.get(s.id) || [], i = r.findIndex(q => q[0] === x.last); if (i < 0) continue;
+            const w = r.filter(q => q[0] > x.last - 24 * HOUR && q[0] <= x.last); n1++; d1 += Math.abs(x.pm - r[i][1]); d24 += Math.abs(x.pm - w.reduce((a, q) => a + q[1], 0) / w.length); }
+          log(`Air4Thai live feed: ${L[0]} stations with the hour ending ${new Date(h0).toISOString().slice(11, 16)}Z, ${L[1]} with the hour before, ${L[2]} older; PM2.5 vs history at the same hour (${n1} stations): mean |diff| ${n1 ? (d1 / n1).toFixed(1) : '–'} to the 1-h value, ${n1 ? (d24 / n1).toFixed(1) : '–'} to the 24-h mean`); } }
       const yday = thaiDate(now - 24 * HOUR), arch = path.join(DATA, 'history', yday.slice(0, 7), `a4t-${yday.replace(/-/g, '')}.csv`);
       const dayRows = []; for (const s of a4tSt) for (const [t, v] of a4tH.get(s.id) || []) if (thaiDate(t - HOUR) === yday) dayRows.push([new Date(t).toISOString().slice(0, 16) + 'Z', s.id, v]);
       // written once, from 03:00 Thai time, so the last hours of the day (published ~20 min late) are complete

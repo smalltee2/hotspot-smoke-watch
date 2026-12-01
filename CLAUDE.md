@@ -27,7 +27,7 @@ See `README.md` for the method and data sources.
    `scripts/update.mjs` (`shift`, `amount`, `persist`) must stay `[[1, 0], [48, 0]]`, and `nowcast` keeps its provisional
    weights, until the fit has been run on enough radar history (`rainfc-*.csv` / `rainobs-*.csv` on the `history` branch).
    Only paste in weights that the fit script produced; don't hand-tune them. The first fit was run on 8 Nov 2026, and
-   `CFG.rainBlend` now holds its weights (leads 1–2 h; 3–48 h stay zero).
+   `CFG.rainBlend` now holds the weights of the monthly refit of 1 Dec 2026 (leads 1–2 h; 3–48 h stay zero).
 
 5. **Keep the climatology-blend weights at zero until `scripts/fit_clim_blend.mjs` has been run.** `CFG.climBlend` in
    `scripts/update.mjs` (`cams`, `silam`: pull of long-lead PM2.5 forecasts toward the station climatology) stays all zero until
@@ -93,4 +93,4 @@ See `README.md` for the method and data sources.
 
 - **Rain-blend refit, monthly** (1st of the month, 08:51 Bangkok, a scheduled task in Claude Code): run `scripts/fit_rain_blend.py`
   on the `history` branch logs (the last ~35 days), set `CFG.rainBlend` exactly from its output if it changed, PR, merge and
-  check the run. First fit 8 Nov 2026 (15 Oct - 8 Nov): kept 1-2 h, 3-48 h on ECMWF. Expect weights to return with the rainy season.
+  check the run. First fit 8 Nov 2026 (15 Oct - 8 Nov): kept 1-2 h, 3-48 h on ECMWF. Refit 1 Dec 2026 (27 Oct - 1 Dec): the same leads, weights slightly changed. Expect weights to return with the rainy season.

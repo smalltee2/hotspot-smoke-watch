@@ -97,9 +97,11 @@ export function scoreRows(rows, obs, tEnd, isMonitor = () => true, out = new Map
 }
 
 // IQAir comparison (page layer "AQI compared with IQAir"): our published forecast for the hour of each IQAir reading (issued 1 h
-// before: correctedNC, else correctedML / correctedA) at the nearest reference monitor within IQ_KM, or, where there is none, the
-// nearest low-cost sensor that passes its neighbour check (since 1 Dec 2026: the nearest point of any kind picked AirGradient
-// 1236013 for Lampang, whose station forecast stood at up to 164 µg/m³ after a faulty 892.7 reading, and the city showed 0 %),
+// before: correctedNC, else correctedML / correctedA) at the nearest reference monitor within IQ_KM that has measured in the
+// window, or, where there is none, the nearest low-cost sensor that passes its neighbour check, or last a monitor that is silent
+// (since 1 Dec 2026: the nearest point of any kind picked AirGradient 1236013 for Lampang, whose station forecast stood at up to
+// 164 µg/m³ after a faulty 892.7 reading, and the city showed 0 %; a silent monitor has no bias correction, only CAMS: Hanoi was
+// scored at 2161292, silent for more than a week, with the measuring monitor 4946812 600 m further from the city point),
 // scored against IQAir's real-time city AQI turned back into µg/m³, with the same sums as above (Thai concentration bands): how often
 // SEA-HAF falls in the same band as IQAir and how far apart they are. IQAir is the reference here, not the measurements.
 // Where the point is a monitor, the same hours are also scored against its measurement (ref: IQAir vs the monitor, seaObs: SEA-HAF
@@ -114,12 +116,13 @@ const kmBetween = (a, b, c, d) => { const p = Math.PI / 180, x = (d - b) * p * M
  *  monitor, ok = may be used: monitors, and low-cost sensors that pass their check); t0..tEnd: window; obs: Map id|hour -> measured
  *  -> [{id, name, lat, lon, station, km, mon, sea: SEA-HAF against IQAir, ref: IQAir against the monitor, seaObs: SEA-HAF against the monitor}] */
 export function scoreIqair(iq, fc1, points, t0, tEnd, obs = new Map()) {
-  const out = new Map(), seen = new Set();
+  const out = new Map(), seen = new Set(), live = new Set();   // live: stations with a measurement in the window
+  for (const k of obs.keys()) { const i = k.lastIndexOf('|'), t = Date.parse(k.slice(i + 1) + ':00Z'); if (t > t0 && t <= tEnd) live.add(k.slice(0, i)); }
   for (const r of iq) {
     const t = Math.round(Date.parse(r.time_utc) / H) * H, a = num(r.aqius), lat = num(r.lat), lon = num(r.lon); if (!(t > t0 && t <= tEnd) || a == null || lat == null) continue;
     const key = `${r.city_id}|${t}`; if (seen.has(key)) continue; seen.add(key);
     const near = want => { let b = null, dB = IQ_KM; for (const m of points) { if (!want(m) || !fc1.has(`${m.id}|${k13(t)}`)) continue; const d = kmBetween(lat, lon, m.lat, m.lon); if (d < dB) { dB = d; b = m; } } return b && { m: b, d: dB }; };
-    const hit = near(m => m.mon !== false) || near(m => m.mon === false && m.ok !== false); if (!hit) continue;
+    const hit = near(m => m.mon !== false && live.has(m.id)) || near(m => m.mon === false && m.ok !== false) || near(m => m.mon !== false); if (!hit) continue;
     const best = hit.m, f = fc1.get(`${best.id}|${k13(t)}`), p = usAqiToPm(a);
     let c = out.get(r.city_id); if (!c) out.set(r.city_id, c = { id: r.city_id, name: r.name, lat, lon, station: best.id, km: +hit.d.toFixed(1), mon: best.mon !== false, sea: NEW(), ref: NEW(), seaObs: NEW() });
     addPair(c.sea, f, p);

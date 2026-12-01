@@ -9,6 +9,9 @@
 // forecast, raw CAMS, the SILAM-chain forecast, raw SILAM and the station climatology (mean, 90th percentile), the lead and the
 // local hour of the valid time. Two models: with SILAM (ll) and without (ll0, the control that shows what SILAM adds). Both are
 // applied to this run's rows at leads LL.leads and written to data/history/YYYY-MM/llfc-<stamp>.csv.
+// 72 h is in the CAMS climfc log (and so here) only for the runs between a CAMS refresh of the same UTC day and midnight (now
+// 09–21 UTC): CAMS is read every 12 h to the end of the third day after the request (Open-Meteo forecast_days=4), so the runs of
+// 00, 03 and 06 UTC still hold the series read the evening before, which ends before +72 h.
 // To be judged after 14 days (hourly reference monitors, by lead): ll is adopted only if it has a lower RMSE, catches at least as
 // many hours >= 37.5 and has no larger false-alarm share than the published forecast of the same rows (with the climatology blend,
 // if that is in use by then). Otherwise this file and its workflow step are removed.
@@ -87,6 +90,6 @@ async function main() {
   const cur = rows.filter(r => r.c.issued_utc === issued), lines = ['issued_utc,valid_utc,station_id,lead_h,forecast,ll,ll0'];
   for (const r of cur) { const p = predictLL(M, r.x); lines.push([r.c.issued_utc, r.c.valid_utc, r.c.station_id, r.lead, r.c.forecast, p.ll ?? '', p.ll0].join(',')); }
   if (cur.length) await fs.writeFile(outF, lines.join('\n') + '\n');
-  console.log(`long-lead shadow (logged only): trained on ${M.n} rows of ${M.days} days${M.m ? '' : ' (no SILAM model yet)'}; ${cur.length} rows at ${LL.leads.join(', ')} h, ${cur.filter(r => isFinite(r.x[2])).length} with SILAM; ${Date.now() - now} ms`);
+  console.log(`long-lead shadow (logged only): trained on ${M.n} rows of ${M.days} days${M.m ? '' : ' (no SILAM model yet)'}; ${cur.length} rows at ${[...new Set(cur.map(r => r.lead))].sort((a, b) => a - b).join(', ') || '–'} h, ${cur.filter(r => isFinite(r.x[2])).length} with SILAM; ${Date.now() - now} ms`);
 }
 if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => { console.log(`long-lead shadow failed: ${e.message}`); });

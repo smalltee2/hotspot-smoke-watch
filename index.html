@@ -709,7 +709,6 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
         <span class="note" data-th="ใช้เฉพาะเมื่อเปิดหน้าเว็บโดยไม่มีไฟล์ข้อมูลรายชั่วโมง (เช่น เปิดจากไฟล์ในเครื่อง) หน้าเว็บที่โฮสต์ได้จุดความร้อนจากการอัปเดตรายชั่วโมงอยู่แล้ว เว้นว่างไว้ได้">Only needed when the page runs without its hourly data files (for example opened from your own disk). The hosted page gets hotspots from the hourly update instead, so leave this empty there.</span></div>
       <div class="field"><label data-th="ดาวเทียม">Sensors</label>
         <div class="checks">
-          <label><input type="checkbox" id="satSNPP" checked> VIIRS S-NPP</label>
           <label><input type="checkbox" id="satN20" checked> VIIRS NOAA-20</label>
           <label><input type="checkbox" id="satN21" checked> VIIRS NOAA-21</label>
           <label><input type="checkbox" id="satMODIS"> MODIS</label>
@@ -1874,8 +1873,7 @@ async function getText(url){const r=await fetch(withProxy(url));if(!r.ok) throw 
 
 async function fetchFirms(){
   const reg=REGIONS.msea, key=$('mapkey').value.trim(), days=+$('days').value;
-  const sats=[['satSNPP','VIIRS_SNPP_NRT','suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_SouthEast_Asia_24h.csv'],
-              ['satN20','VIIRS_NOAA20_NRT','noaa-20-viirs-c2/csv/J1_VIIRS_C2_SouthEast_Asia_24h.csv'],
+  const sats=[['satN20','VIIRS_NOAA20_NRT','noaa-20-viirs-c2/csv/J1_VIIRS_C2_SouthEast_Asia_24h.csv'],
               ['satN21','VIIRS_NOAA21_NRT','noaa-21-viirs-c2/csv/J2_VIIRS_C2_SouthEast_Asia_24h.csv'],
               ['satMODIS','MODIS_NRT','modis-c6.1/csv/MODIS_C6_1_SouthEast_Asia_24h.csv']].filter(s=>$(s[0]).checked);
   if(!sats.length) throw new Error('Pick at least one sensor in Settings.');

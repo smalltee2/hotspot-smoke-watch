@@ -3152,7 +3152,8 @@ async function runAuto(quiet){ try{ return await runAuto_(quiet); }catch(e){ bus
 async function runAuto_(quiet){
   if(!quiet) busy(T('Loading the latest hourly data…','กำลังโหลดข้อมูลรายชั่วโมงล่าสุด…'));
   const d=await loadPipeline();
-  if(d){P.data=d; setTagline(); busy(T('Loading meteorology…','กำลังโหลดข้อมูลอุตุนิยมวิทยา…')); await Promise.all([loadDEM(),loadMet(),loadEcpr(),loadMlField(),loadRkFine(),loadWxml()]); await runModel(pipelineHotspots(d),'live',null,quiet); showFreshness(); loadVerify(); loadAccuracy(); drawIq(); renderRK(); renderAssim(); renderML();}
+  if(d){P.data=d; setTagline(); busy(T('Loading meteorology…','กำลังโหลดข้อมูลอุตุนิยมวิทยา…')); await Promise.all([loadDEM(),loadMet(),loadEcpr(),loadMlField(),loadRkFine(),loadWxml()]); let mErr=null; try{ await runModel(pipelineHotspots(d),'live',null,quiet); }catch(e){ mErr=e; }   // the smoke model failing (no met file and Open-Meteo out of reach) must not take the accuracy, the freshness line and the map correction with it
+    showFreshness(); loadVerify(); loadAccuracy(); drawIq(); renderRK(); renderAssim(); renderML(); if(mErr) throw mErr;}
   else if(!quiet){ if(PUBLIC&&P.data){ busy(null); toast(T('The latest data could not be loaded; the page keeps the data it had.','โหลดข้อมูลล่าสุดไม่สำเร็จ หน้าเว็บยังแสดงข้อมูลเดิมอยู่')); return false; }
     if(PUBLIC){ busy(null); loadFail(true); return false; }   // public: reading FIRMS from the browser needs a key and a proxy the public page does not have
     P.data=null; await runLive(); }

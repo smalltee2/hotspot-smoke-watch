@@ -2214,7 +2214,7 @@ const PCD_ADV={aq1:['Outdoor activities as usual.','ทำกิจกรรม�
 const NC_NEAR_KM=20;
 const NC_TIP=()=>T('NowCast (US EPA): mean of the last 12 measured hours, the newest hours counting more when the air changes fast, so it shows the air now. Warnings use the 24-h mean (the Thai standard).','NowCast (US EPA): ค่าเฉลี่ย 12 ชม. ล่าสุดที่ให้น้ำหนักชั่วโมงล่าสุดมากขึ้นเมื่ออากาศเปลี่ยนเร็ว จึงบอกสภาพอากาศตอนนี้ ส่วนคำเตือนใช้ค่าเฉลี่ย 24 ชม. ตามมาตรฐานไทย');
 // the "now" line: value, level and advice
-function ncLine(n,adv=true){ const b=pcdBand(n.v); return `<span class="ncnow" title="${esc(NC_TIP())}"><b>${T('Now','ตอนนี้')}</b> ${fmtN(n.v)} µg/m³ <span class="pill" style="background:var(--${b.key});color:${b.key==='aq1'||b.key==='aq2'||b.key==='aq3'?'#1d2321':'#fff'}">${T(b.en,b.th)}</span>${adv?` <span class="ncadv">${T(...PCD_ADV[b.key])}</span>`:''}</span>`; }
+function ncLine(n,adv=true){ const b=pcdBand(n.v); return `<span class="ncnow" title="${esc(NC_TIP())}"><b>${T('Now','ตอนนี้')}</b> ${fmtN(n.v)} µg/m³ <span class="pill" style="background:var(--${b.key});color:${b.key==='aq1'||b.key==='aq2'||b.key==='aq3'?'#1d2321':'#fff'}">${T(b.en,b.th)}</span>${n.t!=null?` <span class="note">(NowCast, ${T('measured hours to','จากค่าวัดถึง')} ${hm(n.t)})</span>`:''}${adv?` <span class="ncadv">${T(...PCD_ADV[b.key])}</span>`:''}</span>`; }
 // Thai AQI (PCD, from 1 Jun 2023) and US AQI (EPA, PM2.5 breakpoints revised 2024), both defined on 24-h mean PM2.5
 const AQI_TH=[[0,15,0,25],[15.1,25,26,50],[25.1,37.5,51,100],[37.6,75,101,200]];   // above 75.1: 201+, extended at the 101–200 slope
 const AQI_US=[[0,9,0,50],[9.1,35.4,51,100],[35.5,55.4,101,150],[55.5,125.4,151,200],[125.5,225.4,201,300],[225.5,325.4,301,500]];
@@ -3676,7 +3676,7 @@ if(!{both:1,a4t:1,oaq:1}[OBS_SRC]){ const a=store.get('hsw.shA4t')!=='0', o=stor
 const obsOn=k=>$('shObs').checked&&(OBS_SRC==='both'||OBS_SRC===k);
 function syncObsSrc(){ document.querySelectorAll('[data-obssrc]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.obssrc===OBS_SRC)));
   const d={a4t:['Air4Thai: inside = measured, ring = our map','Air4Thai: ด้านใน = ค่าตรวจวัด, วงนอก = แบบจำลอง'],
-    oaq:['OpenAQ: monitors and sensors, measured now (paler = low-cost sensor)','OpenAQ: สถานีและเซนเซอร์ ค่าปัจจุบัน (สีจาง = เซนเซอร์ราคาประหยัด)']};
+    oaq:['OpenAQ: monitors and sensors, measured in the hour shown; dashed = no reading for it yet (paler = low-cost sensor)','OpenAQ: สถานีและเซนเซอร์ ค่าตรวจวัดของชั่วโมงที่แสดง วงเส้นประ = ยังไม่มีค่าของชั่วโมงนั้น (สีจาง = เซนเซอร์ราคาประหยัด)']};
   const L_=OBS_SRC==='both'?['a4t','oaq']:[OBS_SRC]; setDual($('obsDesc'),L_.map(k=>d[k][0]).join(' · '),L_.map(k=>d[k][1]).join(' · '));
   const st=$('a4tStat'); if(st) st.hidden=!obsOn('a4t'); }
 document.querySelectorAll('[data-obssrc]').forEach(b=>b.addEventListener('click',()=>{ OBS_SRC=b.dataset.obssrc; store.set('hsw.obsSrc',OBS_SRC);
@@ -4070,6 +4070,11 @@ function a4tLatestIdx(){ const cnt=new Map(); let n=0, last=-1;
     if(any) n++; }
   for(let k=last;k>=0&&k>=last-6;k--) if((cnt.get(k)||0)>=n/2) return k; return last; }
 // measured values are means of the hour ending at their time: shown as the hour range, e.g. 03:00–04:00
+// obsWhen (owner, 2 Dec 2026): every place that reports a measured value also says when it was measured. Air4Thai hourly
+// values are means of the hour ending at their time (a range); 24-h means say the hour they run to; other readings their time.
+// short=true leaves the date out (same-day texts).
+const obsWhen=(s,t,is24,short)=>{ if(t==null) return ''; const h=x=>hm(x), day=short?'':fmtT(t).replace(/\s*\S+$/,'')+' ';
+  return is24?`${T('24-h mean to','เฉลี่ย 24 ชม. ถึง')} ${short?h(t):fmtT(t)}`:(s&&s.hourly&&isA4t(s))?`${T('1-h mean','เฉลี่ย 1 ชม.')} ${day}${h(t-HR)}–${h(t)}`:`${T('at','เมื่อ')} ${short?h(t):fmtT(t)}`; };
 const fmtHourEnd=t=>{ const h=x=>new Date(x).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'}); return `${fmtT(t-HR).replace(/\s*\S+$/,'')} ${h(t-HR)}–${h(t)}`; };
 let a4tNote=null;   // map note when the slider hour has no measurement yet (public and developer pages)
 function a4tNoteSet(html){ if(!html){ if(a4tNote){ a4tNote.remove(); a4tNote=null; } return; }
@@ -4143,7 +4148,7 @@ function hereHTML(lat,lon,acc){
       ${/* the nearest monitor's "now" only within NC_NEAR_KM (owner, 29 Nov 2026): tested 24 Oct – 28 Nov 2026 with each Air4Thai hourly
          station left out, the nearest other station's NowCast beat the map on every score (high hours caught, false-alarm share,
          RMSE) within 20 km; at 20–30 km it was no better (the next 6 h: CSI 0.086 vs the map's 0.150) */''}${(n=>n&&dSt<=NC_NEAR_KM?`<tr><th>${T('Measured now, nearest monitor','ค่าวัดตอนนี้ สถานีใกล้สุด')}</th><td>${ncLine(n)}</td></tr>`:'')(stNowcast(st))}
-      <tr><th>${T('Nearest monitor','สถานีใกล้ที่สุด')}</th><td>${st?`${esc(stName(st))}<br>${fmtN(st.obs.v)} µg/m³${st.avg24?T(' (24-h avg)',' (เฉลี่ย 24 ชม.)'):''}, ${dSt.toFixed(0)} ${T('km','กม.')}`:'–'}</td></tr>
+      <tr><th>${T('Nearest monitor','สถานีใกล้ที่สุด')}</th><td>${st?`${esc(stName(st))}<br>${fmtN(st.obs.v)} µg/m³, ${obsWhen(st,st.obs.t,!!st.avg24)}, ${dSt.toFixed(0)} ${T('km','กม.')}`:'–'}</td></tr>
       ${accHereRow(lat,lon)}
       <tr><th>${T('Hotspots','จุดความร้อน')}</th><td class="num">${nHot} ${T('within 20 km','ในรัศมี 20 กม.')}${dHot<1e9?`, ${T('nearest','ใกล้สุด')} ${dHot.toFixed(1)} ${T('km','กม.')}`:''}</td></tr>
     </tbody></table>
@@ -4673,7 +4678,7 @@ const kmTxt=d=>(d<10?d.toFixed(1):Math.round(d))+' '+T('km','กม.');
 function locPopHero(lat,lon,tNow,O,vNow,aqi24,w){
   const pmV=O.pm?O.pm.v:vNow, tV=O.wx?.t2??w?.t2, rV=O.rain?O.rain.r:Math.max(rainAt(lat,lon,tNow)??0,rainAt(lat,lon,tNow+HR)??0), wi=wxIcon(lat,lon,tNow,rV);
   const src=o=>o?`<span class="obs">${T('measured','ตรวจวัด')}</span>`:`<span class="mod">${T('model','แบบจำลอง')}</span>`;
-  const pm=pmV!=null?`<div>${pmIcon(pmV)}<div><div class="hs">PM₂.₅${O.pm?.avg24?' '+T('(24-h mean)','(เฉลี่ย 24 ชม.)'):''} ${src(O.pm)}</div><div class="hv">${fmtN(pmV)} <small style="font-size:.6em">µg/m³</small></div><div class="hl">${esc(bandFor(pmV).en)}</div>${aqi24!=null?`<div class="hs">AQI ${T('Thai','ไทย')} ${aqiTH(aqi24)}</div>`:''}</div></div>`:'';
+  const pm=pmV!=null?`<div>${pmIcon(pmV)}<div><div class="hs">PM₂.₅ ${src(O.pm)}${O.pm?` · ${obsWhen(O.pm.st,O.pm.t,O.pm.avg24,true)}`:''}</div><div class="hv">${fmtN(pmV)} <small style="font-size:.6em">µg/m³</small></div><div class="hl">${esc(bandFor(pmV).en)}</div>${aqi24!=null?`<div class="hs">AQI ${T('Thai','ไทย')} ${aqiTH(aqi24)}</div>`:''}</div></div>`:'';
   const wx=wi?`<div>${wi.svg}<div><div class="hs">${T('Weather','สภาพอากาศ')} ${src(O.wx||O.rain)}</div><div class="hv">${tV!=null?Math.round(tV)+'°C':'–'}</div><div class="hl">${esc(wi.label)}</div><div class="hs">${wi.cc!=null&&isFinite(wi.cc)?`${T('cloud','เมฆ')} ${Math.round(wi.cc)}% (ECMWF)`:''}${wi.rain>=0.1?` · ${T('rain','ฝน')} ${wi.rain<10?wi.rain.toFixed(1):Math.round(wi.rain)} ${T('mm/h','มม./ชม.')}`:''}</div></div></div>`:'';
   return pm||wx?`<div class="lphero">${pm}${wx}</div>`:'';
 }
@@ -4778,7 +4783,7 @@ function placeSummary(lat,lon,after){
   const n1=x=>fmtN(x), band=v=>{const b=pcdBand(v); return T(b.en,b.th);};
   const O=nowObs(lat,lon,now), vNow=totalAt(lat,lon,tNow), w=wxAt(lat,lon,tNow), paras=[];
   // now
-  { const pm=O.pm?O.pm.v:vNow, src=O.pm?T(`measured at ${esc(stName(O.pm.st))} (${kmTxt(O.pm.d)})`,`ตรวจวัดที่ ${esc(stName(O.pm.st))} (${kmTxt(O.pm.d)})`):T('forecast map','แผนที่พยากรณ์');
+  { const pm=O.pm?O.pm.v:vNow, src=O.pm?T(`measured at ${esc(stName(O.pm.st))} (${kmTxt(O.pm.d)}), ${obsWhen(O.pm.st,O.pm.t,O.pm.avg24,true)}`,`ตรวจวัดที่ ${esc(stName(O.pm.st))} (${kmTxt(O.pm.d)}) ${obsWhen(O.pm.st,O.pm.t,O.pm.avg24,true)}`):T('forecast map','แผนที่พยากรณ์');
     const bits=[]; if(pm!=null) bits.push(T(`PM₂.₅ is ${n1(pm)} µg/m³ (${band(pm)}, ${src})`,`PM₂.₅ ${n1(pm)} µg/m³ (${band(pm)} ${src})`));
     if(w&&w.t2!=null){ const sp=Math.hypot(w.u10,w.v10); bits.push(T(`${w.t2.toFixed(1)} °C, wind ${sp<0.5?'calm':sp.toFixed(1)+' m/s from the '+compass(windFrom(w.u10,w.v10))}`,`${w.t2.toFixed(1)} °C ลม${sp<0.5?'สงบ':' '+sp.toFixed(1)+' ม./วินาที จากทิศ'+compass(windFrom(w.u10,w.v10))}`)); }
     const r=rainAt(lat,lon,tNow), rd=radarObsAt(lat,lon,tNow), cov=radarCovered(lat,lon);
@@ -4825,7 +4830,7 @@ function placeSummary(lat,lon,after){
     const ok=ensureTrajMet(after)||!P.data.metTraj;
     const fY=dayFactors(dY,H,v,wx,lat,lon,null,false), f0=dayFactors(d0,H,v,wx,lat,lon,fY,false), f1=dayFactors(d1,H,v,wx,lat,lon,f0,false);
     const pmNow=O.pm?O.pm.v:vNow; let nowLine=''; if(pmNow!=null){ const b=pcdBand(pmNow); let s6=0,n6=0,p6=0,m6=0; for(let k=1;k<=6;k++){const a=totalAt(lat,lon,tNow+k*HR); if(a!=null){s6+=a;n6++;} const u=totalAt(lat,lon,tNow-k*HR); if(u!=null){p6+=u;m6++;}}
-      const tr=n6>=4&&m6>=4?plainTrend(s6/n6,p6/m6):null; nowLine=`<b>${T('Now','ขณะนี้')}:</b> PM₂.₅ ${T(b.en,b.th).toLowerCase()} (${fmtN(pmNow)} µg/m³)${tr?`, ${trendTxt(tr,'hours')}`:''}${w&&w.t2!=null?`${th?' ':'. '}${w.t2.toFixed(1)} °C`:''}${th?'':'.'}`; }
+      const tr=n6>=4&&m6>=4?plainTrend(s6/n6,p6/m6):null; nowLine=`<b>${T('Now','ขณะนี้')}:</b> PM₂.₅ ${T(b.en,b.th).toLowerCase()} (${fmtN(pmNow)} µg/m³${O.pm?`, ${T('measured','ตรวจวัด')} ${obsWhen(O.pm.st,O.pm.t,O.pm.avg24,true)}`:`, ${T('forecast map','แผนที่พยากรณ์')}`})${tr?`, ${trendTxt(tr,'hours')}`:''}${w&&w.t2!=null?`${th?' ':'. '}${w.t2.toFixed(1)} °C`:''}${th?'':'.'}`; }
     if(nowLine) plain.push(nowLine); const t0=plainDay(f0,dw.get(d0),T('Today','วันนี้'),fY.pm); if(t0) plain.push(t0); const t1=plainDay(f1,dw.get(d1),T('Tomorrow','พรุ่งนี้'),f0.pm); if(t1) plain.push(t1);
     if(!ok&&P.data.metTraj&&!trajMetFailed()) plain.push(`<span class="note">${T('(checking where the air comes from…)','(กำลังตรวจสอบที่มาของอากาศ…)')}</span>`); }
   return `<div class="lpsec">${T('Forecast summary for this place','สรุปพยากรณ์สำหรับที่นี่')} <span class="note" style="font-weight:400">· ${esc(name)}</span></div>
@@ -5121,7 +5126,7 @@ function drawStations(){
     if(bad&&!obsHere) continue;   // no forecast marker for a sensor that fails its neighbour check
     if(oPend&&!obsHere&&!s.avg24&&s.obs&&t-s.obs.t<=3*HR){   // a recent reader with no reading for this hour yet
       L.marker([s.lat,s.lon],{keyboard:false,icon:L.divIcon({className:'',html:`<div class="stmark stwait"${s.monitor?'':' style="opacity:.6"'}></div>`,iconSize:[12,12],iconAnchor:[6,6]})})
-        .bindTooltip(()=>`<b>${esc(stName(s))}</b>${s.provider?` · ${esc(s.provider)}`:''}<br>${T('No reading for this hour yet; latest','ยังไม่มีค่าตรวจวัดของชั่วโมงนี้; ล่าสุด')} ${fmtN(s.obs.v)} µg/m³ ${T('at','เมื่อ')} ${fmtT(s.obs.t)}`+(f!=null?`<br>${T('Forecast','พยากรณ์')} ${fmtN(f)} µg/m³ ${T('at slider time','ณ เวลาที่เลือก')}`:''))
+        .bindTooltip(()=>`<b>${esc(stName(s))}</b>${s.provider?` · ${esc(s.provider)}`:''}<br>${T('No reading for this hour yet; latest','ยังไม่มีค่าตรวจวัดของชั่วโมงนี้; ล่าสุด')} ${fmtN(s.obs.v)} µg/m³, ${obsWhen(s,s.obs.t,!!s.avg24)}`+(f!=null?`<br>${T('Forecast','พยากรณ์')} ${fmtN(f)} µg/m³ ${T('at slider time','ณ เวลาที่เลือก')}`:''))
         .on('click',()=>focusStation(s.id)).addTo(stationLayer);
       continue; }
     const o24Here=!!s.obs24&&s.obs24.valid&&Math.round(s.obs24.tEnd/HR)*HR===t;   // a measured 24-h mean that ends in the slider's hour
@@ -5133,7 +5138,7 @@ function drawStations(){
     const icon=L.divIcon({className:'',html:`<div class="stmark" style="${bad?'background:transparent;border:2px dashed var(--muted)':`background:${pcdColor(vc)}`};${s.monitor?'':'opacity:.6'}"></div>`,iconSize:[12,12],iconAnchor:[6,6]});
     L.marker([s.lat,s.lon],{icon,keyboard:false}).bindTooltip(()=>`<b>${esc(stName(s))}</b>${s.provider?` · ${esc(s.provider)}${s.hourly?T(' (hourly)',' (รายชั่วโมง)'):''}`:''}<br>`+
       (bad?`<i>${lcBadTxt()}</i><br>`:'')+((n=>n?ncLine(n,false)+'<br>':'')(bad?null:stNowcast(s)))+
-      (s.obs?`${s.avg24?T('Measured 24-h average','ค่าเฉลี่ย 24 ชม. ที่วัดได้'):T('Measured','ค่าตรวจวัด')} ${fmtN(s.obs.v)} µg/m³ ${T('at','เมื่อ')} ${fmtT(s.obs.t)}<br>`:T('No recent reading','ไม่มีค่าตรวจวัดล่าสุด')+'<br>')+(s.obs24?`${T('24-h mean','เฉลี่ย 24 ชม.')} ${fmtN(s.obs24.v)} µg/m³ (${s.obs24.n}/24 ${T('h','ชม.')}${s.obs24.valid?'':T(', incomplete',', ไม่ครบ')}) · ${T('Thai AQI','AQI ไทย')} ${aqiTH(s.obs24.v)} · ${T('US AQI','AQI สหรัฐฯ')} ${aqiUS(s.obs24.v)}<br>`:'')+
+      (s.obs?`${T('Measured','ค่าตรวจวัด')} ${fmtN(s.obs.v)} µg/m³, ${obsWhen(s,s.obs.t,!!s.avg24)}<br>`:T('No recent reading','ไม่มีค่าตรวจวัดล่าสุด')+'<br>')+(s.obs24?`${s.obs24.tEnd!=null?obsWhen(s,s.obs24.tEnd,true):T('24-h mean','เฉลี่ย 24 ชม.')} ${fmtN(s.obs24.v)} µg/m³ (${s.obs24.n}/24 ${T('h','ชม.')}${s.obs24.valid?'':T(', incomplete',', ไม่ครบ')}) · ${T('Thai AQI','AQI ไทย')} ${aqiTH(s.obs24.v)} · ${T('US AQI','AQI สหรัฐฯ')} ${aqiUS(s.obs24.v)}<br>`:'')+
       (f!=null?`${T('Forecast','พยากรณ์')} ${fmtN(f)} µg/m³ ${T('at slider time','ณ เวลาที่เลือก')}`:'')+(!s.monitor&&s.obs&&lcScale(s.obs.v)!==s.obs.v?`<br>${T('Low-cost sensor; on the reference scale','เซ็นเซอร์ราคาประหยัด; เทียบสเกลสถานีอ้างอิง')} ≈ ${fmtN(lcScale(s.obs.v))} µg/m³`:'')+(s.bias!=null&&!PUBLIC?`<br>CAMS ×${Math.exp(s.bias).toFixed(2)} ${T('at this station','ที่สถานีนี้')}`:''))
       .on('click',()=>focusStation(s.id)).addTo(stationLayer);
   }
@@ -5158,7 +5163,7 @@ function renderStations(){
     .sort((x,y)=>(!!heldOf(y.s)-!!heldOf(x.s))||(wst.has(y.s.id)-wst.has(x.s.id))||top(y.ws)-top(x.ws)).slice(0,15);   // an unconfirmed reading first, then warned stations
   $('stList').innerHTML=rows.length?(rows.some(r=>wst.has(r.s.id))?`<p class="note wbell-note"><span class="wbell" aria-hidden="true"></span> ${T('monitoring station with a warning: measured 24-h mean above 37.5 µg/m³ now, or forecast to pass the towns\' rule','สถานีตรวจวัดที่มีคำเตือน: ค่าเฉลี่ย 24 ชม. ที่วัดได้ตอนนี้เกิน 37.5 µg/m³ หรือพยากรณ์ว่าจะเข้าเกณฑ์เดียวกับเมือง')}</p>`:'')+rows.map(({s,ws})=>card2({attr:`data-sid="${s.id}"`,bell:wst.has(s.id)?true:null,name:stName(s),tag:(s.cc||'')+(s.monitor?'':T(' · low-cost sensor',' · เซนเซอร์ราคาประหยัด')),ws,
       W,wx:W.map(([a,b])=>wxWinPt(s.lat,s.lon,tNow,a,b)),
-      sub:(s.obs?`${s.avg24?T('measured now (24-h avg)','วัดได้ขณะนี้ (เฉลี่ย 24 ชม.)'):T('measured now','วัดได้ขณะนี้')} ${fmtN(s.obs.v)}`:T('no recent reading','ไม่มีค่าล่าสุด'))+(heldOf(s)?`<br>${heldTxt(s)}`:'')})).join('')
+      sub:(s.obs?`${T('measured','วัดได้')} ${fmtN(s.obs.v)} µg/m³, ${obsWhen(s,s.obs.t,!!s.avg24,true)}`:T('no recent reading','ไม่มีค่าล่าสุด'))+(heldOf(s)?`<br>${heldTxt(s)}`:'')})).join('')
     :T('No reporting stations in this region.','ไม่มีสถานีที่รายงานข้อมูลในพื้นที่นี้');
   if(ref.length&&lowN) $('stList').insertAdjacentHTML('beforeend',`<p class="note">${T(`Reference monitors only. ${lowN} low-cost sensors are on the map (faded) but not ranked here.`,`จัดอันดับเฉพาะสถานีมาตรฐาน มีเซนเซอร์ราคาประหยัด ${lowN} จุดแสดงบนแผนที่ (สีจาง) แต่ไม่นำมาจัดอันดับ`)}</p>`);
   $('stList').querySelectorAll('.alert').forEach(el=>el.onclick=()=>focusStation(el.dataset.sid));
@@ -5173,7 +5178,7 @@ function focusStation(id){
   const lines=[15,25,37.5,75].filter(l=>l<max).map((l,k)=>`<line x1="${pad}" x2="${W-6}" y1="${Y(l)}" y2="${Y(l)}" stroke="var(--${PCD[k].key})" stroke-dasharray="3 3"/><text x="${pad-4}" y="${Y(l)+3}" text-anchor="end" font-size="8" fill="var(--muted)">${l}</text>`).join('');
   const oi=s.obs?idxIn(H,Math.round(s.obs.t/HR)*HR):-1;
   const ncS=stNowcast(s);
-  $('townDetail').innerHTML=`<h3>${esc(stName(s))}: ${T('PM₂.₅ forecast','พยากรณ์ PM₂.₅')}</h3>${lcBad(s)?`<p class="note"><b>${lcBadTxt()}</b> ${T('The forecast below follows its own readings; use the reference monitors nearby.','พยากรณ์ด้านล่างอิงค่าของเซนเซอร์นี้เอง ควรดูสถานีอ้างอิงที่อยู่ใกล้เคียงแทน')}</p>`:''}${ncS&&!lcBad(s)?`<p class="ncbox">${ncLine(ncS)} <span class="note">(NowCast, ${T('to','ถึง')} ${fmtT(ncS.t)})</span></p>`:''}<div class="tablewrap"><svg viewBox="0 0 ${W} ${Ht}" width="100%" role="img" aria-label="PM2.5 forecast at ${esc(s.name)}">
+  $('townDetail').innerHTML=`<h3>${esc(stName(s))}: ${T('PM₂.₅ forecast','พยากรณ์ PM₂.₅')}</h3>${lcBad(s)?`<p class="note"><b>${lcBadTxt()}</b> ${T('The forecast below follows its own readings; use the reference monitors nearby.','พยากรณ์ด้านล่างอิงค่าของเซนเซอร์นี้เอง ควรดูสถานีอ้างอิงที่อยู่ใกล้เคียงแทน')}</p>`:''}${ncS&&!lcBad(s)?`<p class="ncbox">${ncLine(ncS)}</p>`:''}<div class="tablewrap"><svg viewBox="0 0 ${W} ${Ht}" width="100%" role="img" aria-label="PM2.5 forecast at ${esc(s.name)}">
     <rect width="${W}" height="${Ht}" fill="var(--panel)"/>${lines}
     ${PUBLIC?'':`<path d="${line(r)}" fill="none" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="2 2"/>`}
     <path d="${line(c)}" fill="none" stroke="var(--ember)" stroke-width="1.8"/>
@@ -5315,7 +5320,7 @@ const WARN_RULE=()=>T('forecast 24-h mean above 37.5 µg/m³, or an hour above 7
 const WLV={meas:{en:'measured above the standard',th:'วัดได้เกินมาตรฐานแล้ว'},whole:{en:'forecast to exceed, whole area',th:'พยากรณ์ว่าจะเกินทั้งพื้นที่'},part:{en:'forecast to exceed at some places',th:'พยากรณ์ว่าจะเกินบางจุด'}}, WLV_ORD={meas:3,whole:2,part:1};
 const bellHtml=(lv,tip)=>`<span class="wbell-w ${lv||'whole'}" role="img" aria-label="${esc(tip||'')}" title="${esc(tip||'')}"><span class="wbell" aria-hidden="true"></span></span>`;
 const WHY_MAX=2;
-const whyPlace=w=>`<button type="button" class="wwhy-go" ${w.sid!=null?`data-wsid="${esc(w.sid)}"`:`data-wtown="${esc(w.town)}"`}>${esc(w.n)}</button> ${w.meas?T('measured','วัดได้'):T('forecast','พยากรณ์')} ${fmtN(w.v)} µg/m³`;
+const whyPlace=w=>`<button type="button" class="wwhy-go" ${w.sid!=null?`data-wsid="${esc(w.sid)}"`:`data-wtown="${esc(w.town)}"`}>${esc(w.n)}</button> ${w.meas?T('measured','วัดได้'):T('forecast','พยากรณ์')} ${fmtN(w.v)} µg/m³${w.meas&&w.tm!=null?` (${obsWhen(null,w.tm,true,true)})`:''}`;
 // the reason under an area's name: the whole-area forecast, then the warned places (measured first), then (province) its districts
 function bellWhy({lv,wholeTxt,places=[],dists=[]}){ const parts=[]; if(wholeTxt) parts.push(wholeTxt);
   if(places.length){ const more=places.length-WHY_MAX; parts.push((lv==='part'&&!dists.length?T('only at ','เฉพาะที่ '):'')+places.slice(0,WHY_MAX).map(whyPlace).join(' · ')+(more>0?T(` and ${more} more`,` และอีก ${more} แห่ง`):'')); }
@@ -5330,7 +5335,7 @@ function needAdm2(){ if(ADM[2]||needAdm2.req||!P.data?.grid) return; needAdm2.re
 // in no district (outside), and n = what the summary row counts
 function warnedAreas(){ const W=warnedPlaces(), tNow=Math.floor(Date.now()/HR)*HR;
   const places=[...W.towns.map(t=>({n:t.name,town:t.r.name,meas:t.meas,v:t.r.stT?.mean24??t.r.st?.mean24??0,lat:t.lat,lon:t.lon})),
-    ...W.stations.map(w=>({n:w.name,sid:String(w.s.id),meas:w.meas,v:w.meas?w.o24:w.m24,lat:w.lat,lon:w.lon}))].sort((a,b)=>(b.meas-a.meas)||b.v-a.v);
+    ...W.stations.map(w=>({n:w.name,sid:String(w.s.id),meas:w.meas,v:w.meas?w.o24:w.m24,tm:w.meas?w.t24:null,lat:w.lat,lon:w.lon}))].sort((a,b)=>(b.meas-a.meas)||b.v-a.v);
   if(!ADM[2]||!P.data?.grid) return {W,ready:false,dist:new Map(),outside:places,places,n:places.length,nProv:0};
   const A=areaSeries(), key=A.key+'|'+tNow+'|'+places.map(q=>q.n+':'+q.meas+':'+Math.round(q.v*10)).join(',');
   if(warnedAreas.key===key) return warnedAreas.val;
@@ -5393,9 +5398,10 @@ function warnedTowns(){ return S.recep.some(r=>r.stT)?S.recep.filter(r=>r.stT&&(
 function warnedStations(){ if(!P.data?.stations||!P.data.hours) return []; const H=P.data.hours, now=Date.now(), out=[];
   for(const s of P.data.stations){ if(!s.monitor||!inRegion(s.lat,s.lon)) continue;
     const o24=s.obs24&&s.obs24.valid?s.obs24.v:(s.avg24&&s.obs&&now-s.obs.t<6*HR?s.obs.v:null), meas=o24!=null&&o24>37.5;
+    const t24=s.obs24&&s.obs24.valid?(s.obs24.tEnd??null):(s.obs?s.obs.t:null);   // the hour the measured 24-h mean runs to
     const c=sCorr(s); let fc=false, m24=0;
     if(c){ const st=seriesStats(c,H,now); m24=st.mean24; const F=sFc24(s); if(F) H.forEach((t,i)=>{ if(t>now&&F[i]!=null&&F[i]>m24) m24=F[i]; }); fc=m24>37.5||st.peakF>75; }
-    if(meas||fc) out.push({s,lat:s.lat,lon:s.lon,name:stName(s),meas,fc,o24,m24}); }
+    if(meas||fc) out.push({s,lat:s.lat,lon:s.lon,name:stName(s),meas,fc,o24,m24,t24}); }
   return out; }
 // places with a warning (the number in the summary row): the warned towns, plus the warned reference monitors that are not within
 // WARN_MERGE_KM of a warned town (those count as the same place, and mark the town as measured above the standard)
@@ -5434,7 +5440,7 @@ function drawWarnMarks(){ warnLayer.clearLayers(); warnAreaLayer.clearLayers(); 
   // small marks, shown when zoomed in. Only a measured exceedance pulses. Marks closer than WARN_GROUP_PX are drawn as one with
   // "+n" (placeWarnMarks, redone on zoom), so the country view stays readable and the total stays the same.
   WARN_PRI=[]; WARN_MIN=[];
-  const pm=q=>({lat:q.lat,lon:q.lon,v:q.v,meas:q.meas,name:q.n,sub:`${q.meas&&q.sid!=null?T('24-h mean now','เฉลี่ย 24 ชม. ตอนนี้'):T('highest 24-h mean ahead','ค่าเฉลี่ย 24 ชม. สูงสุดข้างหน้า')} ${fmtN(q.v)} µg/m³`,go:q.sid!=null?()=>focusStation(q.sid):()=>focusTown(q.town)});
+  const pm=q=>({lat:q.lat,lon:q.lon,v:q.v,meas:q.meas,name:q.n,sub:`${q.meas&&q.sid!=null?(q.tm!=null?T('measured','วัดได้')+' '+obsWhen(null,q.tm,true,true):T('24-h mean now','เฉลี่ย 24 ชม. ตอนนี้')):T('highest 24-h mean ahead','ค่าเฉลี่ย 24 ชม. สูงสุดข้างหน้า')} ${fmtN(q.v)} µg/m³`,go:q.sid!=null?()=>focusStation(q.sid):()=>focusTown(q.town)});
   for(const e of WA.dist.values()){
     if(e.places.length){ WARN_PRI.push(pm(e.places[0])); for(const q of e.places.slice(1)) WARN_MIN.push({...pm(q),small:true,minor:true}); }
     else { const qd=ADM[2]?.byCode.get(e.p.c); if(!qd) continue; const c=provCentroid(qd.f);
@@ -5475,7 +5481,7 @@ function renderWarnPlaces(){ const box=$('warnPop'); if(!box||box.hidden) return
     :T(`${W.towns.length} town${W.towns.length===1?'':'s'}, ${W.stations.length} monitoring station${W.stations.length===1?'':'s'}`,`เมือง ${W.towns.length} แห่ง สถานีตรวจวัด ${W.stations.length} แห่ง`);
   const provOf=e=>LANG==='th'?(admBkk(e.p)?'กรุงเทพฯ':'จ.'+e.p.pth):e.p.pen;
   const dsub=e=>e.whole?`${T('highest 24-h mean ahead, district','ค่าเฉลี่ย 24 ชม. สูงสุดข้างหน้า ทั้ง'+(admBkk(e.p)?'เขต':'อำเภอ'))} ${fmtN(e.whole.v)} µg/m³`:T('the district as a whole stays below the standard','ภาพรวมทั้ง'+(admBkk(e.p)?'เขต':'อำเภอ')+'ยังไม่เกินเกณฑ์');
-  const placeRow=q=>row(q.sid!=null?`data-sid="${esc(q.sid)}"`:`data-town="${esc(q.town)}"`,q.n,`${q.sid!=null?T('monitoring station','สถานีตรวจวัด'):T('town','เมือง')} · ${q.meas&&q.sid!=null?T('24-h mean now','เฉลี่ย 24 ชม. ตอนนี้'):T('highest 24-h mean ahead','ค่าเฉลี่ย 24 ชม. สูงสุดข้างหน้า')} ${fmtN(q.v)} µg/m³`,q.meas?`<b class="heldtxt">${mTag}</b>`:fTag,q.meas?'meas':'whole');
+  const placeRow=q=>row(q.sid!=null?`data-sid="${esc(q.sid)}"`:`data-town="${esc(q.town)}"`,q.n,`${q.sid!=null?T('monitoring station','สถานีตรวจวัด'):T('town','เมือง')} · ${q.meas&&q.sid!=null?(q.tm!=null?T('measured','วัดได้')+' '+obsWhen(null,q.tm,true,true):T('24-h mean now','เฉลี่ย 24 ชม. ตอนนี้')):T('highest 24-h mean ahead','ค่าเฉลี่ย 24 ชม. สูงสุดข้างหน้า')} ${fmtN(q.v)} µg/m³`,q.meas?`<b class="heldtxt">${mTag}</b>`:fTag,q.meas?'meas':'whole');
   box.innerHTML=hh(`${head}<button type="button" class="wpinfo" aria-expanded="${showRule}" aria-label="${T('How warnings are counted','เกณฑ์การนับคำเตือน')}" title="${T('How warnings are counted','เกณฑ์การนับคำเตือน')}">i</button>`)+`<p class="note wpsub">${sub}</p>`+
     `<p class="note wprule"${showRule?'':' hidden'}>${T(`One rule everywhere: ${WARN_RULE0()}. A district has a warning when a monitoring station in it has measured a 24-h mean above the standard (white bell on red), when the forecast averaged over the district passes the rule (red bell), or when the forecast at a town or station inside it does (orange bell: some places only). A station within ${WARN_MERGE_KM} km of a warned town counts with that town. Districts without a station rest on the forecast map alone. Outside Thailand, towns and stations are counted one by one.`+` On the map: a coloured border = the whole district is forecast to exceed; one point per warned district, at its town or station, else a smaller ring at the district's centre (solid centre = measured, ring = forecast; points close together are shown as one with +n); light orange 37.5–55, dark orange 55–75, red above 75 µg/m³.`,
       `ใช้เกณฑ์เดียวทุกระดับ: ${WARN_RULE0()} อำเภอมีคำเตือนเมื่อ (1) สถานีตรวจวัดในอำเภอวัดค่าเฉลี่ย 24 ชม. ได้เกินมาตรฐานแล้ว (กระดิ่งขาวบนพื้นแดง) (2) พยากรณ์เฉลี่ยทั้งอำเภอเข้าเกณฑ์ (กระดิ่งแดง) หรือ (3) พยากรณ์ที่เมืองหรือสถานีในอำเภอเข้าเกณฑ์ (กระดิ่งส้ม: เฉพาะบางจุด) สถานีที่อยู่ห่างจากเมืองที่มีคำเตือนไม่เกิน ${WARN_MERGE_KM} กม. นับรวมกับเมืองนั้น อำเภอที่ไม่มีสถานีใช้ค่าจากแผนที่พยากรณ์อย่างเดียว นอกประเทศไทยนับเป็นเมืองและสถานีทีละแห่ง`+` บนแผนที่: เส้นขอบสี = พยากรณ์ว่าจะเกินทั้งอำเภอ หนึ่งจุดต่อหนึ่งอำเภอที่มีคำเตือน วางที่เมืองหรือสถานีในอำเภอ ถ้าไม่มีจะเป็นวงแหวนเล็กที่กลางอำเภอ (จุดทึบ = วัดได้เกินแล้ว วงแหวน = พยากรณ์ จุดที่อยู่ใกล้กันรวมเป็นจุดเดียวพร้อม +n) ส้มอ่อน 37.5–55 ส้มเข้ม 55–75 แดง เกิน 75 µg/m³`)}</p>`+

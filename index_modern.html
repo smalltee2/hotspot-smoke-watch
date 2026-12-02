@@ -4061,8 +4061,14 @@ function a4tPair(s,i){
   return {meas,model,raw,basis:want24?'24':'1',t:H[i]};
 }
 // the newest hour with an Air4Thai measurement at any station in the region (index into P.data.hours), or -1
-function a4tLatestIdx(){ let m=-1; for(const s of P.data?.stations||[]){ if(!isA4t(s)||!inRegion(s.lat,s.lon)||!s.obsSeries) continue;
-  for(let k=s.obsSeries.length-1;k>m;k--) if(s.obsSeries[k]!=null){ m=k; break; } } return m; }
+// the newest hour that most stations have (owner, 2 Dec 2026): the hourly stations only (the Bangkok feed's 24-h means carry the live
+// feed's time, an hour ahead), and an hour that at least half of the stations reporting in the last 6 h have, so "Show" does not
+// open an hour where only a few early stations are measured
+function a4tLatestIdx(){ const cnt=new Map(); let n=0, last=-1;
+  for(const s of P.data?.stations||[]){ if(!isA4t(s)||s.avg24||!s.hourly||!inRegion(s.lat,s.lon)||!s.obsSeries) continue; const O=s.obsSeries; let any=false;
+    for(let k=O.length-1;k>=0&&k>=O.length-6;k--) if(O[k]!=null){ cnt.set(k,(cnt.get(k)||0)+1); any=true; if(k>last) last=k; }
+    if(any) n++; }
+  for(let k=last;k>=0&&k>=last-6;k--) if((cnt.get(k)||0)>=n/2) return k; return last; }
 // measured values are means of the hour ending at their time: shown as the hour range, e.g. 03:00–04:00
 const fmtHourEnd=t=>{ const h=x=>new Date(x).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'}); return `${fmtT(t-HR).replace(/\s*\S+$/,'')} ${h(t-HR)}–${h(t)}`; };
 let a4tNote=null;   // map note when the slider hour has no measurement yet (public and developer pages)
@@ -5096,7 +5102,9 @@ function drawStations(){
   stationLayer.clearLayers(); latestNote.a4t=latestNote.oaq=null; drawA4t(); if(!P.data){ drawLatestNote(null); return; } const t=curT(), live=Math.abs(t-Date.now())<HR;
   // OpenAQ readings (hourly; not the 24-h-mean stations): the newest hour any of them has, and whether the slider hour is newer
   // than it but not in the forecast yet: then their markers are dashed circles (no reading yet) instead of a forecast colour
-  let oL=null; for(const s of P.data.stations){ if(isA4t(s)||s.avg24||!s.obs||lcBad(s)||!inRegion(s.lat,s.lon)) continue; const h=Math.round(s.obs.t/HR)*HR; if(oL==null||h>oL) oL=h; }
+  let oL=null; { const cnt=new Map(); let n=0;   // the newest reading hour that at least half of the recent readers have (as a4tLatestIdx)
+    for(const s of P.data.stations){ if(isA4t(s)||s.avg24||!s.obs||lcBad(s)||!inRegion(s.lat,s.lon)||Date.now()-s.obs.t>6*HR) continue; const h=Math.round(s.obs.t/HR)*HR; cnt.set(h,(cnt.get(h)||0)+1); n++; }
+    let acc=0; for(const h of [...cnt.keys()].sort((a,b)=>b-a)){ acc+=cnt.get(h); if(acc>=n/2){ oL=h; break; } } }
   const oPend=obsOn('oaq')&&!avg24()&&oL!=null&&t>oL&&t<=Date.now()+HR;
   latestNote.oaq=oPend?oL:null;
   for(const s of P.data.stations){ if(!inRegion(s.lat,s.lon)) continue;

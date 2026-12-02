@@ -6,7 +6,7 @@ on:
   workflow_dispatch: {}    # "Run workflow" button for manual runs
   push:
     branches: [main]
-    paths: ['scripts/**', 'index.html', 'index_modern.html', 'chat/**', 'assets/**', '.github/workflows/update.yml']   # rerun and redeploy when code or page changes
+    paths: ['scripts/**', 'index.html', 'index_modern.html', 'map3d.mjs', 'chat/**', 'assets/**', '.github/workflows/update.yml']   # rerun and redeploy when code or page changes
 
 # Pages is deployed from this workflow (Settings → Pages → Source: GitHub Actions).
 # Large, constantly changing files (latest/met/state JSON) go only to Pages and the Actions cache.
@@ -228,6 +228,8 @@ jobs:
           cp _site/index.html _site/index_modern.html
           # the redesign's glass menu frames (motion and WebGL2 water), loaded by it as modules; the tests stay out of the site
           mkdir -p _site/glass && cp glass/nav.mjs glass/water.mjs glass/boot.mjs _site/glass/
+          # the 3-D view of the map (map3d.mjs, loaded by the page on first use)
+          cp map3d.mjs _site/map3d.mjs
           # logo, browser icon, and the phone home-screen icons with their manifest (assets/README.md)
           mkdir -p _site/assets && cp assets/*.svg assets/*.png assets/site.webmanifest _site/assets/
           # Ask SEA-HAF: the learned question classifier and the feedback form settings (chat/, read by the page)

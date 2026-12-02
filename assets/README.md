@@ -22,7 +22,7 @@ Colors: Ember #E5560F, Smoke #33414F (dark mode: #FF7A33, #C9D3DC).
 
 ## In this repository
 
-Only `favicon.svg` and `sea-haf-logo-light.svg` were supplied; `sea-haf-logo-dark.svg` is made from the light file with the dark-mode colours above (#33414F → #C9D3DC, #E5560F → #FF7A33). The pages use `favicon.svg` as the browser icon, an inline copy of the mark in the header (`.brand .mark`, same paths and colours) and the full logo at the top of the About tab. The workflow publishes this folder as `/assets/`. The PNG / ICO files listed above are not here yet.
+Only `favicon.svg` and `sea-haf-logo-light.svg` were supplied; `sea-haf-logo-dark.svg` is made from the light file with the dark-mode colours above (#33414F → #C9D3DC, #E5560F → #FF7A33). The pages use `favicon.svg` as the browser icon, an inline copy of the mark in the header (`.brand .mark`, same paths and colours) and the full logo at the top of the About tab. The workflow publishes this folder as `/assets/`. Since 2 Dec 2026 the phone home-screen icons are here: `apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png` and `icon-maskable-512.png` (the mark smaller, inside the safe zone that Android crops to), all the mark of `favicon.svg` in the light colours on white, with `site.webmanifest` (name SEA-HAF, opens the site root, relative paths). Both pages link them (`apple-touch-icon`, `manifest`). The other PNG / ICO files listed above are not here yet.
 
 ## Chatbot icon (concept B, AQI Ring)
 

@@ -586,6 +586,7 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
 
 /* the area trend's temperature and rain chart is on the developer page only (owner, 28 Nov 2026); the PM2.5 chart stays */
 [data-mode="public"] #areaTrend .wxblock{display:none}
+  .stmark.stwait{background:transparent!important;border:2px dashed var(--muted)}
   .a4tmark.a4twait{background:transparent!important;box-shadow:none!important;border:2px dashed var(--muted)}
   .a4tnote{background:var(--panel);color:var(--fg);padding:6px 8px;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.25);font-size:.75rem;max-width:240px;line-height:1.35}
   .a4tnote button{margin-top:4px;font-size:.75rem}
@@ -2910,7 +2911,7 @@ const fmtHourEnd=t=>{ const h=x=>new Date(x).toLocaleTimeString(LOC(),{hour:'2-d
 let a4tNote=null;   // map note when the slider hour has no measurement yet (public and developer pages)
 function a4tNoteSet(html){ if(!html){ if(a4tNote){ a4tNote.remove(); a4tNote=null; } return; }
   if(!a4tNote){ a4tNote=L.control({position:'bottomleft'}); a4tNote.onAdd=()=>{ const d=L.DomUtil.create('div','a4tnote'); L.DomEvent.disableClickPropagation(d); return d; }; a4tNote.addTo(map); }
-  const d=a4tNote.getContainer(); d.innerHTML=html; const b=d.querySelector('button'); if(b) b.onclick=()=>{ const k=S.times.indexOf(+b.dataset.t); if(k<0) return; setSl(k); S.hour=k; redrawTime(); }; }
+  const d=a4tNote.getContainer(); d.innerHTML=html; d.querySelectorAll('button').forEach(b=>{ b.onclick=()=>{ const k=S.times.indexOf(+b.dataset.t); if(k<0) return; setSl(k); S.hour=k; redrawTime(); }; }); }
 function drawA4t(){
   a4tLayer.clearLayers(); const box=$('a4tStat'); if(box) box.textContent=''; a4tNoteSet(null);
   if(!P.data) return; const t=curT(), i=gIdx(t); let n=0,sd=0,se=0,sr=0,ser=0,nr=0;
@@ -2932,7 +2933,14 @@ function drawA4t(){
     (!PUBLIC?T(' (the map is fitted to these stations at the analysis hour, so raw CAMS is the independent check)',' (แผนที่ปรับด้วยสถานีเหล่านี้ ณ ชั่วโมงวิเคราะห์ จึงใช้ CAMS ดิบเป็นตัวเทียบอิสระ)'):'');
   else if(box&&i>=0&&P.data.hours[i]>Date.now()) box.textContent=T('Measurements appear for past hours; move the slider back.','ค่าตรวจวัดแสดงเฉพาะเวลาที่ผ่านมา เลื่อนแถบเวลาย้อนกลับ');
   // the map field and the stations are always the same hour: when this hour has no measurement yet, say which is the latest and offer it
-  if(obsOn('a4t')&&!n&&kL>=0&&i>kL) a4tNoteSet(`${T('Latest Air4Thai measurement','ค่าตรวจวัด Air4Thai ล่าสุด')}: ${fmtHourEnd(H0[kL])}<br><span class="note">${T('The map shows','แผนที่แสดง')} ${fmtT(t)}${T('; Air4Thai web pages show 24-h means.','; เว็บ Air4Thai แสดงค่าเฉลี่ย 24 ชม.')}</span><br><button type="button" data-t="${H0[kL]}">${T('Show that hour','ไปยังชั่วโมงนั้น')}</button>`);
+  latestNote.a4t=obsOn('a4t')&&!n&&kL>=0&&i>kL?H0[kL]:null;   // the map note is written by drawStations, with OpenAQ's latest hour
+}
+const latestNote={a4t:null,oaq:null};
+function drawLatestNote(t){
+  const parts=[];
+  if(latestNote.oaq!=null) parts.push(`${T('Latest OpenAQ readings','ค่าตรวจวัด OpenAQ ล่าสุด')}: ${fmtT(latestNote.oaq)} <button type="button" data-t="${latestNote.oaq}">${T('Show','ดู')}</button>`);
+  if(latestNote.a4t!=null) parts.push(`${T('Latest Air4Thai measurement','ค่าตรวจวัด Air4Thai ล่าสุด')}: ${fmtHourEnd(latestNote.a4t)} <button type="button" data-t="${latestNote.a4t}">${T('Show','ดู')}</button>`);
+  a4tNoteSet(parts.length?parts.join('<br>')+`<br><span class="note">${T('The map shows','แผนที่แสดง')} ${fmtT(t)}${T('. Dashed circles: no reading for this hour yet.','. วงเส้นประ: ยังไม่มีค่าตรวจวัดของชั่วโมงนี้')}${latestNote.a4t!=null?T(' Air4Thai web pages show 24-h means.',' เว็บ Air4Thai แสดงค่าเฉลี่ย 24 ชม.'):''}</span>`:null);
 }
 
 // ---- "my location": PM2.5 and nearby fires at the viewer's position (stays in the browser)
@@ -3928,7 +3936,12 @@ async function autoLocPop(){
 const heldOf=s=>s.held&&Date.now()-s.held.t<6*HR?s.held:null;
 const heldTxt=s=>{ const h=heldOf(s); return h?`<span class="heldtxt"><b>${T('Unconfirmed reading','ค่ารอยืนยัน')} ${fmtN(h.v)} µg/m³</b> ${T('at','เมื่อ')} ${fmtT(h.t)}. ${T('Held by the measurement check (a sudden jump, or a value stuck at zero): it may be real, or a faulty instrument. Not used for the forecast until confirmed.','ระบบตรวจสอบค่าวัดพักค่านี้ไว้ (ค่าพุ่งขึ้นฉับพลัน หรือค่าค้างที่ศูนย์) อาจเป็นค่าจริง หรือเครื่องวัดขัดข้อง ยังไม่นำไปปรับพยากรณ์จนกว่าจะยืนยันได้')}</span>`:''; };
 function drawStations(){
-  stationLayer.clearLayers(); drawA4t(); if(!P.data) return; const t=curT(), live=Math.abs(t-Date.now())<HR;
+  stationLayer.clearLayers(); latestNote.a4t=latestNote.oaq=null; drawA4t(); if(!P.data){ drawLatestNote(null); return; } const t=curT(), live=Math.abs(t-Date.now())<HR;
+  // OpenAQ readings (hourly; not the 24-h-mean stations): the newest hour any of them has, and whether the slider hour is newer
+  // than it but not in the forecast yet: then their markers are dashed circles (no reading yet) instead of a forecast colour
+  let oL=null; for(const s of P.data.stations){ if(isA4t(s)||s.avg24||!s.obs||lcBad(s)||!inRegion(s.lat,s.lon)) continue; const h=Math.round(s.obs.t/HR)*HR; if(oL==null||h>oL) oL=h; }
+  const oPend=obsOn('oaq')&&!avg24()&&oL!=null&&t>oL&&t<=Date.now()+HR;
+  latestNote.oaq=oPend?oL:null;
   for(const s of P.data.stations){ if(!inRegion(s.lat,s.lon)) continue;
     if(live&&heldOf(s)) L.marker([s.lat,s.lon],{zIndexOffset:900,keyboard:false,icon:L.divIcon({className:'',html:'<div class="heldmark">!</div>',iconSize:[18,18],iconAnchor:[9,22]})})
       .bindTooltip(()=>`<b>${esc(stName(s))}</b><br>${heldTxt(s)}`).on('click',()=>focusStation(s.id)).addTo(stationLayer);
@@ -3941,6 +3954,11 @@ function drawStations(){
     const obsHere=!!s.obs&&Math.round(s.obs.t/HR)*HR===t;
     let v=obsHere&&!s.avg24?s.obs.v:f;
     if(bad&&!obsHere) continue;   // no forecast marker for a sensor that fails its neighbour check
+    if(oPend&&!obsHere&&!s.avg24&&s.obs&&t-s.obs.t<=3*HR){   // a recent reader with no reading for this hour yet
+      L.marker([s.lat,s.lon],{keyboard:false,icon:L.divIcon({className:'',html:`<div class="stmark stwait"${s.monitor?'':' style="opacity:.6"'}></div>`,iconSize:[12,12],iconAnchor:[6,6]})})
+        .bindTooltip(()=>`<b>${esc(stName(s))}</b>${s.provider?` · ${esc(s.provider)}`:''}<br>${T('No reading for this hour yet; latest','ยังไม่มีค่าตรวจวัดของชั่วโมงนี้; ล่าสุด')} ${fmtN(s.obs.v)} µg/m³ ${T('at','เมื่อ')} ${fmtT(s.obs.t)}`+(f!=null?`<br>${T('Forecast','พยากรณ์')} ${fmtN(f)} µg/m³ ${T('at slider time','ณ เวลาที่เลือก')}`:''))
+        .on('click',()=>focusStation(s.id)).addTo(stationLayer);
+      continue; }
     const o24Here=!!s.obs24&&s.obs24.valid&&Math.round(s.obs24.tEnd/HR)*HR===t;   // a measured 24-h mean that ends in the slider's hour
     if(avg24()&&sFc24(s)){ const i=gIdx(t); v=o24Here?s.obs24.v:(i>=0?sFc24(s)[i]:null); }
     else if(avg24()){ if(o24Here) v=s.obs24.v; else { const i=gIdx(t); if(i>=17){let a=0,n=0; for(let k=Math.max(0,i-23);k<=i;k++){const c=sCorr(s)[k]; if(c!=null){a+=c;n++;}} v=n>=18?a/n:null;} else v=null; } }
@@ -3954,6 +3972,7 @@ function drawStations(){
       (f!=null?`${T('Forecast','พยากรณ์')} ${fmtN(f)} µg/m³ ${T('at slider time','ณ เวลาที่เลือก')}`:'')+(!s.monitor&&s.obs&&lcScale(s.obs.v)!==s.obs.v?`<br>${T('Low-cost sensor; on the reference scale','เซ็นเซอร์ราคาประหยัด; เทียบสเกลสถานีอ้างอิง')} ≈ ${fmtN(lcScale(s.obs.v))} µg/m³`:'')+(s.bias!=null&&!PUBLIC?`<br>CAMS ×${Math.exp(s.bias).toFixed(2)} ${T('at this station','ที่สถานีนี้')}`:''))
       .on('click',()=>focusStation(s.id)).addTo(stationLayer);
   }
+  drawLatestNote(t);
 }
 const stName=s=>LANG==='th'&&s.nameTH?s.nameTH:s.name;
 // a low-cost sensor that fails the 30-day neighbour check (stations[].qc 'fail: …' in latest.json; it is already left out of the map

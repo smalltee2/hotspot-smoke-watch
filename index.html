@@ -77,7 +77,7 @@ aside{border-right:1px solid var(--line);background:var(--panel);display:flex;fl
 .summary{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
 /* one file, two audiences: the public page is this file with <html data-mode="public"> (built in the workflow) */
 html[data-mode=public] .dev-only{display:none!important}
-/* 3-D view of the PM2.5 map (map3d.mjs; public and developer pages) */
+/* 3-D view of the PM2.5 map (map3d.mjs; developer page only since 2 Dec 2026, owner) */
 .v3d{position:fixed;inset:0;z-index:5000;background:#f4f6f8;display:flex;flex-direction:column;color:#0f172a}.v3d-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 12px;background:#fff;border-bottom:1px solid #dde3ea;font-size:.85rem}.v3d-bar .v3d-t{color:#64748b}.v3d-modes{display:flex;gap:4px;margin-left:auto}.v3d-bar button{font:inherit;padding:4px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#0f172a;cursor:pointer}.v3d-bar button[aria-pressed=true]{background:#0f172a;color:#fff;border-color:#0f172a}.v3d-bar .v3d-x{font-size:1.1rem;line-height:1;padding:3px 9px}.v3d-c{flex:1;min-height:0;position:relative}.v3d-c canvas{display:block;cursor:grab}.v3d-leg{position:absolute;left:12px;bottom:40px;display:flex;flex-wrap:wrap;gap:4px 10px;background:rgba(255,255,255,.88);padding:6px 8px;border-radius:8px;font-size:.75rem}.v3d-leg i{display:inline-block;width:14px;height:10px;margin-right:4px;vertical-align:-1px;border-radius:2px}.v3d-note{position:absolute;left:12px;right:12px;bottom:10px;font-size:.7rem;color:#475569}
 html:not([data-mode=public]) .public-only{display:none!important}
 .btn-ico{display:inline-flex;align-items:center;justify-content:center;padding:5px 8px;opacity:.7}
@@ -784,7 +784,6 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
       <h3 data-th="วิธีใช้">How to use it</h3>
       <ul class="note">
         <li data-th="กดปุ่มเป้าเล็งบนแผนที่ เพื่อดูค่าฝุ่นและไฟใกล้ตำแหน่งของคุณ">Tap the target button on the map to see PM<sub>2.5</sub> and nearby fires where you are.</li>
-        <li data-th="กดปุ่ม &lt;b&gt;3D&lt;/b&gt; ที่มุมซ้ายบนของแผนที่ เพื่อดูภูมิประเทศสามมิติ ชั้นฝุ่นที่ลอยเหนือพื้นดิน ชุมชน และเมือง หมุนและซูมได้ และบันทึกเป็นรูปภาพได้">Press <b>3D</b> at the top left of the map to see the land in 3-D with the haze over it, the communities and the towns; turn and zoom it, and save it as an image.</li>
         <li data-th="เลื่อนแถบเวลาใต้แผนที่ หรือกด ▶ เพื่อดูการพยากรณ์ชั่วโมงถัดไป">Move the time bar under the map, or press ▶, to see the coming hours.</li>
         <li data-th="เลือก &quot;แสดงเป็น&quot; AQI ไทย หรือ AQI สหรัฐฯ ได้ในกล่องชั้นข้อมูล">Choose Thai or US AQI under “Show as” in the layers box.</li>
         <li data-th="เลือกพื้นที่ (ประเทศ ภาค หรือจังหวัด) ได้จากเมนูเหนือแท็บ และคลิกบนแผนที่เพื่อเพิ่มจุดของคุณ เช่น บ้าน โรงเรียน">Pick the area (country, region or province) in the menus above the tabs, and click the map to add your own places, such as home or a school.</li>
@@ -3496,9 +3495,9 @@ async function saveMapImage(kind,btn){
     d.querySelector('.savepop button').addEventListener('click',ev=>saveMapImage(d.querySelector('input[name=saveKind]:checked').value,ev.currentTarget));
     return d; }});
   new SaveCtl({position:'topleft'}).addTo(map);
-  // 3-D view (owner, 2 Dec 2026; public since 2 Dec 2026): the map of the hour on the time bar, cut to "Area shown", on the
+  // 3-D view (owner, 2 Dec 2026; public for a few hours, back to the developer page only on 2 Dec 2026 at the owner's request): the map of the hour on the time bar, cut to "Area shown", on the
   // terrain grid; map3d.mjs draws it with three.js (loaded on first use) and saves it as a PNG
-  const V3Ctl=L.Control.extend({onAdd(){ const d=L.DomUtil.create('div','leaflet-bar');
+  const V3Ctl=L.Control.extend({onAdd(){ const d=L.DomUtil.create('div','leaflet-bar dev-only');
     d.innerHTML=`<a role="button" href="#" title="${T('3-D view of the map','มุมมองแผนที่สามมิติ')}" aria-label="${T('3-D view of the map','มุมมองแผนที่สามมิติ')}" style="font:700 12px/30px system-ui,sans-serif;text-align:center">3D</a>`;
     L.DomEvent.disableClickPropagation(d); d.querySelector('a').addEventListener('click',ev=>{ ev.preventDefault(); open3DView(); }); return d; }});
   new V3Ctl({position:'topleft'}).addTo(map);

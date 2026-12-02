@@ -1,7 +1,7 @@
 {
   "name": "SEA-HAF · Southeast Asia Hybrid Air-quality Forecast",
   "short_name": "SEA-HAF",
-  "description": "Hourly PM2.5 and fire-smoke forecast for mainland Southeast Asia",
+  "description": "พยากรณ์และเตือนภัยฝุ่น PM2.5 ความละเอียด 3 กม. รายชั่วโมง ล่วงหน้า 3 วัน ประเทศไทยและเอเชียตะวันออกเฉียงใต้ภาคพื้นทวีป · Hourly PM2.5 forecast and warnings at 3 km resolution, 3 days ahead, for Thailand and mainland Southeast Asia",
   "start_url": "../",
   "scope": "../",
   "display": "standalone",
@@ -9,8 +9,23 @@
   "theme_color": "#ffffff",
   "lang": "th",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

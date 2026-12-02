@@ -4330,7 +4330,7 @@ async function saveMapImage(kind,btn){
     const logo=await new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src='assets/sea-haf-logo-light.svg'; });
     if(logo) g.drawImage(logo,pad,28,302,80);
     const font=(wt,px)=>`${wt} ${px}px "Noto Sans Thai","Sarabun",system-ui,sans-serif`, tx=logo?pad+330:pad;
-    g.fillStyle='#1d2321'; g.font=font(700,40); g.fillText(title+(regName_?' · '+regName_:''),tx,66,W-tx-pad);
+    g.fillStyle='#1d2321'; g.font=font(700,40); g.fillText(title+(/^PM2\.5/.test(title)?T(' · 3 km resolution',' · ความละเอียด 3 กม.'):'')+(regName_?' · '+regName_:''),tx,66,W-tx-pad);   // PM2.5 maps: the 0.025° grid (owner, 2 Dec 2026)
     g.font=font(500,24); g.fillStyle='#38423e'; g.fillText(sub,tx,104,W-tx-pad);
     g.font=font(400,20); g.fillStyle='#5d6763'; g.fillText(meta||`SEA-HAF · Southeast Asia Hybrid Air Quality Forecast · ${T('issued','ออกพยากรณ์')} ${dl(P.data.generated)}`,tx,134,W-tx-pad);
     const X=lon=>mx+(lon-w)/(e-w)*mapW, Y=lat=>head+(n-lat)/(n-so)*mapH;

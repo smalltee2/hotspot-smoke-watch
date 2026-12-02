@@ -1,0 +1,31 @@
+name: Population grid
+
+# One-off (safe to run again): WorldPop 2020 population at 1 km summed to the 0.025° map grid (scripts/pop_grid.py ->
+# data/static/pop.json), for the communities in the 3-D view of the map. Pushed to the branch "population-grid" (not main); the
+# file is then added to main by a pull request. The session that builds the page cannot reach WorldPop; GitHub's runners can.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -q numpy rasterio
+      - name: Download WorldPop and sum to the map grid
+        run: mkdir -p data/static && python3 scripts/pop_grid.py data/static/pop.json
+      - name: Push data/static/pop.json to the branch population-grid
+        run: |
+          git config user.name "hotspot-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -B population-grid
+          git add -f data/static/pop.json
+          git commit -qm "WorldPop population grid for the 3-D view ($(date -u +%F))"
+          git push -qf origin population-grid

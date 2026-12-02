@@ -13,6 +13,7 @@
 import fs from 'node:fs/promises';
 import { mergeStations } from './stationlist.mjs';
 import { PMNOW, errNow, nowcastSeries, storeForecast, pmNowCheck } from './pmnow.mjs';
+import { warnScore } from './warnscore.mjs';
 import { DIURNAL, diurnalCheck, loadRows as diurnalRows, fitAt as diurnalFit, applyShape } from './diurnal.mjs';
 import path from 'node:path';
 import { buildDEM, sampleGrid } from './dem.mjs';
@@ -1105,6 +1106,14 @@ async function main() {
         log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=PM2.5 diurnal shape::${m}`);
         if (mlRec) { mlRec.diurnal = k; await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `ml-${yday.replace(/-/g, '')}.json`), mlRec); }
       } catch (e) { log(`PM2.5 diurnal shape check failed: ${e.message}`); }
+      // daily score of the warnings at the Air4Thai stations (scripts/warnscore.mjs, owner 2 Dec 2026): logged only
+      try {
+        const obsW = await loadObsHourly(path.join(DATA, 'history'), dayEnd - 33 * 864e5), w = await warnScore(path.join(DATA, 'history'), dayEnd, obsW);
+        await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `warn-${yday.replace(/-/g, '')}.json`), { day: yday, ...w });
+        const f = x => `POD ${x.POD} FAR ${x.FAR} CSI ${x.CSI} (${x.hits} hits, ${x.missed} missed, ${x.false} false)`;
+        const m = `warning score (${w.days} d, ${w.cases} station-days, ${w.events} events, next 48 h from the 06:40 issue): warnings ${f(w.warn)}; watch ${f(w.watch)}; page with measured ${f(w.page)}; persistence ${f(w.persistence)}; raw CAMS ${f(w.cams)}`;
+        log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Warning score::${m}`);
+      } catch (e) { log(`warning score failed: ${e.message}`); }
     } catch (e) { log(`ML daily learning failed: ${e.message}`); }
   }
   const mlOn = mlActive(state, season); let mlField = null;

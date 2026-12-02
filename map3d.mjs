@@ -17,14 +17,16 @@ function loadThree() {
 const rgbOf = css => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(css); if (m) return [+m[1] / 255, +m[2] / 255, +m[3] / 255];
   const h = css.replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 
-/** api: { bbox:[w,s,e,n], step, sample(lat,lon)->{v,z}|null, inside(lat,lon)->bool, color(v)->css, T(en,th), title, time, area, legend:[[v,label],…], file } */
+/** api: { bbox:[w,s,e,n], step, sample(lat,lon)->{v,z}|null, elev(lat,lon)->m, inside(lat,lon)->bool, color(v)->css, T(en,th), title, time, area,
+ *        legend:[[v,label],…], file, towns:[{name,lat,lon}], pop:{lon0,lat0,step,nx,ny,scale,q:Uint16Array}|null } */
 export async function open3D(api) {
   const THREE = await loadThree(), T = api.T;
   const box = document.createElement('div'); box.className = 'v3d';
   box.innerHTML = `<div class="v3d-bar"><b>${api.title}</b><span class="v3d-t">${api.time} · ${api.area}</span>
     <span class="v3d-modes">${[['haze', T('Haze over the land', 'ฝุ่นลอยเหนือพื้นดิน')], ['ground', T('Colour on the ground', 'สีฝุ่นบนพื้นดิน')]].map(([k, l], i) => `<button type="button" data-m="${k}" aria-pressed="${i === 0}">${l}</button>`).join('')}</span>
+    <span class="v3d-modes">${api.pop ? `<button type="button" data-t="pop" aria-pressed="true">${T('Communities', 'ชุมชน')}</button>` : ''}${api.towns?.length ? `<button type="button" data-t="town" aria-pressed="true">${T('Towns', 'ชื่อเมือง')}</button>` : ''}</span>
     <button type="button" class="v3d-save">${T('Save image', 'บันทึกภาพ')}</button><button type="button" class="v3d-x" aria-label="${T('Close', 'ปิด')}">×</button></div>
-    <div class="v3d-c"></div><div class="v3d-leg"></div><div class="v3d-note">${T('Drag to turn, scroll or pinch to zoom. The haze is coloured by PM2.5 and grows thicker where it is higher; its height is drawn for the eye, not measured. The map grid is about 3–5 km: valleys and hills are real, streets and buildings are not in the data.', 'ลากเพื่อหมุน เลื่อนหรือถ่างนิ้วเพื่อซูม ชั้นฝุ่นมีสีตามค่า PM2.5 และหนาขึ้นตามค่าฝุ่น ความสูงของชั้นฝุ่นวาดเพื่อให้มองเห็น ไม่ใช่ค่าที่วัดได้ แผนที่มีความละเอียดราว 3–5 กม. หุบเขาและภูเขาเป็นของจริง แต่ข้อมูลไม่มีถนนหรืออาคาร')}</div>`;
+    <div class="v3d-c"></div><div class="v3d-leg"></div><div class="v3d-note">${T('Drag to turn, scroll or pinch to zoom. The haze is coloured by PM2.5 and grows thicker where it is higher; its height is drawn for the eye, not measured. The map grid is about 3–5 km: valleys and hills are real, streets and buildings are not in the data. Grey blocks: where people live (WorldPop 2020, people in each 3-km cell; taller = more people).', 'ลากเพื่อหมุน เลื่อนหรือถ่างนิ้วเพื่อซูม ชั้นฝุ่นมีสีตามค่า PM2.5 และหนาขึ้นตามค่าฝุ่น ความสูงของชั้นฝุ่นวาดเพื่อให้มองเห็น ไม่ใช่ค่าที่วัดได้ แผนที่มีความละเอียดราว 3–5 กม. หุบเขาและภูเขาเป็นของจริง แต่ข้อมูลไม่มีถนนหรืออาคาร กล่องสีเทา: ที่ที่คนอาศัยอยู่ (WorldPop 2020 จำนวนคนในช่อง 3 กม. ยิ่งสูงยิ่งมีคนมาก)')}</div>`;
   document.body.appendChild(box);
   const cEl = box.querySelector('.v3d-c'), legEl = box.querySelector('.v3d-leg');
   legEl.innerHTML = api.legend.map(([v, l]) => `<span><i style="background:${api.color(v)}"></i>${l}</span>`).join('');
@@ -68,6 +70,40 @@ export async function open3D(api) {
     const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 4));
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     m.renderOrder = 1 + L; scene.add(m); sheets.push(m); }
+  // communities (owner, 2 Dec 2026): a grey block on the ground for each 0.025° cell with people (WorldPop 2020), footprint a little
+  // smaller than the cell, height ∝ √people (a village of 2,000 low, a city block of 150,000 tall); under the haze, so it is tinted by it
+  const X = lon => (lon - (w + e) / 2) * kx, Zc = lat => (n - lat - (n - s) / 2) * ky, gy = (lat, lon) => Math.max(0, api.elev ? (api.elev(lat, lon) || 0) : 0) / 1000 * exag;
+  let popMesh = null;
+  if (api.pop) { const P_ = api.pop, cells = [];
+    const i0 = Math.max(0, Math.floor((w - P_.lon0) / P_.step)), i1 = Math.min(P_.nx - 1, Math.ceil((e - P_.lon0) / P_.step));
+    const j0 = Math.max(0, Math.floor((s - P_.lat0) / P_.step)), j1 = Math.min(P_.ny - 1, Math.ceil((n - P_.lat0) / P_.step));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = P_.q[j * P_.nx + i]; if (!q) continue; const lat = P_.lat0 + j * P_.step, lon = P_.lon0 + i * P_.step;
+      if (api.inside(lat, lon)) cells.push([lat, lon, q * P_.scale]); }
+    let thr = 300; while (cells.filter(c => c[2] >= thr).length > 60000) thr *= 1.5;   // at most 60,000 blocks: the smallest hamlets go first
+    const keep = cells.filter(c => c[2] >= thr), cw = P_.step * 0.62;
+    if (keep.length) {
+      popMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xe9e6e1 }), keep.length);
+      const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Sv = new THREE.Vector3(), Pv = new THREE.Vector3();
+      keep.forEach(([lat, lon, ppl], k) => { const h = 0.0045 * Math.sqrt(ppl) * exag;
+        Sv.set(cw * kx, h, cw * ky); Pv.set(X(lon), gy(lat, lon) + h / 2, Zc(lat)); M.compose(Pv, Q, Sv); popMesh.setMatrixAt(k, M); });
+      popMesh.instanceMatrix.needsUpdate = true; scene.add(popMesh); } }
+  // towns: a small house and the name, kept the same size on screen, just above the haze; names only when there are 25 or fewer
+  // (a province or a small region), else the houses alone
+  const townSprites = [];
+  if (api.towns?.length) { const named = api.towns.length <= 25;
+    const tex = (name) => { const c = document.createElement('canvas'), g = c.getContext('2d'), F = 26; g.font = `600 ${F}px system-ui, sans-serif`;
+      const tw = name ? g.measureText(name).width : 0; c.width = 40 + (name ? tw + 16 : 0); c.height = 40; g.font = `600 ${F}px system-ui, sans-serif`;
+      g.fillStyle = '#ffffff'; g.strokeStyle = '#33414F'; g.lineWidth = 2.5;
+      g.beginPath(); g.moveTo(20, 6); g.lineTo(34, 18); g.lineTo(31, 18); g.lineTo(31, 33); g.lineTo(9, 33); g.lineTo(9, 18); g.lineTo(6, 18); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#E5560F'; g.fillRect(17, 23, 6, 10);
+      if (name) { g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(name, 42, 29); g.fillStyle = '#0f172a'; g.fillText(name, 42, 29); }
+      const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; return [t, c.width / c.height]; };
+    for (const tw of api.towns) { if (tw.lon < w || tw.lon > e || tw.lat < s || tw.lat > n) continue;
+      const [t, asp] = tex(named ? tw.name : ''), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, sizeAttenuation: false, depthTest: false, transparent: true }));
+      const v = api.sample(tw.lat, tw.lon)?.v ?? 0; sp.center.set(20 / (40 * asp), 0.15);
+      sp.position.set(X(tw.lon), gy(tw.lat, tw.lon) + lift0 + depth(v) + 0.1 * exag, Zc(tw.lat)); sp.scale.set(0.03 * asp, 0.03, 1); sp.renderOrder = 20; scene.add(sp); townSprites.push(sp); } }
+  box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on));
+    if (b.dataset.t === 'pop' && popMesh) popMesh.visible = on; if (b.dataset.t === 'town') townSprites.forEach(x => x.visible = on); draw(); });
   const setMode = m => { gCol.set(m === 'ground' ? pmCol : eCol); geo.attributes.color.needsUpdate = true; for (const h of sheets) h.visible = m === 'haze'; draw(); };
 
   // orbit
@@ -99,7 +135,7 @@ export async function open3D(api) {
     let x = 14 * sc; const y = Hh + 16 * sc;
     for (const [v, l] of api.legend) { g.fillStyle = api.color(v); g.fillRect(x, y, 22 * sc, 14 * sc); g.fillStyle = '#0f172a'; g.fillText(l, x + 28 * sc, y + 12 * sc); x += (34 + g.measureText(l).width / sc) * sc; }
     g.fillStyle = '#64748b'; g.font = `${Math.round(11 * sc)}px system-ui, sans-serif`;
-    g.fillText(T('PM2.5 µg/m³ · CAMS corrected with monitors and sensors · terrain: AWS Terrain Tiles · sea-haf.pages.dev', 'PM2.5 µg/m³ · CAMS ปรับแก้ด้วยสถานีตรวจวัดและเซนเซอร์ · ภูมิประเทศ: AWS Terrain Tiles · sea-haf.pages.dev'), 14 * sc, y + 42 * sc);
+    g.fillText(T('PM2.5 µg/m³ · CAMS corrected with monitors and sensors · terrain: AWS Terrain Tiles', 'PM2.5 µg/m³ · CAMS ปรับแก้ด้วยสถานีตรวจวัดและเซนเซอร์ · ภูมิประเทศ: AWS Terrain Tiles') + (popMesh?.visible ? T(' · people: WorldPop 2020 (CC BY 4.0)', ' · ประชากร: WorldPop 2020 (CC BY 4.0)') : '') + ' · sea-haf.pages.dev', 14 * sc, y + 42 * sc);
     out.toBlob(bl => { const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = api.file; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }, 'image/png'); };
   size(); if (cam.aspect < 1) dist = dist / Math.pow(cam.aspect, 0.9);   // a narrow (phone) screen: step back so the whole area fits
   setMode(mode);

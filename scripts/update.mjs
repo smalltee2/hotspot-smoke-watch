@@ -507,7 +507,7 @@ async function main() {
       spikeDrops.push(...(got.droppedAt || []));
       for (const d of [...(got.droppedAt || []), ...nsOut]) { const rows = a4tH.get(d.id) || [], lastKept = rows.length ? rows[rows.length - 1][0] : 0;   // only when nothing newer was kept
         if (d.t > lastKept && now - d.t <= CFG.obsMaxAgeH * HOUR && !(held.get(d.id)?.t > d.t)) held.set(d.id, { t: d.t, v: d.v }); }
-      log(`Air4Thai hourly: ${[...a4tH.values()].filter(r => r.length).length}/${a4tSt.length} stations, latest hour ${new Date(Math.max(0, ...[...obs.entries()].filter(([k]) => String(k).startsWith('a4t:')).map(([, o]) => o.t))).toISOString().slice(0, 16)}Z`);
+      log(`Air4Thai hourly: ${[...a4tH.values()].filter(r => r.length).length}/${a4tSt.length} stations, latest hour ${new Date(Math.max(0, ...[...a4tH.values()].filter(r => r.length).map(r => r[r.length - 1][0]))).toISOString().slice(0, 16)}Z`);   // of the hourly stations themselves (the Bangkok feed's 24-h means carry the live feed's time, an hour ahead)
       // how fresh the hourly stations are at this minute of the hour (1 Dec 2026: at :40 most still end one hour back, so the run
       // minute set at cron-job.org is checked against when Air4Thai publishes): stations whose newest hour is the one that just ended,
       // the one before, or older
@@ -1115,7 +1115,7 @@ async function main() {
         const obsW = await loadObsHourly(path.join(DATA, 'history'), dayEnd - 33 * 864e5), w = await warnScore(path.join(DATA, 'history'), dayEnd, obsW);
         await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `warn-${yday.replace(/-/g, '')}.json`), { day: yday, ...w });
         const f = x => `POD ${x.POD} FAR ${x.FAR} CSI ${x.CSI} (${x.hits} hits, ${x.missed} missed, ${x.false} false)`;
-        const m = `warning score (${w.days} d, ${w.cases} station-days, ${w.events} events, next 48 h from the 06:40 issue): warnings ${f(w.warn)}; watch ${f(w.watch)}; page with measured ${f(w.page)}; persistence ${f(w.persistence)}; raw CAMS ${f(w.cams)}`;
+        const m = `warning score (${w.days} d, ${w.cases} station-days, ${w.events} events, next 48 h from the 06:40 issue): warnings ${f(w.warn)}; watch ${f(w.watch)}; page with measured ${f(w.page)}; persistence ${f(w.persistence)}; raw ${SIL ? 'SILAM' : 'CAMS'} ${f(w.cams)}`;
         log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Warning score::${m}`);
       } catch (e) { log(`warning score failed: ${e.message}`); }
     } catch (e) { log(`ML daily learning failed: ${e.message}`); }

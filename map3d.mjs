@@ -1,4 +1,4 @@
-// 3-D view of the PM2.5 map (prototype, owner 2 Dec 2026; developer page only for now).
+// 3-D view of the PM2.5 map (owner, 2 Dec 2026; public and developer pages, opened by the map's "3D" button).
 // The field shown is the page's own map for the hour on the time bar (api.sample → the same totalAtFast the 2-D map draws), cut to
 // the "Area shown" setting, on the page's terrain grid. The land is drawn in 3-D in earth colours (elevation ×exag, shaded), and the
 // PM2.5 as a see-through haze lying over it (owner, 2 Dec 2026: "the dust above the surface, as over real ground"): a few stacked

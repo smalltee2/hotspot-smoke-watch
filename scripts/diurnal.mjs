@@ -14,14 +14,16 @@
 // leads 1–6, 7–24 and 25–48 h. scale 0.5 was chosen from five variants tried in that test (scale 1 caught more, 2174, but raised
 // the evening false-alarm share to 47.4 %), so the daily check below decides whether it is published.
 //
-// Daily check (diurnalCheck): the same walk-forward replay over the last checkDays days of logs; published only while it catches
-// at least as many hours >= 37.5 µg/m³ with no larger false-alarm share and no larger RMSE than the forecast without it. The
-// forecast without the step is logged (correctedPreDS), so the fit and the check always start from it, never from its own output.
+// Daily check (diurnalCheck): a walk-forward replay over the last checkDays days of logs, each issue with the fit its run really
+// had (refitted once a day at the daily learning, from 04:00 Thai time, on the hours before that Thai midnight; 2 Dec 2026: the
+// replay had given the issues of 00–03 h Thai time the fit of the coming refit, a day newer than a run has). Published only while
+// it catches at least as many hours >= 37.5 µg/m³ with no larger false-alarm share and no larger RMSE than the forecast without
+// it. The forecast without the step is logged (correctedPreDS), so the fit and the check always start from it, never from its own output.
 import fs from 'node:fs/promises';
 import { highScore, listFiles, parseCSV, fileDay } from './ml2.mjs';
 
 const HOUR = 3600e3, ln1 = x => Math.log(Math.max(0, x) + 1);
-export const DIURNAL = { winDays: 14, k: 20, scale: 0.5, maxLeadH: 48, checkDays: 14, thr: 37.5, minRows: 20000, minHigh: 50 };
+export const DIURNAL = { winDays: 14, k: 20, scale: 0.5, maxLeadH: 48, checkDays: 14, thr: 37.5, minRows: 20000, minHigh: 50, fitHourTH: 4 };   // fitHourTH: the Thai hour from which update.mjs runs the daily learning (and this refit)
 const hourTH = t => new Date(t + 7 * HOUR).getUTCHours();
 
 /** rows: [{ id, tV, f, o }] (f: forecast without this step, o: measured). Returns the fitted shape { G: [24], S: { id: [[r, n] × 8] } }. */
@@ -61,15 +63,17 @@ export async function loadRows(histDir, from, to, obs, par = DIURNAL) {
 /** the fit for issues after dayEnd: rows measured in the winDays days before it */
 export const fitAt = (rows, tEnd, par = DIURNAL) => fitShape(rows.filter(r => r.tV < tEnd && r.tV >= tEnd - par.winDays * 864e5), par);
 
-/** walk-forward check over the checkDays Thai days before dayEnd; obs: Map "id|t" → µg/m³ (spike-checked) */
+/** walk-forward check over the checkDays Thai days before dayEnd; obs: Map "id|t" → µg/m³ (spike-checked).
+ *  Each issue is scored with the fit its run really had: the daily learning refits at the first run from fitHourTH (04:00 Thai
+ *  time, update.mjs) on the hours measured before that Thai midnight, so the issues of 00–03 h still ran on the fit of the day
+ *  before (dayEnd and `from` are Thai midnights). Rows are read as far back as the real fit of the first of those days reads them. */
 export async function diurnalCheck(histDir, dayEnd, obs, par = DIURNAL) {
-  const from = dayEnd - par.checkDays * 864e5, rows = await loadRows(histDir, from - (par.winDays + 1) * 864e5, dayEnd, obs, par), pairs = [];
+  const from = dayEnd - par.checkDays * 864e5, rows = await loadRows(histDir, from - (par.winDays + 4) * 864e5, dayEnd, obs, par), pairs = [], fits = new Map();
   let tMin = Infinity;
-  for (let d = from; d < dayEnd; d += 864e5) {
-    const day = rows.filter(r => r.tI >= d && r.tI < d + 864e5); if (!day.length) continue;
-    const t1 = Math.min(...day.map(r => r.tI)), fit = fitAt(rows, t1, par);   // only hours measured before the day's first issue
-    for (const r of day) { pairs.push([r.o, r.f, applyShape(fit, r.id, r.tV, r.f, par)]); tMin = Math.min(tMin, r.tI); }
-  }
+  for (const r of rows) { if (r.tI < from) continue;
+    const D = from + Math.floor((r.tI - par.fitHourTH * HOUR - from) / 864e5) * 864e5;   // the Thai midnight before the refit this issue ran on
+    if (!fits.has(D)) fits.set(D, fitAt(rows, D, par));
+    pairs.push([r.o, r.f, applyShape(fits.get(D), r.id, r.tV, r.f, par)]); tMin = Math.min(tMin, r.tI); }
   const k = highScore(pairs, par.thr), spanD = isFinite(tMin) ? (dayEnd - tMin) / 864e5 : 0;
   const decided = spanD >= par.checkDays - 1 && k.n >= par.minRows && k.high >= par.minHigh;
   return { days: par.checkDays, spanD: +spanD.toFixed(1), ...k, decided, ok: decided && k.hit2 >= k.hit1 && k.fa2 <= k.fa1 && k.rmse2 <= k.rmse1 };

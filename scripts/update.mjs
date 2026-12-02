@@ -466,6 +466,10 @@ async function main() {
 
   // 3a. observations (no correction yet: the fire assimilation runs first, and the corrections are then fitted to what it leaves)
   const obs = await oaqLatest(stations.filter(s => !s.hourly && !s.feed24));
+  // how fresh the OpenAQ readings are at this minute (2 Dec 2026: deciding whether a second run each hour would show newer readings):
+  // readings stamped in this hour, in the hour before, older
+  { const h0 = Math.floor(now / HOUR) * HOUR, c = [0, 0, 0]; for (const o of obs.values()) { if (!o || !isFinite(o.t)) continue; c[o.t >= h0 ? 0 : o.t >= h0 - HOUR ? 1 : 2]++; }
+    log(`OpenAQ freshness at minute ${new Date(now).getUTCMinutes()}: ${c[0]} readings stamped ${new Date(h0).toISOString().slice(11, 16)}Z or later, ${c[1]} in the hour before, ${c[2]} older`); }
   // Air4Thai direct: the last ~2 days of hourly values in one or a few requests; also kept as a daily archive (one file per Thai day)
   const a4tSt = stations.filter(s => s.hourly), a4tH = new Map(), spikeDrops = [], held = new Map();   // spikeDrops: {id, t} of every value the spike check dropped this run; held: id -> {t, v}, a station's newest reading when the check dropped it (shown on the page as unconfirmed, not used for any correction)
   const qcRows = [], hr = t => new Date(t).toISOString().slice(0, 13) + 'Z';   // qcRows: this run's new decisions of the neighbour spike and stuck-at-zero checks, for the log qc-YYYYMMDD.csv

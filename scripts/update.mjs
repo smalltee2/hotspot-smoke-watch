@@ -1365,13 +1365,16 @@ async function main() {
   if (!SIL) try { const sf = path.join(DATA, 'history', 'stations.json'), old = await readJSON(sf, null), nw = mergeStations(old, stations, thaiDate(now));
     if (JSON.stringify(nw) !== JSON.stringify(old)) { await fs.mkdir(path.dirname(sf), { recursive: true }); await fs.writeFile(sf, JSON.stringify(nw, null, 1)); log(`station list for the logs: ${Object.keys(nw.stations).length} stations (data/history/stations.json)`); }
   } catch (e) { log(`station list for the logs failed: ${e.message}`); }
-  // Which run writes the hour's logs (owner, 29 Nov 2026): the first run at minute 40 or later. The hourly run starts at :40 (external
-  // cron), when Air4Thai's newest hour is in and the nowcast covers most stations; a run before :40 (a push, a late backup run) had
+  // Which run writes the hour's logs (owner, 29 Nov 2026; minute 28 since 2 Dec 2026): the first run at minute LOG_MINUTE or later. The
+  // hourly run starts at :28 (external cron). Measured on 2 Dec 2026 (runs dispatched at :05–:28 and the :40 run, two hours): OpenAQ
+  // has the new hour from about :20 (208 of 242 readings at :21, 241 at :28) and Air4Thai's newest hour (published about 70 min after
+  // the hour ends) had as many stations at :28–:29 as at :41 (93 vs 95, 81 vs 81), so the :28 run sees the same measurements about
+  // 12 min sooner. A run before LOG_MINUTE (a push, a late backup run) had
   // the nowcast at almost no station, so its forecast is not the one the public sees for that hour. Such a run writes no log; its
   // measurements wait in obsCarry like a second run's. A second run in the same hour must not append the rows again either.
-  const logSlot = new Date(now).getUTCMinutes() >= 40;
+  const LOG_MINUTE = 28, logSlot = new Date(now).getUTCMinutes() >= LOG_MINUTE;
   const newRun = logSlot && await fs.access(path.join(hdir, `obs-${stamp}.csv`)).then(() => false, () => true);
-  if (!logSlot) log(`run before minute 40: no logs for ${stamp} (the run at :40 writes them); its measurements are carried to the next obs log`);
+  if (!logSlot) log(`run before minute ${LOG_MINUTE}: no logs for ${stamp} (the run at :${LOG_MINUTE} writes them); its measurements are carried to the next obs log`);
   // The measurements a second run takes into the filters would never be logged (the next hour's first run finds them used already:
   // on days with many runs after merges, 21–28 Nov 2026, a fifth to a third of the Air4Thai hours and up to half of the other
   // stations' values were missing from obs-*.csv). They wait in the state (obsCarry, per model) and go into the next hour's file, whose

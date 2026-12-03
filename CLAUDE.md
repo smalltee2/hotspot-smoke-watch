@@ -88,8 +88,8 @@ See `README.md` for the method and data sources.
   `cloudflare/pages/functions/api/push.js` (D1 table `push_sub`). The values come from the page itself in headless Chrome
   (`window.SEAHAF_pushCheck`), so an alert says what the page says: don't write a second copy of the map's corrections for it. Only a
   0.05° cell (about 5 km) of the location is stored (owner's choice). The VAPID private key lives in the Cloudflare KV namespace
-  (`push:vapid`, made by the first run), never in the repository, a log or chat. The page's test button asks `/api/push` to send one test alert
-  (`functions/_webpush.js`, Web Crypto) only to a subscription already stored, at most 5 a day.
+  (`push:vapid`, made by the first run), never in the repository, a log or chat. The page's test button was removed (owner, 3 Dec 2026); `/api/push` still accepts
+  a test request (`functions/_webpush.js`, Web Crypto) only for a subscription already stored, at most 5 a day.
   My places (up to 10) get the same alerts with their names (table `push_place`, a 0.05° cell and the name; owner, 3 Dec 2026).
 - Main site: https://sea-haf.pages.dev (Cloudflare Pages); the GitHub Pages backup was switched off (owner, 3 Dec 2026). Public page is `/` (redesign), the original layout is `/classic.html`, the developer page `/dev.html`.
 - The redesign's glass menu frames: styles in `index_modern.html` ("Glass menu frames"), motion in `glass/nav.mjs`, WebGL2 water

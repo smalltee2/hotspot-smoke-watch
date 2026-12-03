@@ -522,7 +522,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
           <li><b>iPhone:</b> ต้องเพิ่มเว็บไปยังหน้าจอโฮมและเปิดจากไอคอนก่อน (<a href="#start">หัวข้อ 2</a>) <b>Android:</b> ใช้ใน Chrome หรือจากไอคอนก็ได้</li>
           <li>เปิดกล่องตำแหน่งของฉัน แล้วกด <span class="kbd">ดูบนแผนที่</span> เลื่อนลงล่างสุดของกล่อง</li>
           <li>กด <span class="kbd">🔔 แจ้งเตือนเมื่อฝุ่นที่นี่เริ่มสูง</span> แล้วกด <b>อนุญาต</b> เมื่อมือถือถามเรื่องการแจ้งเตือน</li>
-          <li>ปุ่มจะเปลี่ยนเป็น <span class="kbd">🔔 เปิดแจ้งเตือนอยู่ · ปิด</span> และมีปุ่ม <span class="kbd">ทดลองส่งแจ้งเตือน</span> กดเพื่อทดสอบได้ ภายในราว 1 นาทีควรมีข้อความ “SEA-HAF: ทดสอบการแจ้งเตือน” เด้งขึ้น (ทดลองได้วันละ 5 ครั้ง)</li>
+          <li>ปุ่มจะเปลี่ยนเป็น <span class="kbd">🔔 เปิดแจ้งเตือนอยู่ · ปิด</span> แสดงว่าเปิดการแจ้งเตือนแล้ว ระบบจะแจ้งเมื่อพยากรณ์ฝุ่นถึงระดับสีส้ม (37.5 µg/m³)</li>
         </ol>
         <h3>จะได้รับการแจ้งเตือนเมื่อไร</h3>
         <ul>
@@ -546,7 +546,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
           <li><b>iPhone:</b> first add the site to the Home Screen and open it from the icon (<a href="#start">section 2</a>). <b>Android:</b> Chrome or the icon both work.</li>
           <li>Open the My location box, press <span class="kbd">Show on map</span> and scroll to the bottom of the box.</li>
           <li>Press <span class="kbd">🔔 Alert me when PM<sub>2.5</sub> here gets high</span> and <b>Allow</b> notifications when the phone asks.</li>
-          <li>The button turns into <span class="kbd">🔔 Alerts on · Turn off</span>, with a <span class="kbd">Send a test alert</span> button. Within about a minute “SEA-HAF: test alert” should pop up (5 tests a day).</li>
+          <li>The button turns into <span class="kbd">🔔 Alerts on · Turn off</span>: alerts are on. You get one when the forecast reaches orange (37.5 µg/m³).</li>
         </ol>
         <h3>When alerts come</h3>
         <ul>
@@ -645,7 +645,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
         <tr><td>สถานะขึ้น “ข้อมูลล่าช้า”</td><td>ข้อมูลรอบล่าสุดยังไม่มา ค่าที่แสดงเป็นรอบก่อนหน้า ลองรีเฟรชภายหลัง</td></tr>
         <tr><td>เว็บมีการปรับปรุงแต่ยังเห็นแบบเดิม</td><td>ปิดแอปให้หมด (รวมถึงในรายการแอปที่เปิดล่าสุด) แล้วเปิดใหม่ หรือรีเฟรชเบราว์เซอร์</td></tr>
         <tr><td>กดเปิดแจ้งเตือนไม่ได้บน iPhone</td><td>ต้องเพิ่มไปยังหน้าจอโฮมและเปิดจากไอคอน (iOS 16.4 ขึ้นไป) ไม่สามารถเปิดการแจ้งเตือนจาก Safari โดยตรง</td></tr>
-        <tr><td>ไม่ได้รับแจ้งเตือนทดสอบ</td><td>ตรวจว่าอนุญาตการแจ้งเตือนของ SEA-HAF ในการตั้งค่ามือถือ และไม่ได้เปิดโหมดห้ามรบกวน ถ้าขึ้นว่าไม่พบการสมัคร ให้ปิดแล้วเปิดการแจ้งเตือนใหม่</td></tr>
+        <tr><td>ไม่ได้รับการแจ้งเตือนเลย</td><td>ตรวจว่าอนุญาตการแจ้งเตือนของ SEA-HAF ในการตั้งค่ามือถือ และไม่ได้เปิดโหมดห้ามรบกวน การแจ้งเตือนจะมาเฉพาะเมื่อพยากรณ์ถึง 37.5 µg/m³ ถ้าค่าเคยถึงแล้วแต่ไม่ได้รับ ให้ปิดแล้วเปิดการแจ้งเตือนใหม่</td></tr>
         <tr><td>จุดของฉันหายไป</td><td>จุดเก็บในเบราว์เซอร์ของเครื่อง หายเมื่อล้างข้อมูลเบราว์เซอร์หรือใช้โหมดส่วนตัว ให้เพิ่มใหม่</td></tr>
       </table>
       <table class="lv faq" lang="en">
@@ -654,7 +654,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--muted);fon
         <tr><td>The status says “Data delayed”</td><td>The newest run has not arrived yet; the values are from the run before. Refresh later.</td></tr>
         <tr><td>The site was updated but I still see the old one</td><td>Close the app completely (also from the recent-apps list) and open it again, or refresh the browser.</td></tr>
         <tr><td>Alerts cannot be turned on on an iPhone</td><td>Add the site to the Home Screen and open it from the icon (iOS 16.4 or newer); Safari itself cannot turn alerts on.</td></tr>
-        <tr><td>No test alert arrives</td><td>Check that SEA-HAF notifications are allowed in the phone's settings and Do Not Disturb is off. If it says no subscription was found, turn alerts off and on again.</td></tr>
+        <tr><td>No alert ever arrives</td><td>Check that SEA-HAF notifications are allowed in the phone's settings and Do Not Disturb is off. Alerts come only when the forecast reaches 37.5 µg/m³; if it did and nothing came, turn alerts off and on again.</td></tr>
         <tr><td>My places are gone</td><td>They are kept in the device's browser and go when the browser's data is cleared or in a private window. Add them again.</td></tr>
       </table>
     </section>

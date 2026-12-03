@@ -1357,7 +1357,7 @@ main.side-hidden .sidetoggle svg{transform:rotate(180deg)}
   #updated{display:none}
   .status .chip{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .status .btn-ico.public-only{display:none}   /* the developer sign-in link: not for visitors, and the status chip needs the room (dev.html stays reachable) */
-  .status #lnkGuide{display:none}   /* the user guide: on phones it is reached from the About tab, the header has no room */
+  .status #btnTour{display:none}   /* the page tour: on phones it starts from the About tab (and by itself on the first visits); the header has no room */
   .status .btn{min-height:32px;padding:4px 10px;font-size:var(--fs-sm)}
   /* map: everything between the header and the sheet's peek */
   main{display:block;position:static}
@@ -1764,7 +1764,7 @@ header .status>.btn{--water-fill:.72}
     <span id="modeChip" class="chip">No data</span>
     <span id="updated" class="note"></span><div id="toast" role="status" aria-live="polite"></div>
     <a class="btn dev-only" href="perf.html" title="Live model performance: scores, charts and maps, updated every 3 hours"><span class="lbl-long" data-th="ผลการประเมินแบบจำลอง">Model performance</span><span class="lbl-short" data-th="ผลประเมิน">Scores</span></a>
-    <a id="lnkGuide" class="btn btn-ico" href="guide.html" title="User guide · คู่มือการใช้งาน" aria-label="User guide · คู่มือการใช้งาน"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4.1"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/></svg></a>
+    <button id="btnTour" class="btn btn-tour" type="button" title="A short tour of the page · แนะนำการใช้งานหน้านี้ทีละขั้น"><span data-th="? วิธีใช้งาน">? How to use</span></button>
     <a class="btn btn-ico public-only" href="dev.html" title="Developer page (sign-in) · หน้าสำหรับผู้พัฒนา (ต้องเข้าสู่ระบบ)" aria-label="Developer page"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a>
     <button id="btnLang" class="btn" type="button" lang="th" title="ภาษาไทย / English">ไทย</button>
     <button id="btnRun" class="btn" type="button" title="Reload the latest data (the page also checks for new data every 3 minutes)"><span class="lbl-long" data-th="รีเฟรช">Refresh</span><span class="lbl-short" data-th="รีเฟรช">Refresh</span></button>
@@ -1934,6 +1934,7 @@ header .status>.btn{--water-fill:.72}
       <img class="aboutlogo dk" src="assets/sea-haf-logo-dark.svg" alt="SEA-HAF · Southeast Asia Hybrid Air Quality Forecast" width="242" height="64">
       <p class="aboutname" data-th="&lt;b&gt;พยากรณ์และเตือนภัยฝุ่น PM&lt;sub&gt;2.5&lt;/sub&gt; ความละเอียด 3 กม. รายชั่วโมง ล่วงหน้า 3 วัน&lt;/b&gt;"><b>Hourly PM<sub>2.5</sub> forecast and warnings at 3 km resolution, 3 days ahead</b></p>
       <h3 data-th="วิธีใช้">How to use it</h3>
+      <p><button id="aboutTour" class="btn" type="button" data-th="👆 แนะนำการใช้งานหน้านี้ทีละขั้น">👆 A step-by-step tour of this page</button></p>
       <p><a id="aboutGuide" class="btn" href="guide.html" data-th="📖 คู่มือการใช้งานฉบับเต็ม (คอมพิวเตอร์และมือถือ) · ดาวน์โหลด PDF ได้">📖 Full user guide (computer and phone) · PDF download</a></p>
       <ul class="note">
         <li data-th="กดปุ่มเป้าเล็งบนแผนที่ เพื่อดูค่าฝุ่นและไฟใกล้ตำแหน่งของคุณ">Tap the target button on the map to see PM<sub>2.5</sub> and nearby fires where you are.</li>
@@ -6395,8 +6396,92 @@ $('alpha').addEventListener('change',()=>{FIELD_CACHE.clear(); redrawTime();});
 {const u=new URL(location.href); if(u.searchParams.has('v')){u.searchParams.delete('v'); history.replaceState(null,'',u.toString());}}
 // first paint, then automatic refresh while the tab is open
 computeReceptors(); renderAll(); applyVisibility();
+// ---- page tour (owner, 3 Dec 2026): a short step-by-step guide over the real page. Each step lights up one part (the first of its
+// selectors that is visible in the layout in use: wide, phone, classic) and explains it in a card with Back / Next / Skip. It starts
+// by itself on a visit until it has been gone through to the end or "don't show again" is ticked (hsw.tour), never in a headless
+// browser (scripts/push.mjs reads this page), and from the "? How to use" button (wide layout) or the About tab at any time.
+const TOUR=(()=>{
+  const STEPS=[
+    {t:()=>T('Welcome to SEA-HAF','ยินดีต้อนรับสู่ SEA-HAF'),d:()=>T('This short tour shows the main parts of the page: PM2.5 where you are, the map, the forecast hours, warnings, your places and alerts. It takes about a minute.','คำแนะนำนี้จะพาดูส่วนสำคัญของหน้าเว็บ ได้แก่ ค่าฝุ่นที่ตำแหน่งของคุณ แผนที่ การดูพยากรณ์ล่วงหน้า คำเตือน จุดของฉัน และการแจ้งเตือน ใช้เวลาราว 1 นาที')},
+    {q:['#qsHere','.locate-btn'],t:()=>T('PM2.5 at my location','ค่าฝุ่นที่ตำแหน่งของฉัน'),d:()=>T('Press here to see PM2.5 where you are now, the weather, and the forecast every 3 hours for the coming days. Allow the location when the browser asks.','กดที่นี่เพื่อดูค่าฝุ่น ณ ที่ที่คุณอยู่ตอนนี้ สภาพอากาศ และพยากรณ์ทุก 3 ชั่วโมงในวันข้างหน้า เมื่อเบราว์เซอร์ถาม ให้กดอนุญาตใช้ตำแหน่ง')},
+    {q:['#map'],t:()=>T('The map','แผนที่ฝุ่น'),d:()=>T('Colours are PM2.5 from the forecast at 3 km: blue and green are good, yellow moderate, orange and red affect health. Squares are monitoring stations, orange dots are fire hotspots. Tap any point for its PM2.5 and weather.','สีบนแผนที่คือค่าฝุ่น PM2.5 จากพยากรณ์ความละเอียด 3 กม. ฟ้าและเขียวคือดี เหลืองปานกลาง ส้มและแดงมีผลต่อสุขภาพ สี่เหลี่ยมคือสถานีตรวจวัด จุดสีส้มคือจุดความร้อน แตะจุดใดก็ได้เพื่อดูค่าฝุ่นและสภาพอากาศของจุดนั้น')},
+    {q:['.scrub'],t:()=>T('Forecast hours','ดูพยากรณ์ล่วงหน้า'),d:()=>T('Move the time bar to see the coming hours and days, tap a day to jump to it, or press ▶ to play the forecast. Use days 3–5 for the trend rather than the exact numbers.','เลื่อนแถบเวลาเพื่อดูชั่วโมงหรือวันถัดไป แตะชื่อวันเพื่อกระโดดไปวันนั้น หรือกด ▶ เพื่อเล่นภาพพยากรณ์ วันที่ 3–5 ควรใช้ดูแนวโน้มมากกว่าตัวเลข')},
+    {q:['#legend','#btnLegToggle'],t:()=>T('Layers and legend','ชั้นข้อมูลและคำอธิบายสี'),d:()=>T('Choose what the map shows (PM2.5, rain, temperature, the NASA satellite image, wind) and see what the colours mean. “Show as” switches to the 24-hour mean or the AQI.','เลือกสิ่งที่แสดงบนแผนที่ (ฝุ่น ฝน อุณหภูมิ ภาพดาวเทียม NASA ลม) และดูความหมายของสี “แสดงเป็น” ใช้สลับเป็นค่าเฉลี่ย 24 ชม. หรือ AQI')},
+    {q:['#qsWarn','#tabbar [data-go="warn"]','#tab-warn'],t:()=>T('Warnings','คำเตือน'),d:()=>T('Areas where PM2.5 is measured or forecast above the standard (24-hour mean above 37.5 µg/m³). Open it for the provinces from highest down, and tap one to see it on the map.','พื้นที่ที่วัดได้หรือพยากรณ์ว่าฝุ่นจะเกินมาตรฐาน (ค่าเฉลี่ย 24 ชม. เกิน 37.5 µg/m³) เปิดเพื่อดูรายชื่อจังหวัดเรียงจากค่าสูงสุด แล้วแตะชื่อจังหวัดเพื่อดูบนแผนที่')},
+    {q:['#btnSum'],t:()=>T('Forecast summary','สรุปพยากรณ์'),d:()=>T('Today, tomorrow and the next days in a few lines: where PM2.5 is highest and the weather. Copy the text to share it.','สรุปวันนี้ พรุ่งนี้ และวันถัดไปเป็นข้อความสั้น ๆ บอกพื้นที่ที่ฝุ่นสูงสุดและสภาพอากาศ กดคัดลอกข้อความเพื่อแชร์ต่อได้')},
+    {q:['#tabbar [data-go="set"]','#tab-set'],t:()=>T('My places and alerts','จุดของฉันและการแจ้งเตือน'),d:()=>T('Save places such as home, school or work (up to 10). Turn on alerts with 🔔 in the My location box: your phone is told before PM2.5 there or at your places reaches orange. On an iPhone, add the site to the Home Screen first.','บันทึกสถานที่ เช่น บ้าน โรงเรียน ที่ทำงาน (สูงสุด 10 จุด) และเปิดการแจ้งเตือนด้วยปุ่ม 🔔 ในกล่องตำแหน่งของฉัน มือถือจะเตือนก่อนฝุ่นที่ตำแหน่งของคุณหรือที่จุดของฉันถึงระดับสีส้ม บน iPhone ต้องเพิ่มเว็บไปยังหน้าจอโฮมก่อน')},
+    {q:['.chat-fab'],t:()=>T('Ask SEA-HAF','ถาม SEA-HAF'),d:()=>T('Type a question about PM2.5 in Thai or English, such as “How is Chiang Mai tomorrow?”. The answers come from the forecast on this page.','พิมพ์ถามเรื่องฝุ่นเป็นภาษาไทยหรืออังกฤษ เช่น “พรุ่งนี้เชียงใหม่เป็นยังไง” ผู้ช่วยตอบจากข้อมูลพยากรณ์บนหน้านี้')},
+    {q:['#btnLang'],t:()=>T('Language and refresh','ภาษาและรีเฟรช'),d:()=>T('Switch between Thai and English here. Refresh loads the latest data; the page also checks for new data every 3 minutes.','สลับภาษาไทยและอังกฤษที่ปุ่มนี้ ปุ่มรีเฟรชโหลดข้อมูลล่าสุด และหน้าเว็บตรวจข้อมูลใหม่เองทุก 3 นาที')},
+    {t:()=>T('That’s it','พร้อมใช้งานแล้ว'),d:()=>T('Start this tour again at any time from “? How to use” or the About tab. The full guide for the computer and the phone, with a PDF to download, is <a href="guide.html">here</a>.','เปิดคำแนะนำนี้อีกครั้งได้ทุกเมื่อจากปุ่ม “? วิธีใช้งาน” หรือแท็บเกี่ยวกับ อ่านคู่มือฉบับเต็มสำหรับคอมพิวเตอร์และมือถือ พร้อมดาวน์โหลด PDF ได้<a href="guide.html">ที่นี่</a>')},
+  ];
+  const css=`.tour-block{position:fixed;inset:0;z-index:9000}
+.tour-hole{position:fixed;z-index:9001;border-radius:14px;pointer-events:none;box-shadow:0 0 0 4px rgba(255,255,255,.95),0 0 0 10px rgba(234,88,12,.55),0 0 0 9999px rgba(12,17,26,.58);transition:all .28s ease}
+.tour-hole.none{box-shadow:0 0 0 9999px rgba(12,17,26,.58);width:0!important;height:0!important;left:50%!important;top:50%!important}
+.tour-card{position:fixed;z-index:9002;width:min(380px,calc(100vw - 24px));background:var(--panel,#fff);color:var(--fg,#1d2530);border-radius:18px;padding:18px 20px 16px;box-shadow:0 18px 50px rgba(0,0,0,.35);font-family:var(--font-body,inherit);transition:top .28s ease,left .28s ease}
+.tour-card .th{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;color:var(--ember,#ea580c);margin-bottom:8px}
+.tour-card .th button{border:0;background:none;color:var(--muted,#5b6673);font:600 13px/1 inherit;cursor:pointer;padding:4px}
+.tour-card h4{margin:0 0 6px;font-size:18px;line-height:1.3}
+.tour-card p{margin:0 0 12px;font-size:14.5px;line-height:1.6;color:var(--fg,#1d2530)}
+.tour-card p a{color:var(--ember,#ea580c);font-weight:600}
+.tour-card label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted,#5b6673);margin:0 0 12px;cursor:pointer}
+.tour-card .tb{display:flex;gap:10px}
+.tour-card .tb button{flex:1;border-radius:12px;padding:10px;font:700 15px/1 inherit;cursor:pointer;border:1.5px solid var(--ember,#ea580c)}
+.tour-card .tb .bk{background:transparent;color:var(--ember,#ea580c)}
+.tour-card .tb .bk:disabled{opacity:.4;cursor:default}
+.tour-card .tb .nx{background:var(--ember,#ea580c);color:#fff}
+.tour-dots{display:flex;gap:4px;margin:0 0 12px}.tour-dots i{flex:1;height:3px;border-radius:2px;background:var(--line,#dde2e8)}.tour-dots i.on{background:var(--ember,#ea580c)}`;
+  let i=0, steps=[], el=null, raf=0, onEnd=null, keyH=null;
+  const vis=e=>{ if(!e) return false; const r=e.getBoundingClientRect(); return r.width>2&&r.height>2&&getComputedStyle(e).visibility!=='hidden'; };
+  const pick=s=>{ for(const q of s.q||[]){ const e=document.querySelector(q); if(vis(e)) return e; } return null; };
+  function place(){
+    const card=el.querySelector('.tour-card'), hole=el.querySelector('.tour-hole'), s=steps[i], tg=s.q?pick(s):null;
+    const vw=innerWidth, vh=innerHeight, w=card.offsetWidth, h=card.offsetHeight, m=12;
+    if(!tg){ hole.classList.add('none'); card.style.left=Math.round((vw-w)/2)+'px'; card.style.top=Math.round(Math.max(m,(vh-h)/2))+'px'; return; }
+    hole.classList.remove('none');
+    const r=tg.getBoundingClientRect(), p=6, x1=Math.max(4,r.left-p), y1=Math.max(4,r.top-p), x2=Math.min(vw-4,r.right+p), y2=Math.min(vh-4,r.bottom+p);
+    Object.assign(hole.style,{left:x1+'px',top:y1+'px',width:(x2-x1)+'px',height:(y2-y1)+'px'});
+    let top; if(vh-y2>=h+m+6) top=y2+m; else if(y1>=h+m+6) top=y1-m-h; else top=vh-h-m;   // below, above, or over a large target
+    let left=r.left+r.width/2-w/2; if(r.width>vw*.6) left=(vw-w)/2;
+    card.style.left=Math.round(Math.min(Math.max(m,left),vw-w-m))+'px'; card.style.top=Math.round(Math.max(m,top))+'px';
+  }
+  const loop=()=>{ cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ if(el) place(); }); };
+  function show(k){
+    i=Math.max(0,Math.min(steps.length-1,k)); const s=steps[i], tg=s.q?pick(s):null;
+    if(tg){ const r=tg.getBoundingClientRect(); if(r.top<0||r.bottom>innerHeight) tg.scrollIntoView({block:'center'}); }
+    const card=el.querySelector('.tour-card'), last=i===steps.length-1;
+    card.innerHTML=`<div class="th"><span>${T('Step','ขั้นตอน')} ${i+1} ${T('of','จาก')} ${steps.length}</span>${last?'':`<button type="button" data-a="skip">${T('Skip','ข้าม')}</button>`}</div>
+<div class="tour-dots">${steps.map((_,j)=>`<i class="${j<=i?'on':''}"></i>`).join('')}</div>
+<h4 id="tourT">${s.t()}</h4><p>${s.d()}</p>
+<label><input type="checkbox" data-a="off"${store.get('hsw.tour')==='off'?' checked':''}> ${T('Don’t show this tour by itself again','ไม่แสดงคำแนะนำอัตโนมัติอีก')}</label>
+<div class="tb"><button type="button" class="bk" data-a="back"${i?'':' disabled'}>${T('Back','ย้อนกลับ')}</button><button type="button" class="nx" data-a="next">${last?T('Done','เสร็จสิ้น'):T('Next','ถัดไป')}</button></div>`;
+    card.setAttribute('aria-labelledby','tourT');
+    card.querySelector('[data-a=back]').onclick=()=>show(i-1);
+    card.querySelector('[data-a=next]').onclick=()=>last?end(true):show(i+1);
+    card.querySelector('[data-a=skip]')?.addEventListener('click',()=>end(false));
+    card.querySelector('[data-a=off]').onchange=e=>store.set('hsw.tour',e.target.checked?'off':'');
+    place(); setTimeout(place,350); card.querySelector('[data-a=next]').focus({preventScroll:true});
+  }
+  function end(done){
+    if(!el) return; if(done&&store.get('hsw.tour')!=='off') store.set('hsw.tour','done');
+    el.remove(); el=null; removeEventListener('resize',loop); removeEventListener('scroll',loop,true); document.removeEventListener('keydown',keyH);
+    const f=onEnd; onEnd=null; f?.();
+  }
+  function start(then){
+    if(el) return; onEnd=then||null;
+    if(!document.getElementById('tourCss')){ const st=document.createElement('style'); st.id='tourCss'; st.textContent=css; document.head.appendChild(st); }
+    steps=STEPS.filter(s=>!s.q||pick(s));   // a part this layout does not show is left out
+    el=document.createElement('div'); el.innerHTML='<div class="tour-block"></div><div class="tour-hole"></div><div class="tour-card" role="dialog" aria-modal="true"></div>'; document.body.appendChild(el);
+    addEventListener('resize',loop); addEventListener('scroll',loop,true);
+    keyH=e=>{ if(e.key==='Escape') end(false); else if(e.key==='ArrowRight') steps[i+1]&&show(i+1); else if(e.key==='ArrowLeft') show(i-1); }; document.addEventListener('keydown',keyH);
+    show(0);
+  }
+  const auto=then=>{ const s=store.get('hsw.tour'); if(s==='off'||s==='done'||navigator.webdriver) return false; setTimeout(()=>start(then),600); return true; };
+  for(const id of ['btnTour','aboutTour']){ const b=$(id); if(b) b.onclick=()=>start(); }
+  return {start,auto,end,active:()=>!!el};
+})();
 // no data: the developer page falls back to the fire-smoke-only model; the public pages, which do not offer that layer, keep theirs
-const BOOT=runAuto(false).then(()=>{ if(P.data) autoLocPop(); if(!P.data&&document.documentElement.dataset.mode!=='public'){ $('lyFire').checked=true; syncLegendToLayer(); redrawTime(); } });
+const BOOT=runAuto(false).then(()=>{ if(P.data&&!TOUR.auto(autoLocPop)) autoLocPop();   // a first visit: the tour first, then the My location box
+  if(!P.data&&document.documentElement.dataset.mode!=='public'){ $('lyFire').checked=true; syncLegendToLayer(); redrawTime(); } });
 // Automatic refresh: every 3 min (and when the tab comes back into view or the device goes online) the page reads data/stamp.json,
 // a few bytes the workflow writes at each deployment with the run time of latest.json and the page version. New data are loaded
 // in place (the chosen hour, the place card and the map view stay); a new page version reloads the page. Without stamp.json

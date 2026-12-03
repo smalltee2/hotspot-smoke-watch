@@ -150,6 +150,8 @@ const DATA = SIL && process.env.HSW_DATA ? path.resolve(process.env.HSW_DATA) : 
 if (MODEL === 'silam') { CFG.gridBbox = [92.0, 5.4, 110.0, 24.2]; CFG.gridStep = 0.2; }   // SILAM's own 0.2° nodes
 if (MODEL === 'geos') { CFG.gridBbox = [92.0, 5.5, 110.0, 24.0]; CFG.gridStep = 0.25; }   // the 0.25° nodes of the GEOS-FP extracts
 if (SIL) CFG.assimilate = false;   // no fire-emission assimilation for SILAM (decided 21 Nov 2026) or GEOS-FP: they carry their own fire emissions
+// (the puff model's fire smoke itself is still computed for them: it is an input of the PM2.5 correction, as in the CAMS run; see 3d)
+if (MODEL === 'geos') CFG.climLogLeads = [...CFG.climLogLeads, 144, 168, 192, 216, 240];   // GEOS-FP's days 6-10, so they can be judged and fitted (climBlend.geos to 240 h)
 const now = Date.now();
 const HOUR = 3600e3;
 const RUNLOG = [];
@@ -180,13 +182,13 @@ async function backfillStore(base, dayStart, store) {
 // rain correction reaches the page only while, over the last 14 verified days of the weather log (wxf, the candidate correction
 // in pr_ml), it catches at least as many hours >= 0.5 mm/h of the gauge-adjusted radar (rainobs, a4t rows) as the uncorrected
 // pr_fine, with no larger share of false alarms.
-async function rainDetectCheck(histDir, dayEnd, days = 14) {
+async function rainDetectCheck(histDir, dayEnd, days = 14, prefix = 'wxf') {   // prefix: the source's weather log (wxf IFS, wxfai AIFS ENS; same columns)
   const from = dayEnd - days * 864e5, truth = new Map(), c = { n: 0, wet: 0, hit_f: 0, hit_m: 0, fc_f: 0, fc_m: 0 };
   for (let d = from; d < dayEnd + 864e5; d += 864e5) { const td = thaiDate(d);
     const txt = await fs.readFile(path.join(histDir, td.slice(0, 7), `rainobs-${td.replace(/-/g, '')}.csv`), 'utf8').catch(() => '');
     for (const l of txt.split('\n')) { const v = l.split(','); if (v[1] === 'a4t' && v[10] !== undefined && v[10] !== '' && isFinite(+v[10])) truth.set(`${v[2]}|${v[0]}`, +v[10]); } }
   for (let t = from; t < dayEnd; t += HOUR) { const iso = new Date(t).toISOString();
-    const txt = await fs.readFile(path.join(histDir, iso.slice(0, 7), `wxf-${iso.slice(0, 13).replace(/[-:]/g, '')}.csv`), 'utf8').catch(() => '');
+    const txt = await fs.readFile(path.join(histDir, iso.slice(0, 7), `${prefix}-${iso.slice(0, 13).replace(/[-:]/g, '')}.csv`), 'utf8').catch(() => '');
     for (const l of txt.split('\n').slice(1)) { const v = l.split(','); if (v.length < 12 || v[9] === '' || v[11] === '') continue;
       const y = truth.get(`${v[2]}|${v[1]}`); if (y === undefined) continue;
       const wet = y >= 0.5, f = +v[9], m = +v[11]; c.n++; c.wet += wet;
@@ -766,6 +768,7 @@ async function main() {
           const esP = !D ? null : D.shiftH ? (metPure ? sampleMet(metPure, st.lat, st.lon, H + HOUR + D.shiftH * HOUR)?.pr : null) : es;
           let nv = ''; if (ki >= 0 && H >= nc.t0) { const G = webR, ix = Math.round((st.lon - G.lon0) / G.step), iy = Math.round((st.lat - G.lat0) / G.step); if (ix >= 0 && iy >= 0 && ix < G.nx && iy < G.ny) { const q = nc.fields[ki][iy * G.nx + ix]; if (q >= 0) nv = +(q / 10 * sc.factor).toFixed(2); } }
           // AIFS ENS (aifs_*: the same three model members from AIFS and its own diagnosis; persistence and nowcast are shared)
+          // (aifs_shift_mmh reads the pure AIFS fields, as the page does: compare an AIFS fit with an IFS fit on ecmwf_shift_pure_mmh)
           const ok = v => (v != null && Number.isFinite(v) ? +v.toFixed(2) : ''), ea = Mai ? sampleMet(Mai, st.lat, st.lon, H + HOUR).pr : null;
           const eaS = Mai && Dai ? sampleMet(Mai, st.lat, st.lon, H + HOUR + Dai.shiftH * HOUR).pr : null, faA = Dai ? diagFactorAt(Dai, st.lat, st.lon) : null;
           rows.push([iss, new Date(H).toISOString().slice(0, 13) + ':00Z', L, st.id, st.lat, st.lon, +e.toFixed(2), es == null ? '' : +es.toFixed(2), fa == null ? '' : +(e * fa).toFixed(2), pe ?? '', nv, +(await rainFactor(DATA, st.lat, st.lon, H)).toFixed(3), esP == null ? '' : +esP.toFixed(2), (v => v === undefined ? '' : +v.toFixed(3))(ecprAt(ECPR, st.lat, st.lon, H + HOUR)),
@@ -895,7 +898,7 @@ async function main() {
           const cT = onT && d.down != null ? T2ENG.correction(W.st.t2, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: t2Features(o) }) : 0;
           const cP = candP && prF != null ? PRENG.correction(W.st.pr, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: prFeatures(o) }) : 0;
           // humidity and 10-m wind at the station (ECMWF at valid − 30 min, as the Air4Thai hourly means), and their candidate corrections
-          const rhE = m?.rh != null && Number.isFinite(m.rh) ? m.rh : null, wsE = m && Number.isFinite(m.u10) ? Math.hypot(m.u10, m.v10) : null;
+          const rhE = m?.rh != null && Number.isFinite(m.rh) ? m.rh : null, wsE = m && Number.isFinite(m.ws10) ? m.ws10 : m && Number.isFinite(m.u10) ? Math.hypot(m.u10, m.v10) : null;   // ws10: an ensemble's mean member speed (AIFS; the speed of the mean wind is lower), else the model's own speed
           Object.assign(o, { rh: rhE ?? NaN, oRH: oWx?.rh ?? NaN, lastErrRH: oWx?.rh != null && fH != null ? oWx.rh - fH : NaN, ws: wsE ?? NaN, ws100: m?.ws ?? NaN, oWS: oWx?.ws ?? NaN, lastErrWS: oWx?.ws != null && fW != null ? oWx.ws - fW : NaN });
           const cH = onH && rhE != null ? RHENG.correction(W.st.rh, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: rhFeatures(o) }) : 0;
           const cW = onW && wsE != null ? WSENG.correction(W.st.ws, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: wsFeatures(o) }) : 0;
@@ -1024,7 +1027,9 @@ async function main() {
   //     modelled fire smoke, so persistent burning-season smoke is not absorbed into it.
   let assim = null, assimW = null;
   const SHADOW = CFG.assimilate && !SIL; state.kfSlowW ||= {}; state.kfAW ||= {}; state.incFcW ||= {};
-  if (CFG.assimilate && met && hot.length) {
+  // SILAM / GEOS-FP: no assimilation (no observations, so no increment), but the same prior fire smoke as the CAMS run, the `fire`
+  // input of the PM2.5 correction (the same method, only the model differs; audit 4 Dec 2026: it was 0 in their logs)
+  if ((CFG.assimilate || SIL) && met && hot.length) {
     let M = null, hots = null, aobsW = [];
     try {
       M = loadModel();
@@ -1039,9 +1044,9 @@ async function main() {
           const raw = kind === '24' ? mean24T(C.times, C.st[i], t) : interpT(C.times, C.st[i], kind === 'hm' ? t - HOUR / 2 : t); if (raw == null) continue;
           aobs.push({ id: s.id, lat: s.lat, lon: s.lon, t, y: v, c: (raw + 1) * Math.exp(bs) - 1, kind });
           if (SHADOW) aobsW.push({ id: s.id, lat: s.lat, lon: s.lon, t, y: v, c: (raw + 1) * Math.exp(state.kfSlowW[s.id]?.b || 0) - 1, kind }); } });
-      assim = assimilateFires({ M, hots, W: { times: met.times, sample: (la, lo, t) => sampleMet(met, la, lo, t) }, obs: aobs, now, kappa: state.assimKappa || undefined, log });
+      assim = assimilateFires({ M, hots, W: { times: met.times, sample: (la, lo, t) => sampleMet(met, la, lo, t) }, obs: SIL ? [] : aobs, now, kappa: state.assimKappa || undefined, log });
       assim.at = now;
-      if (assim.status === 'ok') state.assimKappa = assim.kappaNext; else log(`fire assimilation: ${assim.status}`);
+      if (assim.status === 'ok') state.assimKappa = assim.kappaNext; else if (!SIL) log(`fire assimilation: ${assim.status}`);
       if (assim.diag) log(`fire model at the monitors (last ${assim.cfg.windowH} h): ${assim.diag.nObs} observations, modelled fire smoke >= 0.1 µg/m³ at ${assim.diag.n01}, >= 1 at ${assim.diag.n1}, highest ${assim.diag.maxF}; ${assim.diag.nSrc} fire clusters, FRP total ${assim.diag.frp} MW`);
     } catch (e) { log(`fire assimilation failed: ${e.message}`); assim = null; }
     // shadow: the same assimilation on innovations without the slow bias of the weeks-long filter (logged only; never stops the run)
@@ -1249,14 +1254,15 @@ async function main() {
     use2 = mlOn && state.ml2.check?.ok === true;
     log(`PM2.5 correction v2 computed at ${n2} hourly stations (weights ${JSON.stringify(Object.fromEntries(Object.entries(state.ml2.weights).map(([k, v]) => [k, +v.toFixed(3)])))}); ${use2 ? 'published' : 'logged only'}`);
   } catch (e) { use2 = false; log(`PM2.5 correction v2 failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=PM2.5 correction v2::${e.message}`); }
-  // CAMS 24-h mean ending at hour j (as logged in the forecast log's cams24 column), for the hindcast expert
+  // CAMS 24-h mean ending at hour j (as logged in the forecast log's cams24 column, which is written only where the station has its
+  // 24-h forecast mean, fc24), for the hindcast expert: applied on the same rows it is scored on
   const rawM24 = (arr, j) => { let su = 0, n = 0; for (let q = j - 23; q <= j; q++) { const v = q >= 0 ? arr?.[q] : null; if (v != null) { su += v; n++; } } return n >= 18 ? su / n : null; };
   if (mlOn) {
     let nAdj = 0;
     outStations.forEach((o, i) => {
       const s = stations[i]; if (isAvg24(s) || !o.corrA) return;
       const corrV1 = o.corrA.map((v, j) => { if (v == null || j <= jNow || (hours[j] - t0) / HOUR > MLCFG.applyMaxLeadH) return v;
-        const f = feats(s, i, j), q = mlCorrection(state, { ...f, lead: (hours[j] - t0) / HOUR, F: v, cams: o.raw[j], cams24: rawM24(o.raw, j), tValid: hours[j], lat: s.lat, lon: s.lon, x: null }, season);
+        const f = feats(s, i, j), q = mlCorrection(state, { ...f, lead: (hours[j] - t0) / HOUR, F: v, cams: o.raw[j], cams24: o.fc24 ? rawM24(o.raw, j) : null, tValid: hours[j], lat: s.lat, lon: s.lon, x: null }, season);
         return r1(Math.max(0, (v + 1) * Math.exp(q) - 1)); });
       corr1Of.set(s.id, corrV1); const corrM = use2 && corr2Of.has(s.id) ? corr2Of.get(s.id) : corrV1;   // published: v2 while its check passes, else the live correction; both are logged
       // 24-h means for the AQI: measured hours up to now, ML-corrected forecast after, blended with persistence as before
@@ -1450,7 +1456,8 @@ async function main() {
     generated: now, camsIssued: C.at, bbox: CFG.bbox, runlog: RUNLOG,
     method: { kf: CFG.kf, biasLeadEfoldH: CFG.biasLeadEfoldH, rk: { ...CFG.rk, lowcost: { use: LCc.use, a: LCc.a, b: LCc.b, windowD: LCc.windowD, minDays: LCc.minDays } } },
     model: SIL ? { name: MNAME, run: SILRUN?.run, runs: SILRUN?.runs, source: SILRUN?.source } : { name: 'CAMS' },
-    rk, rkA, assim: assimSummary(assim), ml: state.ml ? { active: mlOn, weights: state.ml.weights, lastDay: state.ml.lastDay, experts: Object.keys(state.ml.models || {}).concat(season ? ['season'] : []), last: mlRec, field: mlField,
+    rk, rkA, assim: SIL ? null : assimSummary(assim),   // SILAM / GEOS-FP: prior fire smoke only, no assimilation to show
+     ml: state.ml ? { active: mlOn, weights: state.ml.weights, lastDay: state.ml.lastDay, experts: Object.keys(state.ml.models || {}).concat(season ? ['season'] : []), last: mlRec, field: mlField,
       v2: state.ml2?.weights ? { published: use2, weights: state.ml2.weights, check: state.ml2.check || null } : null } : null, dem: dem ? { file: 'data/static/elev.json', step: dem.step, source: dem.source } : null,
     t2down: t2Info,
     aifs: aifsInfo,

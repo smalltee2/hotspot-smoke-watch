@@ -2132,8 +2132,9 @@ function t2At(lat,lon,t){
 // AIFS ENS (ECMWF's machine-learning ensemble, Set X of its open data; developer page, TEST, owner 3 Dec 2026): rain and temperature
 // from the mean of its 51 members (scripts/aifs_ens.py, data/aifs-ens.json, 0.25°, 6-hourly to 120 h), downscaled as the current
 // weather is: temperature to sea level with the AIFS orography and down to the 0.025° DEM (6.5 °C/km) + the stations' kriged
-// residuals of AIFS itself (data/aifs-t2corr.json); rain = the mean rate of the 6-h block × the month's CHELSA pattern. No weather
-// ML and no rain blend (fitted on ECMWF IFS), no observed rain. Scored against the current weather by scripts/aifs_score.mjs.
+// residuals of AIFS itself (data/aifs-t2corr.json); rain = the mean rate of the 6-h block × the month's CHELSA pattern. Then the same
+// steps as the current weather with AIFS's own fits: observed hours, its weather-ML field (aifs.wxml), its rain blend (rainObs.corrAifs)
+// and the nowcast (aiT2At, aiRainAt). Scored against the current weather by scripts/aifs_score.mjs.
 let AIFSD=null;
 const wxAifs=()=>!PUBLIC&&$('wxSrc')?.value==='aifs'&&!!P.data?.aifs;
 async function loadAifs(){ const I=P.data?.aifs; if(!I){AIFSD=null;return;} const key=I.run+'|'+P.data.generated; if(AIFSD&&AIFSD.key===key) return;

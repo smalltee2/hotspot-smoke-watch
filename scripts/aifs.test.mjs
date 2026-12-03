@@ -56,7 +56,8 @@ test('score: same station-hours for both, rain on 6-h totals', () => {
 test('met-like object for the IFS code paths: rain as the 6-h block rate, missing fields stay missing', async () => {
   const { sampleMet } = await import('./met.mjs');
   const M = aifsMet([decodeAifs(doc)], T0, T0 + 12 * H);
-  assert.deepEqual(M.vars, ['t2', 'pr', 'rh', 'u10', 'v10']);
+  assert.deepEqual(M.vars, ['t2', 'pr', 'rh', 'u10', 'v10', 'ws10']);
+  assert.ok(Math.abs(sampleMet(M, 10, 100, T0 + 7 * H).ws10 - 1.5) < 1e-6);
   const o = sampleMet(M, 10, 100, T0 + 7 * H);
   assert.ok(Math.abs(o.pr - 2) < 1e-6);             // hour 06-07: the block (6, 12 h]
   assert.ok(Math.abs(sampleMet(M, 10, 100, T0 + 3 * H).pr - 0.5) < 1e-6);

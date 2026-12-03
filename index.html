@@ -784,7 +784,7 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
       <h3 data-th="วิธีใช้">How to use it</h3>
       <ul class="note">
         <li data-th="กดปุ่มเป้าเล็งบนแผนที่ เพื่อดูค่าฝุ่นและไฟใกล้ตำแหน่งของคุณ">Tap the target button on the map to see PM<sub>2.5</sub> and nearby fires where you are.</li>
-        <li data-th="ในกล่อง &quot;ตำแหน่งของฉัน&quot; กด 🔔 เพื่อให้โทรศัพท์แจ้งเตือนเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณถึงระดับสีส้ม (37.5 µg/m³) บน iPhone ต้องเพิ่มเว็บไปยังหน้าจอโฮมแล้วเปิดจากไอคอนก่อน (iOS 16.4 ขึ้นไป)">In the “My location” box, press 🔔 to have your phone alert you when the forecast for the next 6 hours where you are reaches orange (37.5 µg/m³). On an iPhone, first add the site to the Home Screen and open it from the icon (iOS 16.4 or newer).</li>
+        <li data-th="ในกล่อง &quot;ตำแหน่งของฉัน&quot; กด 🔔 เพื่อให้โทรศัพท์แจ้งเตือนล่วงหน้าเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณถึงระดับสีส้ม (37.5 µg/m³) และแจ้งอีกครั้งเมื่อถึงเวลานั้น บน iPhone ต้องเพิ่มเว็บไปยังหน้าจอโฮมแล้วเปิดจากไอคอนก่อน (iOS 16.4 ขึ้นไป)">In the “My location” box, press 🔔 to have your phone alert you ahead of time when the forecast for the next 6 hours where you are reaches orange (37.5 µg/m³), and again when it gets there. On an iPhone, first add the site to the Home Screen and open it from the icon (iOS 16.4 or newer).</li>
         <li data-th="เลื่อนแถบเวลาใต้แผนที่ หรือกด ▶ เพื่อดูการพยากรณ์ชั่วโมงถัดไป">Move the time bar under the map, or press ▶, to see the coming hours.</li>
         <li data-th="เลือก &quot;แสดงเป็น&quot; AQI ไทย หรือ AQI สหรัฐฯ ได้ในกล่องชั้นข้อมูล">Choose Thai or US AQI under “Show as” in the layers box.</li>
         <li data-th="เลือกพื้นที่ (ประเทศ ภาค หรือจังหวัด) ได้จากเมนูเหนือแท็บ และคลิกบนแผนที่เพื่อเพิ่มจุดของคุณ เช่น บ้าน โรงเรียน">Pick the area (country, region or province) in the menus above the tabs, and click the map to add your own places, such as home or a school.</li>
@@ -3013,7 +3013,7 @@ function hereHTML(lat,lon,acc){
     </tbody></table>
     ${hereTrend(lat,lon)}
     <div class="act"><button class="btn" type="button" id="hereAdd">${T('Add as my point','เพิ่มเป็นจุดของฉัน')}</button>${acc!=null?` <button class="btn" type="button" id="herePush" aria-pressed="${pushOn()}">${pushOn()?T('🔔 Alerts on · turn off','🔔 เปิดแจ้งเตือนอยู่ · ปิด'):T('🔔 Alert me when PM₂.₅ here gets high','🔔 แจ้งเตือนเมื่อฝุ่นที่นี่เริ่มสูง')}</button>`:''}</div>
-    <div class="note" style="font-size:.68rem">${pushOn()?T('Alerts on: a notification when the forecast for the next 6 hours at your location reaches 37.5 µg/m³ (orange, starting to affect health); again only after it has dropped below. For this, a cell of about 5 km around your location is kept on the server (not the exact position); turning alerts off deletes it.','เปิดแจ้งเตือนอยู่: จะแจ้งเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณถึง 37.5 µg/m³ (สีส้ม เริ่มมีผลกระทบต่อสุขภาพ) และแจ้งอีกครั้งหลังค่าลดลงต่ำกว่านั้นก่อน เพื่อการนี้ระบบเก็บช่องพื้นที่ราว 5 กม. รอบตำแหน่งของคุณไว้บนเซิร์ฟเวอร์ (ไม่ใช่พิกัดจริง) และลบทิ้งเมื่อปิดการแจ้งเตือน'):T('Your location stays on this device.','ตำแหน่งของคุณเก็บอยู่ในเครื่องนี้เท่านั้น')}</div></div>`;
+    <div class="note" style="font-size:.68rem">${pushOn()?T('Alerts on: a notification ahead of time when the forecast for the next 6 hours at your location reaches 37.5 µg/m³ (orange, starting to affect health), and another when it gets there; again only after it has dropped below. For this, a cell of about 5 km around your location is kept on the server (not the exact position); turning alerts off deletes it.','เปิดแจ้งเตือนอยู่: จะแจ้งล่วงหน้าเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณถึง 37.5 µg/m³ (สีส้ม เริ่มมีผลกระทบต่อสุขภาพ) และแจ้งอีกครั้งเมื่อถึงเวลานั้นจริง จะแจ้งรอบใหม่หลังค่าลดลงต่ำกว่าเกณฑ์ก่อน เพื่อการนี้ระบบเก็บช่องพื้นที่ราว 5 กม. รอบตำแหน่งของคุณไว้บนเซิร์ฟเวอร์ (ไม่ใช่พิกัดจริง) และลบทิ้งเมื่อปิดการแจ้งเตือน'):T('Your location stays on this device.','ตำแหน่งของคุณเก็บอยู่ในเครื่องนี้เท่านั้น')}</div></div>`;
 }
 // the readout is a box fixed on the map (#hereBox, class mappop; since 28 Nov 2026, before that in the side panel), not a Leaflet
 // popup: a popup makes Leaflet auto-pan, which fights the region lock and makes the map shake
@@ -3038,9 +3038,10 @@ function renderHereBox(){
 // ---- PM2.5 alerts on the phone (owner, 3 Dec 2026): Web Push. The viewer turns them on in the my-location box; the page registers
 // sw.js (shows the notification), subscribes with the site's VAPID key and sends the subscription with the location rounded to a
 // 0.05° cell (about 5 km; owner's choice: never the exact position) to the Cloudflare function /api/push (D1 table push_sub).
-// Every hourly run, scripts/push.mjs asks this page itself (window.SEAHAF_pushCheck, in headless Chrome) for the highest PM2.5 of
-// the next 6 h at each cell, as the map shows it, and sends one alert when it reaches 37.5 µg/m³ (Thai PCD orange); the next one
-// only after it has dropped below and at least 6 h later. The cell follows the viewer: each time the page finds the location
+// Every hourly run, scripts/push.mjs asks this page itself (window.SEAHAF_pushCheck, in headless Chrome) for PM2.5 at each cell this
+// hour and the highest of the next 6 h, as the map shows it, and sends two kinds of alert (owner, 3 Dec 2026): ahead, when the
+// next 6 h reach 37.5 µg/m³ (Thai PCD orange), and now, when this hour reaches it; each once, again only after the whole 7 hours
+// have been below and at least 6 h after the last one of that kind. The cell follows the viewer: each time the page finds the location
 // (GPS) in another cell, it sends the new cell. iPhone/iPad: Web Push works only from the home-screen app (iOS 16.4+).
 const PUSH={api:'https://sea-haf.pages.dev/api/push', cell:0.05, hours:6};
 const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
@@ -3069,9 +3070,9 @@ async function pushUnsubscribe(){
 function pushFollow(lat,lon){ if(!pushOn()) return; const [la,lo]=pushCell(lat,lon); if(store.get('hsw.pushCell')===la+','+lo) return; pushSubscribe(lat,lon).catch(()=>{}); }
 // for scripts/push.mjs (headless Chrome on the built site): the highest PM2.5 at each cell from this hour to PUSH.hours ahead,
 // with the same totalAt as the my-location box, once the page has loaded its data
-window.SEAHAF_pushCheck=async(cells)=>{ await BOOT; if(!P.data||!P.data.grid) return null; const tNow=Math.floor(Date.now()/HR)*HR;
-  return cells.map(([lat,lon])=>{ let mx=null,tMx=null; for(let h=0;h<=PUSH.hours;h++){ const t=tNow+h*HR, v=totalAt(lat,lon,t); if(v!=null&&(mx==null||v>mx)){mx=v;tMx=t;} }
-    return {max:mx==null?null:Math.round(mx*10)/10,t:tMx}; }); };
+window.SEAHAF_pushCheck=async(cells)=>{ await BOOT; if(!P.data||!P.data.grid) return null; const tNow=Math.floor(Date.now()/HR)*HR, r1=v=>v==null?null:Math.round(v*10)/10;
+  return cells.map(([lat,lon])=>{ let mx=null,tMx=null; for(let h=1;h<=PUSH.hours;h++){ const t=tNow+h*HR, v=totalAt(lat,lon,t); if(v!=null&&(mx==null||v>mx)){mx=v;tMx=t;} }
+    return {now:r1(totalAt(lat,lon,tNow)),tNow,max:r1(mx),t:tMx}; }); };   // now: this hour; max, t: the highest of the next PUSH.hours hours
 // the map is locked to the chosen area, so a place outside it could not be shown (owner, 27 Nov 2026: the locate button left the
 // map where it was). Going to a place outside the area widens the area first: to Thailand when the place is in Thailand, else
 // to the whole map; a toast says so. Returns false when the place is outside the page's map altogether.

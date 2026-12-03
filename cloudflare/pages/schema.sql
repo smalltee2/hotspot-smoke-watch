@@ -48,5 +48,6 @@ CREATE TABLE IF NOT EXISTS push_sub (
   lang     TEXT NOT NULL,
   t        TEXT NOT NULL,
   alerted  INTEGER NOT NULL DEFAULT 0,
-  t_alert  TEXT
+  t_alert  TEXT,             -- last "ahead" alert (alerted bit 1)
+  t_now    TEXT              -- last "now" alert (alerted bit 2)
 );

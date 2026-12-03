@@ -14,7 +14,7 @@ const reply = (c, body, status = 200) => new Response(typeof body === 'string' ?
   { status, headers: { ...c.headers, 'Content-Type': typeof body === 'string' ? 'text/plain' : 'application/json', 'Cache-Control': 'no-store' } });
 let ready = null;
 const table = env => ready || (ready = env.DB.prepare('CREATE TABLE IF NOT EXISTS push_sub (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, ' +
-  'lat REAL NOT NULL, lon REAL NOT NULL, lang TEXT NOT NULL, t TEXT NOT NULL, alerted INTEGER NOT NULL DEFAULT 0, t_alert TEXT)').run().catch(e => { ready = null; throw e; }));
+  'lat REAL NOT NULL, lon REAL NOT NULL, lang TEXT NOT NULL, t TEXT NOT NULL, alerted INTEGER NOT NULL DEFAULT 0, t_alert TEXT, t_now TEXT)').run().catch(e => { ready = null; throw e; }));
 export async function onRequestOptions({ request, env }) { return new Response(null, { status: 204, headers: cors(request, env).headers }); }
 export async function onRequestGet({ request, env }) {
   const c = cors(request, env), k = await env.KV.get('push:vapid_pub');

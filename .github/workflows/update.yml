@@ -121,6 +121,12 @@ jobs:
         timeout-minutes: 3
         run: node scripts/longlead.mjs
 
+      - name: Two-week stagnation outlook, shadow test (logged only; scripts/ensoutlook.mjs, ECMWF ensemble via Open-Meteo, once a day)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 4
+        run: node scripts/ensoutlook.mjs
+
       - name: Model performance (perf.html; recomputed every 3 h from the logs)
         if: always()
         continue-on-error: true

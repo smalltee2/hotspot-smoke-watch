@@ -90,6 +90,7 @@ See `README.md` for the method and data sources.
   0.05° cell (about 5 km) of the location is stored (owner's choice). The VAPID private key lives in the Cloudflare KV namespace
   (`push:vapid`, made by the first run), never in the repository, a log or chat. The page's test button asks `/api/push` to send one test alert
   (`functions/_webpush.js`, Web Crypto) only to a subscription already stored, at most 5 a day.
+  My places (up to 10) get the same alerts with their names (table `push_place`, a 0.05° cell and the name; owner, 3 Dec 2026).
 - Main site: https://sea-haf.pages.dev (Cloudflare Pages); backup: GitHub Pages (same `_site`, deployed first). Public page is `/` (redesign), the original layout is `/classic.html`, the developer page `/dev.html`.
 - The redesign's glass menu frames: styles in `index_modern.html` ("Glass menu frames"), motion in `glass/nav.mjs`, WebGL2 water
   (wide layout only) in `glass/water.mjs`, wired by `glass/boot.mjs`; the workflow publishes these three to `_site/glass/`.

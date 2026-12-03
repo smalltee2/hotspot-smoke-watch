@@ -51,3 +51,16 @@ CREATE TABLE IF NOT EXISTS push_sub (
   t_alert  TEXT,             -- last "ahead" alert (alerted bit 1)
   t_now    TEXT              -- last "now" alert (alerted bit 2)
 );
+-- Alerts for the viewer's saved places too ("My places"; owner, 3 Dec 2026): up to 10 a subscription, each a 0.05° cell with the
+-- name the viewer gave it (at most 40 characters), with its own alert state as in push_sub. The page sends the whole list each
+-- time it changes; rows go with their subscription.
+CREATE TABLE IF NOT EXISTS push_place (
+  endpoint TEXT NOT NULL,
+  lat      REAL NOT NULL,
+  lon      REAL NOT NULL,
+  name     TEXT NOT NULL,
+  alerted  INTEGER NOT NULL DEFAULT 0,
+  t_alert  TEXT,
+  t_now    TEXT,
+  PRIMARY KEY (endpoint, lat, lon)
+);

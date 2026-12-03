@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { encrypt, vapidHeader, decide, message, PUSH } from './push.mjs';
+import { encrypt, vapidHeader, decide, message, alertRows, PUSH } from './push.mjs';
 
 test('RFC 8291 example message', () => {
   const body = encrypt('When I grow up, I want to be a watermelon',
@@ -61,4 +61,21 @@ test('the Pages Function copy (Web Crypto) gives the same RFC 8291 message and a
   assert.equal(JSON.parse(Buffer.from(b, 'base64url')).aud, 'https://web.push.apple.com');
   const raw = Buffer.from(k, 'base64url'), pk = crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: raw.subarray(1, 33).toString('base64url'), y: raw.subarray(33).toString('base64url') }, format: 'jwk' });
   assert.ok(crypto.verify('sha256', Buffer.from(a + '.' + b), { key: pk, dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url')));
+});
+
+test('saved places: named messages, the rows checked, and the list the Function keeps', async () => {
+  const tNow = Date.parse('2026-12-03T06:00:00Z'), v = { now: 41.2, tNow, max: 52.3, t: tNow + 3 * 3600e3 };
+  assert.equal(message('ahead', v, 'th', 'บ้าน').title, 'ฝุ่น PM2.5 จะสูงขึ้นที่ บ้าน');
+  assert.equal(message('now', v, 'en', 'Home').title, 'PM2.5 is high at Home now');
+  assert.equal(message('now', v, 'th').title, 'ฝุ่น PM2.5 สูงแล้วที่ตำแหน่งของคุณ');                 // the location as before
+  const subs = [{ endpoint: 'a', lat: 18.8, lon: 98.95 }, { endpoint: 'b', lat: 13.75, lon: 100.5 }];
+  const rows = alertRows(subs, [{ endpoint: 'a', lat: 18.8, lon: 98.95, name: 'here too' }, { endpoint: 'a', lat: 13.75, lon: 100.5, name: 'Office' },
+    { endpoint: 'gone', lat: 1, lon: 1, name: 'x' }]);
+  assert.deepEqual(rows.map(r => [r.endpoint, r.place]), [['a', null], ['b', null], ['a', 'Office']]);   // same cell as the location: left out
+  const { cleanPlaces } = await import('../cloudflare/pages/functions/api/push.js');
+  assert.equal(cleanPlaces(undefined), null);
+  const p = cleanPlaces([{ name: ' <b>Home</b>\n', lat: 18.7912, lon: 98.9731 }, { name: 'dup', lat: 18.79, lon: 98.97 }, { name: 'far', lat: 40, lon: 0 },
+    ...Array.from({ length: 20 }, (_, i) => ({ name: 'p' + i, lat: 14 + i * 0.1, lon: 100 }))]);
+  assert.deepEqual(p[0], { lat: 18.8, lon: 98.95, name: 'bHome/b' });
+  assert.equal(p.length, 10); assert.ok(!p.some(q => q.name === 'dup' || q.name === 'far'));
 });

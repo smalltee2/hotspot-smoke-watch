@@ -10,6 +10,9 @@
 //    next 6 h reach it while this hour is still below, and "now" when this hour reaches it (with or without an earlier "ahead").
 //    Each kind once (bits 1 and 2 of push_sub.alerted); both re-arm when this hour and the next 6 h are all below again, and a kind
 //    is sent again only PUSH.gapH hours after its last (t_alert for ahead, t_now for now). Ended subscriptions (404/410) are removed.
+// 4. Saved places (owner, 3 Dec 2026): the viewer's "My places" (D1 table push_place, at most 10 a subscription, a 0.05° cell and
+//    the name given on the page) get the same alerts, each with its own state and its name in the message. A place in the same
+//    cell as the current location is left to the location's alert.
 // The VAPID key pair (the site's identity towards the push services) is made on the first run and kept in the Cloudflare KV
 // namespace of the site (push:vapid, private; push:vapid_pub, public, served by /api/push), never in the repository or a log.
 // Web Push encryption: RFC 8291 (aes128gcm, RFC 8188) and VAPID: RFC 8292, with node:crypto only (no dependencies).
@@ -53,19 +56,20 @@ export function decide(sub, v, now = Date.now()) {
   return a ? 'rearm' : null;
 }
 const hmTH = t => new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
-/** the text of an alert of kind 'now' or 'ahead', in the viewer's language */
-export function message(kind, v, lang) {
+/** the text of an alert of kind 'now' or 'ahead', in the viewer's language; place: the name of a saved place (else: where you are) */
+export function message(kind, v, lang, place = null) {
   const x = kind === 'now' ? v.now : v.max, val = Math.round(x), red = x >= 75, hm = hmTH(kind === 'now' ? v.tNow : v.t);
   const inH = kind === 'ahead' ? Math.max(1, Math.round((v.t - (v.tNow ?? Date.now())) / 3600e3)) : 0;
   const band = lang === 'en' ? (red ? 'red: affects health' : 'orange: starting to affect health') : (red ? 'สีแดง มีผลกระทบต่อสุขภาพ' : 'สีส้ม เริ่มมีผลกระทบต่อสุขภาพ');
-  if (lang === 'en') return kind === 'now'
-    ? { title: 'PM2.5 is high where you are now', body: `Now (${hm}): ${val} µg/m³ (${band}). Cut down time outdoors. Tap to see the map.` }
-    : { title: 'PM2.5 will rise where you are', body: `Forecast for ${hm}, in about ${inH} h: ${val} µg/m³ (${band}). Tap to see the map.` };
+  if (lang === 'en') { const at = place ? `at ${place}` : 'where you are';
+    return kind === 'now'
+      ? { title: place ? `PM2.5 is high at ${place} now` : 'PM2.5 is high where you are now', body: `Now (${hm}): ${val} µg/m³ (${band}). Cut down time outdoors. Tap to see the map.` }
+      : { title: `PM2.5 will rise ${at}`, body: `Forecast for ${hm}, in about ${inH} h: ${val} µg/m³ (${band}). Tap to see the map.` }; }
+  const at = place ? `ที่ ${place}` : 'ที่ตำแหน่งของคุณ';
   return kind === 'now'
-    ? { title: 'ฝุ่น PM2.5 สูงแล้วที่ตำแหน่งของคุณ', body: `ขณะนี้ (${hm} น.): ${val} µg/m³ (${band}) ควรลดเวลาทำกิจกรรมกลางแจ้ง แตะเพื่อดูแผนที่` }
-    : { title: 'ฝุ่น PM2.5 จะสูงขึ้นที่ตำแหน่งของคุณ', body: `พยากรณ์เวลา ${hm} น. (อีกราว ${inH} ชม.): ${val} µg/m³ (${band}) แตะเพื่อดูแผนที่` };
+    ? { title: `ฝุ่น PM2.5 สูงแล้ว${at}`, body: `ขณะนี้ (${hm} น.): ${val} µg/m³ (${band}) ควรลดเวลาทำกิจกรรมกลางแจ้ง แตะเพื่อดูแผนที่` }
+    : { title: `ฝุ่น PM2.5 จะสูงขึ้น${at}`, body: `พยากรณ์เวลา ${hm} น. (อีกราว ${inH} ชม.): ${val} µg/m³ (${band}) แตะเพื่อดูแผนที่` };
 }
-
 // ---- Cloudflare (D1 and KV over the REST API; the ids are those of cloudflare/pages/wrangler.toml)
 async function cloudflare() {
   const tok = process.env.CLOUDFLARE_API_TOKEN, acc = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -144,26 +148,39 @@ async function main() {
   let subs; try { subs = await cf.sql('SELECT endpoint, p256dh, auth, lat, lon, lang, alerted, t_alert, t_now FROM push_sub'); }
   catch (e) { if (/no such table/i.test(e.message)) { console.log('push alerts: no subscriptions yet'); return; } throw e; }
   if (!subs.length) { console.log('push alerts: no subscriptions'); return; }
-  const keys = [...new Set(subs.map(s => `${s.lat},${s.lon}`))], cells = keys.map(k => k.split(',').map(Number));
+  // saved places (the table is made by the Function on first use; none yet is fine)
+  const places = await cf.sql('SELECT p.endpoint, s.p256dh, s.auth, s.lang, p.lat, p.lon, p.name, p.alerted, p.t_alert, p.t_now FROM push_place p JOIN push_sub s ON s.endpoint = p.endpoint')
+    .catch(e => { if (/no such table/i.test(e.message)) return []; throw e; });
+  const rows = alertRows(subs, places);
+  const keys = [...new Set(rows.map(r => `${r.lat},${r.lon}`))], cells = keys.map(k => k.split(',').map(Number));
   const vals = await pageValues(site, cells); if (!Array.isArray(vals)) throw new Error('the page had no forecast');
   const byCell = new Map(keys.map((k, i) => [k, vals[i]]));
-  const n = { now: 0, ahead: 0, rearm: 0, gone: 0, failed: 0, highNow: 0, highAhead: 0 }, now = Date.now();
-  for (const s of subs) {
+  const n = { now: 0, ahead: 0, rearm: 0, gone: 0, failed: 0, highNow: 0, highAhead: 0 }, now = Date.now(), gone = new Set();
+  for (const s of rows) {
+    if (gone.has(s.endpoint)) continue;
     const v = byCell.get(`${s.lat},${s.lon}`); if (v?.now >= PUSH.thr) n.highNow++; else if (v?.max >= PUSH.thr) n.highAhead++;
     const d = decide(s, v, now);
-    if (d === 'rearm') { await cf.sql('UPDATE push_sub SET alerted = 0 WHERE endpoint = ?1', [s.endpoint]); n.rearm++; continue; }
+    // the row: push_sub by endpoint, push_place by endpoint and cell
+    const upd = (set, extra = []) => s.place == null ? cf.sql(`UPDATE push_sub SET ${set} WHERE endpoint = ?1`, [s.endpoint, ...extra])
+      : cf.sql(`UPDATE push_place SET ${set} WHERE endpoint = ?1 AND lat = ?${2 + extra.length} AND lon = ?${3 + extra.length}`, [s.endpoint, ...extra, s.lat, s.lon]);
+    if (d === 'rearm') { await upd('alerted = 0'); n.rearm++; continue; }
     if (d !== 'now' && d !== 'ahead') continue;
-    const m = message(d, v, s.lang), body = encrypt(JSON.stringify({ ...m, lang: s.lang, url: './' }), s.p256dh, s.auth);
+    const m = message(d, v, s.lang, s.place), body = encrypt(JSON.stringify({ ...m, lang: s.lang, url: './', tag: `sea-haf-pm-${s.lat},${s.lon}` }), s.p256dh, s.auth);
     let r; try {
       r = await fetch(s.endpoint, { method: 'POST', body, headers: { TTL: String(PUSH.ttl), Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: vapidHeader(s.endpoint, jwk, now) }, signal: AbortSignal.timeout(15e3) });
     } catch (e) { n.failed++; continue; }
-    if (r.status === 404 || r.status === 410) { await cf.sql('DELETE FROM push_sub WHERE endpoint = ?1', [s.endpoint]); n.gone++; }
+    if (r.status === 404 || r.status === 410) { await cf.sql('DELETE FROM push_sub WHERE endpoint = ?1', [s.endpoint]); await cf.sql('DELETE FROM push_place WHERE endpoint = ?1', [s.endpoint]).catch(() => {}); gone.add(s.endpoint); n.gone++; }
     else if (r.ok) { const iso = new Date(now).toISOString();
-      if (d === 'now') await cf.sql('UPDATE push_sub SET alerted = 3, t_now = ?2 WHERE endpoint = ?1', [s.endpoint, iso]);   // 3: no "ahead" after a "now"
-      else await cf.sql('UPDATE push_sub SET alerted = alerted | 1, t_alert = ?2 WHERE endpoint = ?1', [s.endpoint, iso]);
+      if (d === 'now') await upd('alerted = 3, t_now = ?2', [iso]);   // 3: no "ahead" after a "now"
+      else await upd('alerted = alerted | 1, t_alert = ?2', [iso]);
       n[d]++; }
     else { n.failed++; console.log(`push alerts: a push service answered HTTP ${r.status}`); }
   }
-  console.log(`push alerts: ${subs.length} subscriptions in ${keys.length} cells; ${n.highNow} at >= ${PUSH.thr} µg/m³ this hour, ${n.highAhead} more in the next 6 h; sent ${n.now} now and ${n.ahead} ahead, re-armed ${n.rearm}, ended ${n.gone}, failed ${n.failed}`);
+  console.log(`push alerts: ${subs.length} subscriptions, ${rows.length - subs.length} saved places, in ${keys.length} cells; ${n.highNow} at >= ${PUSH.thr} µg/m³ this hour, ${n.highAhead} more in the next 6 h; sent ${n.now} now and ${n.ahead} ahead, re-armed ${n.rearm}, ended ${n.gone}, failed ${n.failed}`);
+}
+/** the places to check: each subscription's current location (place null) and its saved places, less those in the location's cell */
+export function alertRows(subs, places) {
+  const here = new Map(subs.map(s => [s.endpoint, `${s.lat},${s.lon}`]));
+  return subs.map(s => ({ ...s, place: null })).concat(places.filter(p => here.has(p.endpoint) && here.get(p.endpoint) !== `${p.lat},${p.lon}`).map(p => ({ ...p, place: p.name || '★' })));
 }
 if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => { console.log(`::warning title=Push alerts::${e.message}`); process.exitCode = 0; });

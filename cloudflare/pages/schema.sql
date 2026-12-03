@@ -35,3 +35,18 @@ CREATE TABLE IF NOT EXISTS chat_gen (
   model TEXT,
   t     TEXT NOT NULL
 );
+-- PM2.5 alerts on the phone (functions/api/push.js, scripts/push.mjs): one row a browser subscription. The push endpoint and its two
+-- public keys (made by the browser for this site only), the location rounded to a 0.05° cell (about 5 km), the language, the time,
+-- and whether an alert is out. Made on first use by the Function as well; a row is deleted when alerts are turned off or the
+-- push service says the subscription has ended.
+CREATE TABLE IF NOT EXISTS push_sub (
+  endpoint TEXT PRIMARY KEY,
+  p256dh   TEXT NOT NULL,
+  auth     TEXT NOT NULL,
+  lat      REAL NOT NULL,
+  lon      REAL NOT NULL,
+  lang     TEXT NOT NULL,
+  t        TEXT NOT NULL,
+  alerted  INTEGER NOT NULL DEFAULT 0,
+  t_alert  TEXT
+);

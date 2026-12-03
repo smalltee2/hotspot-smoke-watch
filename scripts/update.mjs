@@ -454,7 +454,7 @@ async function main() {
   const gridPts = []; for (let iy = 0; iy < ny; iy++) for (let ix = 0; ix < nx; ix++) gridPts.push([g[1] + iy * step, g[0] + ix * step]);
   const stIds = stations.map(s => s.id).join(',');
   const gridKey = `${g.join(',')}|${step}`;
-  if (SIL || !state.cams || now - state.cams.at > CFG.camsRefreshH * HOUR || state.cams.stIds !== stIds || state.cams.gridKey !== gridKey) {
+  if (SIL || !state.cams || now - state.cams.at > CFG.camsRefreshH * HOUR || state.cams.stIds !== stIds || state.cams.gridKey !== gridKey || (state.cams.ext && !state.cams.ext.grid)) {   // ext without grid: saved before the CAMS 5-day layer (once)
     const pts = stations.map(s => [s.lat, s.lon]).concat(gridPts);
     try {
       let times, series;
@@ -466,7 +466,7 @@ async function main() {
       if (!SIL) {   // keep the published horizon as it was (forecast_days 4); the later hours go to the shadow log only (state.cams.ext)
         const end = Math.floor(now / 864e5) * 864e5 + CFG.camsPubDays * 864e5, cut = times.findIndex(t => t >= end);
         if (cut > 0) { const C_ = state.cams;
-          C_.ext = { times: times.slice(cut - 1), st: C_.st.map(a => a.slice(cut - 1)) };   // from the last published hour (the hour means need it)
+          C_.ext = { times: times.slice(cut - 1), st: C_.st.map(a => a.slice(cut - 1)), grid: C_.grid.map(a => a.slice(cut - 1)) };   // from the last published hour (the hour means need it); grid: the developer page's "CAMS 5 days" layer
           C_.times = times.slice(0, cut); C_.st = C_.st.map(a => a.slice(0, cut)); C_.grid = C_.grid.map(a => a.slice(0, cut)); } }
       log(`${SIL ? MNAME + ' loaded' : 'CAMS refreshed'}: ${pts.length} points × ${times.length} h`);
     } catch (e) {
@@ -1023,17 +1023,17 @@ async function main() {
   const iNow = Math.max(0, C.times.findIndex(t => t >= t0));
   const i0 = Math.max(0, iNow - 24);        // output starts 24 h back so 24-h running means are complete
   const hours = C.times.slice(i0), jNow = iNow - i0;
-  function stationForecast(s, raw, k) {
+  function stationForecast(s, raw, k, H = hours) {   // H: the hour axis of raw (the CAMS 5-day copy passes a longer one)
     const b = k && now - k.t < CFG.kf.maxGapH * HOUR ? k.b : 0, a24 = isAvg24(s);
-    const corr = raw.map((v, j) => v == null ? null : r1(correct(v, b, (hours[j] - (k?.t || now)) / HOUR)));
+    const corr = raw.map((v, j) => v == null ? null : r1(correct(v, b, (H[j] - (k?.t || now)) / HOUR)));
     let fc24 = null;
     const o24n = !a24 ? obs24(s.id, s) : null;
     if (!a24 && o24n && o24n.valid) {
       // hourly monitors: 24-h mean ending at each hour = observed hours up to now, corrected forecast after; future hours are
       // blended with persistence of the current observed 24-h mean (same weight as for the 24-h-mean stations)
       const hist = new Map(obsH(s.id).map(([t, v]) => [t, v]));
-      const val = hours.map((t, j) => j <= jNow ? (hist.has(t) ? hist.get(t) : null) : corr[j]);
-      fc24 = hours.map((t, j) => {
+      const val = H.map((t, j) => j <= jNow ? (hist.has(t) ? hist.get(t) : null) : corr[j]);
+      fc24 = H.map((t, j) => {
         let su = 0, n = 0; for (let q = j - 23; q <= j; q++) { const v = q >= 0 ? val[q] : null; if (v != null) { su += v; n++; } }
         if (n < 18) return null; const m = su / n, w = blendW(j - jNow, s); return r1(j <= jNow ? m : w * o24n.v + (1 - w) * m);
       });
@@ -1041,7 +1041,7 @@ async function main() {
     if (a24) {   // 24-h-mean stations: past hours carry the observed 24-h means; future = blend of persistence and corrected forecast (no fade)
       const hist = new Map((state.obsHist[s.id] || []).map(([t, v]) => [t, v])), nf = raw.map(v => v == null ? null : Math.max(0, (v + 1) * Math.exp(b) - 1));
       const o0 = s.obs && now - s.obs.t <= CFG.obsMaxAgeH * HOUR ? s.obs.v : null;
-      fc24 = hours.map((t, j) => {
+      fc24 = H.map((t, j) => {
         if (j <= jNow) return hist.has(t) ? hist.get(t) : null;
         let su = 0, n = 0; for (let q = j - 23; q <= j; q++) { const v = q >= 0 ? nf[q] : null; if (v != null) { su += v; n++; } }
         if (n < 18) return null; const m = su / n, w = blendW(j - jNow, s); return r1(o0 != null ? w * o0 + (1 - w) * m : m);
@@ -1050,19 +1050,26 @@ async function main() {
     return { b, corr, fc24 };
   }
   const anyInc = !!assim?.inc, anyIncW = !!assimW?.inc, corrAWOf = new Map();   // corrAWOf: the shadow series, for the forecast log only
+  // "CAMS 5 days" (developer page, test; owner 3 Dec 2026): the station series continued over the hours after the published horizon
+  // (state.cams.ext), corrected with the same filters; written as data/cams5/latest.json beside the main file (section 7)
+  const X5 = !SIL && C.ext?.grid && C.ext.times.length > 1 && C.ext.times[0] === hours[hours.length - 1] ? C.ext : null;
+  const H5 = X5 ? hours.concat(X5.times.slice(1)) : null, cams5Of = new Map();
   const outStations = stations.map((s, i) => {
     // hourly (hour-ending mean) stations are compared with, and corrected on, the CAMS mean of the same hour: (C[t−1] + C[t])/2
     const inst = C.st[i].slice(i0), raw = s.hourly ? inst.map((v, j) => { const p = i0 + j - 1 >= 0 ? C.st[i][i0 + j - 1] : null; return v == null ? null : p == null ? v : (p + v) / 2; }) : inst;
     const k = state.kf[s.id], F = stationForecast(s, raw, k), kind = kindOf(s);
-    let A = null, incS = null;
+    let A = null, incS = null, rawAUsed = raw;
     if (anyInc) { incS = hours.map(t => r1(incAt(s, t, kind === '24' ? 'h' : kind))); const rawA = raw.map((v, j) => v == null ? null : Math.max(0, v + incS[j]));
-      A = stationForecast(s, rawA, state.kfA[s.id]); }
+      A = stationForecast(s, rawA, state.kfA[s.id]); rawAUsed = rawA; }
     else { const kA = state.kfA[s.id]; A = stationForecast(s, raw, kA); }   // no increment: same as CAMS, but with its own filter state
     if (SHADOW) { const rawW = anyIncW ? raw.map((v, j) => v == null ? null : Math.max(0, v + r1(incAtW(s, hours[j], kind === '24' ? 'h' : kind)))) : raw;
       corrAWOf.set(s.id, stationForecast(s, rawW, state.kfAW[s.id]).corr);
       const W_ = (state.incFcW[s.id] ||= { h: {}, m: {} });
       for (const key of ['h', 'm']) for (const t of Object.keys(W_[key])) if (+t < now - 50 * HOUR) delete W_[key][t];
       hours.forEach((t, j) => { if (j > jNow && j <= jNow + 12) { W_.h[t] = anyIncW ? r1(incAtW(s, t, s.hourly ? 'hm' : 'h')) : 0; W_.m[t] = anyIncW ? r1(incAtW(s, t, '24')) : 0; } }); }
+    if (H5 && X5.st[i]) try { const e = X5.st[i], ext = X5.times.slice(1).map((_, q) => { const v = e[q + 1], p = e[q]; return v == null ? null : s.hourly && p != null ? (v + p) / 2 : v; });
+      const F5 = stationForecast(s, raw.concat(ext), k, H5), A5 = stationForecast(s, rawAUsed.concat(ext), state.kfA[s.id], H5);
+      cams5Of.set(s.id, { raw: raw.concat(ext).map(v => (v == null ? null : r1(v))), corr: F5.corr, fc24: F5.fc24, corrA: A5.corr, fc24A: A5.fc24 }); } catch { }   // the station keeps the main series in the 5-day copy
     // remember the increment forecast for the next 12 h (hourly basis, and 24-h basis for 24-h stations): the next runs' kfA updates use it
     { const F_ = (state.incFc[s.id] ||= { h: {}, m: {} });
       for (const key of ['h', 'm']) for (const t of Object.keys(F_[key])) if (+t < now - 50 * HOUR) delete F_[key][t];
@@ -1359,7 +1366,7 @@ async function main() {
         const r = climBlendSeries(o['corr' + k], o['fc24' + k], hours, jNow, cTab, t => climFeatures(String(o.id), t)[0]); if (!r) return o;
         nSt++; nH += r.n; return { ...o, ['corr' + k]: r.corr, ...(r.fc24 ? { ['fc24' + k]: r.fc24 } : {}) }; });
       log(`climatology blend: ${nSt} monitors, ${nH} forecast hours pulled toward the station climatology (weights ${JSON.stringify(cTab)})`); } }
-  await writeJSON(path.join(DATA, 'latest.json'), {
+  const pageOut = {
     generated: now, camsIssued: C.at, bbox: CFG.bbox, runlog: RUNLOG,
     method: { kf: CFG.kf, biasLeadEfoldH: CFG.biasLeadEfoldH, rk: { ...CFG.rk, lowcost: { use: LCc.use, a: LCc.a, b: LCc.b, windowD: LCc.windowD, minDays: LCc.minDays } } },
     model: SIL ? { name: MNAME, run: SILRUN?.run, runs: SILRUN?.runs, source: SILRUN?.source } : { name: 'CAMS' },
@@ -1375,7 +1382,19 @@ async function main() {
     iqair: iqairForPage(state, now),   // IQAir real-time US AQI at Thai cities (≤ 6 h old), for the comparison layer
     grid: { lon0: g[0], lat0: g[1], step, nx, ny, values: gridRaw },  // raw CAMS; the page applies rk
     hotspots: { cols: ['lat', 'lon', 'frp', 't', 'conf', 'sat', 'igbp'], igbpYear: LC?.year ?? null, rows: hot, fetched: hotFetched ?? (await readJSON(path.join(DATA, 'latest.json'), null))?.hotspots?.fetched ?? null },
-  });
+  };
+  // the developer page's "CAMS 5 days" layer (test): the same data set continued to the end of the CAMS read (about 5 days), the
+  // grid raw (the page applies the map correction, fading with lead as on the main layer), the stations corrected as above; the
+  // learned correction (corrM, first 24 h only) is continued by corrA. Not used by the public page or the logs.
+  if (H5) try { const ext = X5.times.slice(1);
+    const st5 = pubStations.map(o => { const c = cams5Of.get(o.id); if (!c) return o; const r = { ...o, raw: c.raw, corr: c.corr, fc24: c.fc24, corrA: c.corrA, fc24A: c.fc24A };
+      if (o.corrM) { r.corrM = o.corrM.concat(c.corrA.slice(o.corrM.length)); r.fc24M = (o.fc24M || []).concat((c.fc24A || []).slice((o.fc24M || []).length)); } return r; });
+    const grid5 = gridRaw.concat(ext.map((_, q) => gridPts.map((__, p) => { const v = X5.grid[p]?.[q + 1]; return v == null ? -1 : r1(v); })));
+    const d5 = { ...pageOut, hours: H5, stations: st5, grid: { ...pageOut.grid, values: grid5 }, model: { name: 'CAMS', ext5: true } }; delete d5.runlog;
+    await writeJSON(path.join(DATA, 'cams5', 'latest.json'), d5); pageOut.cams5 = { file: 'data/cams5/latest.json', generated: now, t1: H5[H5.length - 1] };
+  } catch (e) { log(`CAMS 5 days (developer page) failed: ${e.message}`); }
+  else if (!SIL) await fs.rm(path.join(DATA, 'cams5'), { recursive: true, force: true });
+  await writeJSON(path.join(DATA, 'latest.json'), pageOut);
   // history: one small new file per run (never rewritten), so git stores each row once
   const iso = new Date(now).toISOString(), ym = iso.slice(0, 7), stamp = iso.slice(0, 13).replace(/[-:]/g, '');
   const hdir = path.join(DATA, 'history', ym);

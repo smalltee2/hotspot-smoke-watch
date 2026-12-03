@@ -288,6 +288,7 @@ jobs:
           if [ -f data/silam/latest.json ]; then mkdir -p _site/data/silam && cp data/silam/*.json _site/data/silam/; fi
           # the GEOS-FP chain's (test, developer page) and the long-range table of the developer page
           if [ -f data/geos/latest.json ]; then mkdir -p _site/data/geos && cp data/geos/*.json _site/data/geos/; fi
+          if [ -f data/cams5/latest.json ]; then mkdir -p _site/data/cams5 && cp data/cams5/latest.json _site/data/cams5/; fi   # the CAMS 5-day layer (test)
           [ -f data/longrange.json ] && cp data/longrange.json _site/data/ || true
           [ -d data/static/prclim ] && cp -r data/static/prclim _site/data/static/ || true
           [ -d data/pm-days ] && cp -r data/pm-days _site/data/ || true   # the save-image calendar's day maps (scripts/pmmean.mjs)

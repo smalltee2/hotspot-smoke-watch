@@ -1753,6 +1753,12 @@ header .status>.btn{--water-fill:.72}
 
 /* the area trend's temperature and rain chart is on the developer page only (owner, 28 Nov 2026); the PM2.5 chart stays */
 [data-mode="public"] #areaTrend .wxblock{display:none}
+/* header fit (owner's iPhone, 3 Dec 2026): fonts and widths differ between browsers (Safari's Thai font is wider), so the page
+   measures the header itself (fitHeader in the page code): when the status buttons would touch the logo or the name, the chip
+   shrinks to its dot (hdr-tight), and if that is not enough the SEA-HAF name gives way to its mark (hdr-tighter) */
+header.hdr-tight .status .chip{font-size:0;line-height:0;gap:0;padding:0;width:24px;height:24px;min-width:24px;max-width:none;justify-content:center;flex:none;overflow:hidden}
+header.hdr-tight .status .chip::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+header.hdr-tighter .brand h1{display:none}
 </style>
 <script type="module" src="glass/boot.mjs"></script>
 </head>
@@ -6479,6 +6485,20 @@ const TOUR=(()=>{
   return {start,auto,end,active:()=>!!el};
 })();
 // no data: the developer page falls back to the fire-smoke-only model; the public pages, which do not offer that layer, keep theirs
+// ---- header fit (owner's iPhone, 3 Dec 2026): the CSS breakpoints were set on Chromium's fonts; on a phone whose fonts or width
+// differ, the data-status chip could still sit over the SEA-HAF name. The header is measured as the device draws it: while a status
+// item overlaps the brand, first the chip shrinks to its dot (hdr-tight), then the name gives way to its mark (hdr-tighter).
+function fitHeader(){ const h=document.querySelector('header'), br=h&&h.querySelector('.brand'), st=h&&h.querySelector('.status'); if(!br||!st) return;
+  const vis=e=>{const r=e.getBoundingClientRect(); return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'?r:null;};
+  const hit=()=>{ const B=[...br.children].map(vis).filter(Boolean), Sx=[...st.children].map(vis).filter(Boolean);
+    return Sx.some(s=>B.some(b=>s.left<b.right+4&&b.left<s.right&&s.top<b.bottom&&b.top<s.bottom)); };
+  h.classList.remove('hdr-tight','hdr-tighter');
+  for(const c of ['hdr-tight','hdr-tighter']){ if(!hit()) break; h.classList.add(c); } }
+{ let q=0; const go=()=>{ if(q) return; q=requestAnimationFrame(()=>{ q=0; fitHeader(); }); };
+  window.addEventListener('resize',go); window.addEventListener('orientationchange',go);
+  if(window.ResizeObserver){ const ro=new ResizeObserver(go); const h=document.querySelector('header'); if(h){ ro.observe(h); const st=h.querySelector('.status'); if(st) ro.observe(st); } }
+  if(window.MutationObserver){ const c=document.getElementById('modeChip'); if(c) new MutationObserver(go).observe(c,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['class']}); }
+  document.fonts?.ready?.then(go); go(); }
 const BOOT=runAuto(false).then(()=>{ if(P.data&&!TOUR.auto(autoLocPop)) autoLocPop();   // a first visit: the tour first, then the My location box
   if(!P.data&&document.documentElement.dataset.mode!=='public'){ $('lyFire').checked=true; syncLegendToLayer(); redrawTime(); } });
 // Automatic refresh: every 3 min (and when the tab comes back into view or the device goes online) the page reads data/stamp.json,

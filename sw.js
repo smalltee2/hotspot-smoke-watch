@@ -6,7 +6,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'SEA-HAF', {
-    body: d.body || '', icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', tag: 'sea-haf-pm', renotify: true, lang: d.lang || 'th',
+    body: d.body || '', icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', tag: d.tag || 'sea-haf-pm', renotify: true, lang: d.lang || 'th',
     data: { url: d.url || './' },
   }));
 });

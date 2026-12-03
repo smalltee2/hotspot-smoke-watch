@@ -1855,13 +1855,13 @@ let plume=null;
 function ptUniq(name,self){ const used=new Set(TOWNS.map(t=>t.name).concat(S.myPts.filter(q=>q!==self).map(q=>q.name))); if(!used.has(name)) return name;
   const m=/^(.*) (\d+)$/.exec(name), base=m?m[1]:name; let k=m?+m[2]+1:2; while(used.has(`${base} ${k}`)) k++; return `${base} ${k}`; }
 function addMyPoint(lat,lon,nm){ const name=ptUniq(nm||`${T('My point','จุดของฉัน')} ${S.myPts.length+1}`); S.myPts.push({name,lat:+lat.toFixed(4),lon:+lon.toFixed(4),cc:'★'});
-  store.set('hsw.points',JSON.stringify(S.myPts)); computeReceptors(); drawTowns(); renderWarnings(); }   // also without a fire simulation (no hotspots): the total-PM2.5 series is computed there too
+  ptsStore(JSON.stringify(S.myPts)); computeReceptors(); drawTowns(); renderWarnings(); }   // also without a fire simulation (no hotspots): the total-PM2.5 series is computed there too
 // the redesigned page (index_modern.html, <body data-click="info">): a click on the map shows a short summary of that place at the
 // slider time, with buttons for the full location window and for keeping the place as one of "my points"; the original page adds the point
 const CLICK_INFO=document.body?.dataset.click==='info';
 map.on('click',e=>{ if(typeof layerMode==='function'&&layerMode()==='nasa'){ nasaPoint(e.latlng,e.containerPoint); return; }
   if(CLICK_INFO){ clickInfo(e.latlng.lat,e.latlng.lng); return; } addMyPoint(e.latlng.lat,e.latlng.lng); });
-$('btnClearPts').onclick=()=>{S.myPts=[];store.set('hsw.points','[]');computeReceptors();drawTowns();renderWarnings();};
+$('btnClearPts').onclick=()=>{S.myPts=[];ptsStore('[]');computeReceptors();drawTowns();renderWarnings();};
 
 function allReceptors(){return TOWNS.filter(t=>inRegion(t.lat,t.lon)&&inBox(t.lat,t.lon,REGIONS.msea.bbox)).concat(S.myPts);}
 
@@ -3013,7 +3013,7 @@ function hereHTML(lat,lon,acc){
     </tbody></table>
     ${hereTrend(lat,lon)}
     <div class="act"><button class="btn" type="button" id="hereAdd">${T('Add as my point','เพิ่มเป็นจุดของฉัน')}</button>${acc!=null?` <button class="btn" type="button" id="herePush" aria-pressed="${pushOn()}">${pushOn()?T('🔔 Alerts on · turn off','🔔 เปิดแจ้งเตือนอยู่ · ปิด'):T('🔔 Alert me when PM₂.₅ here gets high','🔔 แจ้งเตือนเมื่อฝุ่นที่นี่เริ่มสูง')}</button>`:''}${pushOn()?` <button class="btn" type="button" id="herePushTest">${T('Send a test alert','ทดลองส่งแจ้งเตือน')}</button>`:''}</div>
-    <div class="note" style="font-size:.68rem">${pushOn()?T('Alerts on: a notification ahead of time when the forecast for the next 6 hours at your location reaches 37.5 µg/m³ (orange, starting to affect health), and another when it gets there; again only after it has dropped below. For this, a cell of about 5 km around your location is kept on the server (not the exact position), updated each time you open the page; turning alerts off deletes it.','เปิดแจ้งเตือนอยู่: จะแจ้งล่วงหน้าเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณถึง 37.5 µg/m³ (สีส้ม เริ่มมีผลกระทบต่อสุขภาพ) และแจ้งอีกครั้งเมื่อถึงเวลานั้นจริง จะแจ้งรอบใหม่หลังค่าลดลงต่ำกว่าเกณฑ์ก่อน เพื่อการนี้ระบบเก็บช่องพื้นที่ราว 5 กม. รอบตำแหน่งของคุณไว้บนเซิร์ฟเวอร์ (ไม่ใช่พิกัดจริง) และอัปเดตทุกครั้งที่เปิดเว็บ ลบทิ้งเมื่อปิดการแจ้งเตือน'):T('Your location stays on this device.','ตำแหน่งของคุณเก็บอยู่ในเครื่องนี้เท่านั้น')}</div></div>`;
+    <div class="note" style="font-size:.68rem">${pushOn()?T('Alerts on: a notification ahead of time when the forecast for the next 6 hours at your location reaches 37.5 µg/m³ (orange, starting to affect health), and another when it gets there; again only after it has dropped below. For this, a cell of about 5 km around your location is kept on the server (not the exact position), updated each time you open the page; turning alerts off deletes it. Your saved places (My places, up to 10) get the same alerts, each named, so their cells and names are kept too.','เปิดแจ้งเตือนอยู่: จะแจ้งล่วงหน้าเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณถึง 37.5 µg/m³ (สีส้ม เริ่มมีผลกระทบต่อสุขภาพ) และแจ้งอีกครั้งเมื่อถึงเวลานั้นจริง จะแจ้งรอบใหม่หลังค่าลดลงต่ำกว่าเกณฑ์ก่อน เพื่อการนี้ระบบเก็บช่องพื้นที่ราว 5 กม. รอบตำแหน่งของคุณไว้บนเซิร์ฟเวอร์ (ไม่ใช่พิกัดจริง) และอัปเดตทุกครั้งที่เปิดเว็บ ลบทิ้งเมื่อปิดการแจ้งเตือน จุดของฉันที่บันทึกไว้ (สูงสุด 10 จุด) ก็ได้รับการแจ้งเตือนแบบเดียวกันพร้อมชื่อจุด จึงเก็บช่องพื้นที่และชื่อของจุดเหล่านั้นไว้ด้วย'):T('Your location stays on this device.','ตำแหน่งของคุณเก็บอยู่ในเครื่องนี้เท่านั้น')}</div></div>`;
 }
 // the readout is a box fixed on the map (#hereBox, class mappop; since 28 Nov 2026, before that in the side panel), not a Leaflet
 // popup: a popup makes Leaflet auto-pan, which fights the region lock and makes the map shake
@@ -3027,7 +3027,7 @@ function renderHereBox(){
   {const a=$('hereAcc'); if(a) a.onclick=()=>openAcc('here');}
   if(ACC_LEVEL==='here'&&$('accBox')?.open) renderAcc();
   const b=$('hereAdd'); if(b) b.onclick=()=>{
-    S.myPts.push({name:'My location',lat:+hereLL.lat.toFixed(4),lon:+hereLL.lon.toFixed(4),cc:'★'}); store.set('hsw.points',JSON.stringify(S.myPts));
+    S.myPts.push({name:'My location',lat:+hereLL.lat.toFixed(4),lon:+hereLL.lon.toFixed(4),cc:'★'}); ptsStore(JSON.stringify(S.myPts));
     computeReceptors(); drawTowns(); renderWarnings(); b.textContent=T('Added','เพิ่มแล้ว'); b.disabled=true;};
   const pb=$('herePush'); if(pb) pb.onclick=async()=>{ pb.disabled=true;
     try{ if(pushOn()){ await pushUnsubscribe(); toast(T('Alerts turned off.','ปิดการแจ้งเตือนแล้ว')); }
@@ -3048,7 +3048,9 @@ function renderHereBox(){
 // have been below and at least 6 h after the last one of that kind. The cell follows the viewer: each time the page finds the location
 // (GPS: on opening the page and with the locate button) in another cell, it sends the new cell. A web page cannot read the
 // location while it is closed, so between visits the alerts stay with the last cell found. iPhone/iPad: Web Push works only from the home-screen app (iOS 16.4+).
-const PUSH={api:'https://sea-haf.pages.dev/api/push', cell:0.05, hours:6};
+// My places get the same alerts, each named (owner, 3 Dec 2026): the page sends the list (cells and names, at most PUSH.places)
+// with the subscription and again whenever the list changes (ptsStore).
+const PUSH={api:'https://sea-haf.pages.dev/api/push', cell:0.05, hours:6, places:10};
 const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const pushOn=()=>store.get('hsw.push')==='1'&&pushOK()&&Notification.permission==='granted';
 const pushCell=(lat,lon)=>[lat,lon].map(v=>+(Math.round(v/PUSH.cell)*PUSH.cell).toFixed(2));
@@ -3065,8 +3067,20 @@ async function pushSubscribe(lat,lon){
   if(!sub){ const r=await fetch(PUSH.api+'?key=1'); if(!r.ok) throw new Error(T('Alerts are not ready yet; try again later.','ระบบแจ้งเตือนยังไม่พร้อม ลองใหม่ภายหลัง'));
     sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes((await r.json()).key)}); }
   const [la,lo]=pushCell(lat,lon);
-  await pushPost({sub:sub.toJSON(),lat:la,lon:lo,lang:LANG});
+  await pushPost({sub:sub.toJSON(),lat:la,lon:lo,lang:LANG,places:pushPlaces()});
   store.set('hsw.push','1'); store.set('hsw.pushCell',la+','+lo); }
+// my places for the alerts: a cell and the name shown on the page, one a cell, at most PUSH.places
+function pushPlaces(){ const seen=new Set(), out=[];
+  for(const q of S.myPts){ const [la,lo]=pushCell(q.lat,q.lon), k=la+','+lo; if(seen.has(k)) continue; seen.add(k);
+    out.push({name:String(q.name==='My location'?T('My location','ตำแหน่งของฉัน'):townName(q)).slice(0,40),lat:la,lon:lo}); if(out.length>=PUSH.places) break; }
+  return out; }
+function pushIsOn(){ try{ return pushOn(); }catch(e){ return false; } }   // safe before the PUSH block has run
+function ptsStore(v){ store.set('hsw.points',v); pushPlacesSoon(); }
+let _pushPl=0;
+function pushPlacesSoon(){ clearTimeout(_pushPl); _pushPl=setTimeout(async()=>{ try{
+  if(!pushOn()) return; const c=(store.get('hsw.pushCell')||'').split(',').map(Number); if(c.length!==2||!c.every(Number.isFinite)) return;
+  const reg=await navigator.serviceWorker.getRegistration(), sub=reg&&await reg.pushManager.getSubscription(); if(!sub) return;
+  await pushPost({sub:sub.toJSON(),lat:c[0],lon:c[1],lang:LANG,places:pushPlaces()}); }catch(e){} },1500); }
 async function pushUnsubscribe(){
   const reg=pushOK()?await navigator.serviceWorker.getRegistration():null, sub=reg?await reg.pushManager.getSubscription():null;
   if(sub){ await pushPost({del:1,endpoint:sub.endpoint}); await sub.unsubscribe(); }
@@ -4488,11 +4502,12 @@ function renderProvList(A){
 // ---- "My places" tab (the Settings tab of the public pages; owner, 27 Nov 2026): the saved places with go-to and remove, and
 // a search over the names the page holds: Thai provinces, districts, sub-districts (OCHA boundaries) and the towns. Nothing is
 // sent to a search service. A result goes to the map on tap; "Add" saves it under its name at the area's centre.
-function myPtsSave(){ store.set('hsw.points',JSON.stringify(S.myPts)); computeReceptors(); drawTowns(); renderWarnings(); }
+function myPtsSave(){ ptsStore(JSON.stringify(S.myPts)); computeReceptors(); drawTowns(); renderWarnings(); }
 function goPlace(lat,lon,b,name,feat){ if(window.PHONEUI?.active()) PHONEUI.set('peek'); areaReach(lat,lon); if(b) map.fitBounds([[b[1],b[0]],[b[3],b[2]]],{padding:[20,20],maxZoom:13}); else map.setView([lat,lon],Math.max(map.getZoom(),11)); flashPlace(lat,lon,name,feat); }
 function renderMyPts(){ const box=$('myPtsList'); if(!box) return;
   box.innerHTML=S.myPts.length?S.myPts.map((q,i)=>`<div class="plrow"><button type="button" class="pn" data-go="${i}"><b>★ ${esc(townName(q))}</b><span>${q.lat.toFixed(3)}, ${q.lon.toFixed(3)}</span></button><button type="button" class="btn" data-ren="${i}" aria-label="${esc(T('Rename','แก้ชื่อ')+' '+townName(q))}">${T('Rename','แก้ชื่อ')}</button><button type="button" class="btn" data-del="${i}" aria-label="${esc(T('Remove','ลบ')+' '+townName(q))}">${T('Remove','ลบ')}</button></div>`).join('')
     :`<p class="note">${T('No saved places yet.','ยังไม่มีจุดที่บันทึกไว้')}</p>`;
+  if(pushIsOn()&&S.myPts.length) box.insertAdjacentHTML('beforeend',`<p class="note">🔔 ${T(`PM2.5 alerts are on for these places too (up to ${PUSH.places}).`,`เปิดแจ้งเตือนฝุ่นสำหรับจุดเหล่านี้ด้วย (สูงสุด ${PUSH.places} จุด)`)}</p>`);
   box.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{ const q=S.myPts[+el.dataset.go]; if(q) goPlace(q.lat,q.lon,null,townName(q)); });
   box.querySelectorAll('[data-del]').forEach(el=>el.onclick=()=>{ S.myPts.splice(+el.dataset.del,1); myPtsSave(); });
   // rename in place: the row becomes a text box with Save (Enter) and Cancel (Esc)

@@ -1387,7 +1387,7 @@ async function main() {
   // grid raw (the page applies the map correction, fading with lead as on the main layer), the stations corrected as above; the
   // learned correction (corrM, first 24 h only) is continued by corrA. Not used by the public page or the logs.
   if (H5) try { const ext = X5.times.slice(1);
-    const st5 = pubStations.map(o => { const c = cams5Of.get(o.id); if (!c) return o; const r = { ...o, raw: c.raw, corr: c.corr, fc24: c.fc24, corrA: c.corrA, fc24A: c.fc24A };
+    const st5 = pubStations.map(o => { const c = cams5Of.get(o.id); if (!c) return o; const r = { ...o, raw: o.raw ? o.raw.concat(c.raw.slice(o.raw.length)) : c.raw, corr: c.corr, fc24: c.fc24, corrA: c.corrA, fc24A: c.fc24A };
       if (o.corrM) { r.corrM = o.corrM.concat(c.corrA.slice(o.corrM.length)); r.fc24M = (o.fc24M || []).concat((c.fc24A || []).slice((o.fc24M || []).length)); } return r; });
     const grid5 = gridRaw.concat(ext.map((_, q) => gridPts.map((__, p) => { const v = X5.grid[p]?.[q + 1]; return v == null ? -1 : r1(v); })));
     const d5 = { ...pageOut, hours: H5, stations: st5, grid: { ...pageOut.grid, values: grid5 }, model: { name: 'CAMS', ext5: true } }; delete d5.runlog;

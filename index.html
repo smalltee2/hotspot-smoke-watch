@@ -3842,7 +3842,7 @@ function renderLocPop(){
 }
 function closeLocPop(){ LOCPOP=null; $('locPop').hidden=true; }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&LOCPOP) closeLocPop(); });
-function openLocPop(lat,lon,acc){ LOCPOP={lat,lon,acc}; if(acc!=null) pushFollow(lat,lon);   // alerts follow the location found on opening the page too renderLocPop.focused=0; renderLocPop(); ensureT2(renderLocPop); ensureRainObs(renderLocPop); ensureRainFac(renderLocPop); }
+function openLocPop(lat,lon,acc){ LOCPOP={lat,lon,acc}; if(acc!=null) pushFollow(lat,lon); /* alerts follow the location found on opening the page too */ renderLocPop.focused=0; renderLocPop(); ensureT2(renderLocPop); ensureRainObs(renderLocPop); ensureRainFac(renderLocPop); }
 // ---- short summary of a clicked place (redesigned page): PM2.5 and weather at the slider time
 function clickInfoHTML(lat,lon){
   const t=curT(); if(t==null||!P.data){ const pv0=provinceOf(lat,lon);   // no forecast: name the place anyway, and say what to do

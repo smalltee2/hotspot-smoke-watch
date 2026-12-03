@@ -27,7 +27,7 @@ import { dropSpikes, isSpike, latestCheck, resetAfterSpikes, neighbourSpikes, st
 import { ENG2, ML2, NAMES2, loadObsHourly, rows2From, predict2, pmHighCheck, setClimatology, climFeatures } from './ml2.mjs';
 import { climActive, climBlendSeries } from './climblend.mjs';
 import { loadSilam, seriesAt } from './silam.mjs';
-import { WXML, T2_NAMES, PR_NAMES, T2ENG, PRENG, t2Features, prFeatures, loadWxDataset, storeWxDay, loadWxSeason } from './mlwx.mjs';
+import { WXML, T2_NAMES, PR_NAMES, T2ENG, PRENG, t2Features, prFeatures, loadWxDataset, storeWxDay, loadWxSeason, RH_NAMES, WS_NAMES, RHENG, WSENG, rhFeatures, wsFeatures, wxCandCheck } from './mlwx.mjs';
 import { downscaleT2, packDEM, T2CFG, t2SeaLevel, t2Bin, t2Down } from './t2down.mjs';
 import { buildLandcover, landcoverAt, packLandcover, unpackLandcover } from './landcover.mjs';
 import { loadModel } from './model.mjs';
@@ -812,7 +812,7 @@ async function main() {
     // (the observed-rain archive of yesterday is written from 06:00), score and retrain; every hour, correct the stations' forecasts
     // when an expert has earned weight, log both versions, and spread the corrections over the map (wx-ml.json)
     const wxMeta = new Map(a4tSt.map(s => [String(s.id), { lat: s.lat, lon: s.lon }])), thH = new Date(now + 7 * HOUR).getUTCHours(), ydayW = thaiDate(now - 24 * HOUR);
-    state.wxml ||= { t2: {}, pr: {} };
+    state.wxml ||= { t2: {}, pr: {} }; state.wxml.rh ||= {}; state.wxml.ws ||= {};   // rh, ws: candidates (logged and checked, not shown yet)
     // the rain engine and the rain check need yesterday's observed-rain archive: wait for it until noon (it is written from 06:00
     // unless the rain block was skipped or too few hours were held), then go on without it rather than never learn the day
     const roW = await fs.access(path.join(DATA, 'history', ydayW.slice(0, 7), `rainobs-${ydayW.replace(/-/g, '')}.csv`)).then(() => true, () => false);
@@ -820,7 +820,7 @@ async function main() {
       try {
         const dayStart = Date.parse(ydayW + 'T00:00:00+07:00'), dayEnd = dayStart + 864e5;
         const D = await loadWxDataset(path.join(DATA, 'history'), wxMeta, { from: dayEnd - 36 * 864e5, to: dayEnd }), recs = {};
-        for (const [v, eng, names] of [['t2', T2ENG, T2_NAMES], ['pr', PRENG, PR_NAMES]]) {
+        for (const [v, eng, names] of [['t2', T2ENG, T2_NAMES], ['pr', PRENG, PR_NAMES], ['rh', RHENG, RH_NAMES], ['ws', WSENG, WS_NAMES]]) {
           if (state.wxml[v].lastDay === ydayW) continue;   // already learned this day (a retry after the other variable failed): do not score it twice
           const nSt = await storeWxDay(path.join(DATA, 'mltrain'), v, names, D[v], dayStart, zlib.gzipSync);
           const nBack = await backfillStore(path.join(DATA, 'mltrain', 'wx', v), dayStart, d0 => storeWxDay(path.join(DATA, 'mltrain'), v, names, D[v], d0, zlib.gzipSync));
@@ -832,6 +832,8 @@ async function main() {
         }
         state.wxml.pr.detect = await rainDetectCheck(path.join(DATA, 'history'), dayEnd);
         { const k = state.wxml.pr.detect; log(`weather ML rain correction check (${k.days} d, ${k.n} station-hours, ${k.wet} wet): rain hours caught ${k.hit_m} corrected vs ${k.hit_f} uncorrected, false alarms ${Math.round(k.fa_m * 100)} % vs ${Math.round(k.fa_f * 100)} % -> ${k.ok ? 'published' : 'NOT published'}`); }
+        for (const v of ['rh', 'ws']) { const k = state.wxml[v].check = await wxCandCheck(path.join(DATA, 'history'), v, dayEnd);
+          log(`weather ML ${v === 'rh' ? 'humidity' : 'wind'} candidate check (${k.days} d, ${k.n} station-hours from ${k.nDays} days): RMSE ${k.rmse_m} corrected vs ${k.rmse_f} ECMWF, bias ${k.bias_m} vs ${k.bias_f} -> ${k.ok ? 'would pass' : 'not passed'} (not shown on the page yet)`); }
         state.wxml.lastDay = ydayW;
         await writeJSON(path.join(DATA, 'history', ydayW.slice(0, 7), `mlwx-${ydayW.replace(/-/g, '')}.json`), recs);
       } catch (e) { log(`weather ML daily learning failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=weather ML::${e.message}`); }
@@ -842,12 +844,16 @@ async function main() {
       const tI = Math.floor(now / HOUR) * HOUR, onT = T2ENG.active(state.wxml.t2), candP = PRENG.active(state.wxml.pr), onP = candP && state.wxml.pr.detect?.ok === true;   // candP: logged (pr_ml) for the check; onP: published
       // issue-time inputs: measured temperature of the last full hour and its lead-1 forecast (previous runs' logs); observed rain 2 h back
       const prevF = new Map(), pIso = new Date(tI - 2 * HOUR).toISOString();
+      const prevH = new Map(), prevW = new Map();
       try { const txt = await fs.readFile(path.join(DATA, 'history', pIso.slice(0, 7), `wxf-${pIso.slice(0, 13).replace(/[-:]/g, '')}.csv`), 'utf8');
-        for (const l of txt.trim().split('\n').slice(1)) { const v = l.split(','); if (v[3] === '1' && v[7] !== '' && isFinite(+v[7])) prevF.set(v[2], +v[7]); } } catch {}   // '' stays missing, as in training
+        const [hd, ...ls] = txt.trim().split('\n'), hc = hd.split(','), iH = hc.indexOf('rh_ecmwf'), iW = hc.indexOf('ws_ecmwf');
+        for (const l of ls) { const v = l.split(','); if (v[3] !== '1') continue; if (v[7] !== '' && isFinite(+v[7])) prevF.set(v[2], +v[7]);
+          if (iH >= 0 && v[iH] !== '' && isFinite(+v[iH])) prevH.set(v[2], +v[iH]); if (iW >= 0 && v[iW] !== '' && isFinite(+v[iW])) prevW.set(v[2], +v[iW]); } } catch {}   // '' stays missing, as in training
+      const onH = RHENG.active(state.wxml.rh), onW = WSENG.active(state.wxml.ws), obsW = (id, t) => (a4tH.get(id) || []).find(x => x[0] === t)?.[2] || null;
       const obsAt = (id, t) => { const row = (a4tH.get(id) || []).find(x => x[0] === t); return row?.[2]?.t2 ?? null; };
       const leads = [...new Set([...CFG.logLeads, ...WXML.leads])].sort((a, b) => a - b), rowsW = [], corrT = new Map(), corrP = new Map();
       for (const s of a4tSt) {
-        const z = sampleGrid(demV, s.lat, s.lon) ?? 0, oT = obsAt(s.id, tI - HOUR), fT = prevF.get(String(s.id));
+        const z = sampleGrid(demV, s.lat, s.lon) ?? 0, oT = obsAt(s.id, tI - HOUR), fT = prevF.get(String(s.id)), oWx = obsW(s.id, tI - HOUR), fH = prevH.get(String(s.id)), fW = prevW.get(String(s.id));
         let obsLast = NaN, obs6 = 0, k6 = 0;
         // recent rain as in training (mlwx loadWxObs): the gauge-adjusted radar where it sees the station, GSMaP otherwise
         { const rd = radarAt(rcache, s.lat, s.lon, tI - 3 * HOUR, RADAR_F0); if (rd != null) obsLast = rd; else if (gcacheG) { const g = await gsmapAt(gcacheG, DATA, s.lat, s.lon, tI - 3 * HOUR); if (g) obsLast = g.fine; }
@@ -859,17 +865,26 @@ async function main() {
           const o = { lead: L, tValid: tv, lat: s.lat, lon: s.lon, elev: Math.round(z), t2: d.down, t2e: m?.t2, pr: prF, oT2: oT ?? NaN, lastErr: oT != null && fT != null && isFinite(fT) ? oT - fT : NaN, obsLast, obs6: k6 >= 4 ? obs6 * 6 / k6 : NaN };
           const cT = onT && d.down != null ? T2ENG.correction(state.wxml.t2, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: t2Features(o) }) : 0;
           const cP = candP && prF != null ? PRENG.correction(state.wxml.pr, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: prFeatures(o) }) : 0;
+          // humidity and 10-m wind at the station (ECMWF at valid − 30 min, as the Air4Thai hourly means), and their candidate corrections
+          const rhE = m?.rh != null && Number.isFinite(m.rh) ? m.rh : null, wsE = m && Number.isFinite(m.u10) ? Math.hypot(m.u10, m.v10) : null;
+          Object.assign(o, { rh: rhE ?? NaN, oRH: oWx?.rh ?? NaN, lastErrRH: oWx?.rh != null && fH != null ? oWx.rh - fH : NaN, ws: wsE ?? NaN, ws100: m?.ws ?? NaN, oWS: oWx?.ws ?? NaN, lastErrWS: oWx?.ws != null && fW != null ? oWx.ws - fW : NaN });
+          const cH = onH && rhE != null ? RHENG.correction(state.wxml.rh, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: rhFeatures(o) }) : 0;
+          const cW = onW && wsE != null ? WSENG.correction(state.wxml.ws, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: wsFeatures(o) }) : 0;
           if (WXML.leads.includes(L)) { (corrT.get(L) || corrT.set(L, []).get(L)).push({ lat: s.lat, lon: s.lon, y: cT }); (corrP.get(L) || corrP.set(L, []).get(L)).push({ lat: s.lat, lon: s.lon, y: cP }); }
           if (CFG.logLeads.includes(L)) rowsW.push([new Date(tI).toISOString().slice(0, 13) + ':00Z', new Date(tv).toISOString().slice(0, 13) + ':00Z', s.id, L, Math.round(z),
             m?.t2 != null ? +m.t2.toFixed(2) : '', d.terrain != null ? +d.terrain.toFixed(2) : '', d.down != null ? +d.down.toFixed(2) : '', mp?.pr != null ? +mp.pr.toFixed(2) : '',
-            prF != null ? +prF.toFixed(2) : '', d.down != null ? +(d.down + cT).toFixed(2) : '', prF != null ? +Math.max(0, (prF + WXML.rainEps) * Math.exp(cP) - WXML.rainEps).toFixed(2) : '']);
+            prF != null ? +prF.toFixed(2) : '', d.down != null ? +(d.down + cT).toFixed(2) : '', prF != null ? +Math.max(0, (prF + WXML.rainEps) * Math.exp(cP) - WXML.rainEps).toFixed(2) : '',
+            rhE != null ? +rhE.toFixed(1) : '', wsE != null ? +wsE.toFixed(2) : '', m?.ws != null && Number.isFinite(m.ws) ? +m.ws.toFixed(2) : '',
+            rhE != null ? +Math.min(100, Math.max(1, rhE + cH)).toFixed(1) : '', wsE != null ? +Math.max(0, wsE + cW).toFixed(2) : '']);
         }
       }
       // weather forecast log for the daily evaluation on the Mac (wxf-YYYYMMDDTHH.csv, one per issue hour): 2-m temperature at valid − 30 min
       // (Air4Thai TEMP is the hourly mean ending at valid) as ECMWF bilinear, terrain-corrected, as shown on the page before learning
       // (t2_down) and after (t2_ml); rain in the hour ending at valid as ECMWF interpolated (pr_ecmwf), × CHELSA factor (pr_fine), after learning (pr_ml)
+      // humidity (rh_ecmwf, %) and 10-m / 100-m wind speed (ws_ecmwf, ws100_ecmwf, m/s) at valid − 30 min with their candidate corrections
+      // (rh_ml, ws_ml; equal to ECMWF until an expert earns weight; checked daily by wxCandCheck, not shown on the page yet)
       if (await fs.access(wxf).then(() => false, () => true)) {
-        await appendCSV(wxf, 'issued_utc,valid_utc,station_id,lead_h,elev_m,t2_ecmwf,t2_terrain,t2_down,pr_ecmwf,pr_fine,t2_ml,pr_ml', rowsW);
+        await appendCSV(wxf, 'issued_utc,valid_utc,station_id,lead_h,elev_m,t2_ecmwf,t2_terrain,t2_down,pr_ecmwf,pr_fine,t2_ml,pr_ml,rh_ecmwf,ws_ecmwf,ws100_ecmwf,rh_ml,ws_ml', rowsW);
         log(`weather forecast log ${path.basename(wxf)}: ${rowsW.length} rows`);
       }
       // map: the stations' corrections kriged to 0.1° for each lead (fading to 0 far from stations); the page adds them (temperature, °C)

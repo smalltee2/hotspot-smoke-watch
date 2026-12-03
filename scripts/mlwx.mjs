@@ -3,6 +3,10 @@
 //   rain             target y = ln(R_obs + 0.2) − ln(R_page + 0.2), R_obs = weather radar (gauge-adjusted hourly mean, rainobs radar_mmh) where
 //                    a radar sees the station, else GSMaP gauge-calibrated at 0.025° (rainobs gsmap_fine),
 //                    R_page = ECMWF × CHELSA factor (pr_fine); correction limited to a factor of 4 either way
+//   humidity and 10-m wind (candidates, owner 4 Dec 2026): target y = measured − ECMWF (RH %, clipped ±30; wind speed m/s, ±5), the
+//                    ECMWF value at the station (rh_ecmwf, ws_ecmwf of wxf-*.csv); logged as rh_ml / ws_ml beside it and checked daily
+//                    (wxCandCheck: lower RMSE with no larger bias, 14 days) but not shown on the page yet. Air4Thai wind is measured a
+//                    few metres up at mostly urban sites, so the wind correction learns those sensors, not the open-country 10-m wind.
 // Training rows: the weather forecast logs (wxf-*.csv, Air4Thai stations, leads 1–48 h) joined with the measured temperature
 // (a4tw-*.csv) and the observed rain (rainobs-*.csv) of the valid hour. Features are values known at issue time only.
 // Season expert: rows kept 2 years in data/mltrain/wx/<var>/<season>/ (saved to the "mltrain" branch with the PM2.5 store).
@@ -17,6 +21,10 @@ export const T2_NAMES = ['lead', 'hsin', 'hcos', 'dsin', 'dcos', 'lat', 'lon', '
 export const PR_NAMES = ['lead', 'hsin', 'hcos', 'dsin', 'dcos', 'lat', 'lon', 'elev', 'lnPr', 't2', 'lnObsLast', 'lnObs6'];
 export const T2ENG = makeEngine(T2_NAMES, 5);
 export const PRENG = makeEngine(PR_NAMES, Math.log(4));
+export const RH_NAMES = ['lead', 'hsin', 'hcos', 'dsin', 'dcos', 'lat', 'lon', 'elev', 'rh', 't2', 'lnPr', 'lastErr', 'oRH'];
+export const WS_NAMES = ['lead', 'hsin', 'hcos', 'dsin', 'dcos', 'lat', 'lon', 'elev', 'ws', 'ws100', 't2', 'lastErr', 'oWS'];
+export const RHENG = makeEngine(RH_NAMES, 30);
+export const WSENG = makeEngine(WS_NAMES, 5);
 
 const n = v => (v == null || v === '' || !isFinite(+v) ? NaN : +v);
 const lnr = v => Math.log(Math.max(0, v) + WXML.rainEps);
@@ -26,6 +34,8 @@ const cyc = t => { const h = hloc(t), d = doy(t); return [Math.sin(2 * Math.PI *
 
 // feature vectors; o = { lead, tValid, lat, lon, elev, t2, t2e, pr, lastErr, oT2, obsLast, obs6 }
 export function t2Features(o) { return [o.lead, ...cyc(o.tValid), o.lat, o.lon, o.elev, o.t2, o.t2 - o.t2e, lnr(n(o.pr) || 0), n(o.lastErr), n(o.oT2)]; }
+export function rhFeatures(o) { return [o.lead, ...cyc(o.tValid), o.lat, o.lon, o.elev, n(o.rh), n(o.t2), lnr(n(o.pr) || 0), n(o.lastErrRH), n(o.oRH)]; }
+export function wsFeatures(o) { return [o.lead, ...cyc(o.tValid), o.lat, o.lon, o.elev, n(o.ws), n(o.ws100), n(o.t2), n(o.lastErrWS), n(o.oWS)]; }
 export function prFeatures(o) { return [o.lead, ...cyc(o.tValid), o.lat, o.lon, o.elev, lnr(n(o.pr) || 0), o.t2, isFinite(n(o.obsLast)) ? lnr(n(o.obsLast)) : NaN, isFinite(n(o.obs6)) ? lnr(n(o.obs6)) : NaN]; }
 
 const parseCSV = txt => { const [head, ...lines] = txt.trim().split('\n'); if (!head) return []; const h = head.split(',');
@@ -36,18 +46,20 @@ async function listFiles(dir) { const out = [];
 
 // observations by "id|hour_end_ms": temperature (°C) and rain (mm, 0.025° GSMaP) from the history files
 export async function loadWxObs(histDir) {
-  const files = await listFiles(histDir), T = new Map(), R = new Map();
-  for (const f of files.filter(f => /a4tw-\d{8}\.csv$/.test(f))) for (const r of parseCSV(await fs.readFile(f, 'utf8'))) { const t = Date.parse(r.hour_end_utc), v = n(r.temp_c); if (isFinite(t) && isFinite(v)) T.set(`${r.station_id}|${t}`, v); }
+  const files = await listFiles(histDir), T = new Map(), R = new Map(), RH = new Map(), WS = new Map();
+  for (const f of files.filter(f => /a4tw-\d{8}\.csv$/.test(f))) for (const r of parseCSV(await fs.readFile(f, 'utf8'))) { const t = Date.parse(r.hour_end_utc), v = n(r.temp_c), h = n(r.rh_pct), w = n(r.ws_ms); if (!isFinite(t)) continue;
+    const k = `${r.station_id}|${t}`; if (isFinite(v)) T.set(k, v); if (isFinite(h) && h > 0 && h <= 100) RH.set(k, h); if (isFinite(w) && w >= 0 && w < 40) WS.set(k, w); }
   for (const f of files.filter(f => /rainobs-\d{8}\.csv$/.test(f))) for (const r of parseCSV(await fs.readFile(f, 'utf8'))) { if (r.kind !== 'a4t') continue; const t = Date.parse(r.hour_end_utc), rd = n(r.radar_mmh), v = isFinite(rd) ? rd : n(r.gsmap_fine); if (isFinite(t) && isFinite(v)) R.set(`${r.station_id}|${t}`, v); }   // truth: the gauge-adjusted radar where a radar sees the station (column radar_mmh, from Oct 2026), GSMaP otherwise
-  return { T, R, files };
+  return { T, R, RH, WS, files };
 }
 const rain6 = (R, id, tEnd) => { let s = 0, k = 0; for (let t = tEnd - 5 * HOUR; t <= tEnd; t += HOUR) { const v = R.get(`${id}|${t}`); if (v != null) { s += v; k++; } } return k >= 4 ? s * 6 / k : NaN; };
 
 // training rows for both variables from the forecast logs; meta: Map(id → {lat, lon})
 export async function loadWxDataset(histDir, meta, { from = 0, to = Infinity } = {}) {
-  const { T, R, files } = await loadWxObs(histDir), wxf = files.filter(f => /wxf-\d{8}T\d{2}\.csv$/.test(f)).sort(), fc1 = new Map(), all = [];
-  for (const f of wxf) for (const r of parseCSV(await fs.readFile(f, 'utf8'))) { r._tI = Date.parse(r.issued_utc); r._tV = Date.parse(r.valid_utc); all.push(r); if (r.lead_h === '1') fc1.set(`${r.station_id}|${r._tV}`, n(r.t2_down)); }
-  const t2 = [], pr = [];
+  const { T, R, RH, WS, files } = await loadWxObs(histDir), wxf = files.filter(f => /wxf-\d{8}T\d{2}\.csv$/.test(f)).sort(), fc1 = new Map(), fc1h = new Map(), fc1w = new Map(), all = [];
+  for (const f of wxf) for (const r of parseCSV(await fs.readFile(f, 'utf8'))) { r._tI = Date.parse(r.issued_utc); r._tV = Date.parse(r.valid_utc); all.push(r);
+    if (r.lead_h === '1') { const k = `${r.station_id}|${r._tV}`; fc1.set(k, n(r.t2_down)); fc1h.set(k, n(r.rh_ecmwf)); fc1w.set(k, n(r.ws_ecmwf)); } }
+  const t2 = [], pr = [], rh = [], ws = [];
   for (const r of all) {
     const tV = r._tV, tI = r._tI; if (!(tV >= from && tV < to)) continue;
     const m = meta.get(r.station_id); if (!m) continue;
@@ -60,8 +72,15 @@ export async function loadWxDataset(histDir, meta, { from = 0, to = Infinity } =
     if (yt != null && isFinite(o.t2)) t2.push({ ...base, x: t2Features(o), y: yt - o.t2 });
     const yr = R.get(`${r.station_id}|${tV}`), pf = n(r.pr_fine);
     if (yr != null && isFinite(pf)) pr.push({ ...base, x: prFeatures({ ...o, pr: pf }), y: lnr(yr) - lnr(pf) });
+    // humidity and wind (columns from 4 Dec 2026; older logs have none)
+    const kP = `${r.station_id}|${tI - HOUR}`, oH = RH.get(kP), fH = fc1h.get(kP), oW = WS.get(kP), fW = fc1w.get(kP);
+    o.rh = n(r.rh_ecmwf); o.oRH = oH; o.lastErrRH = oH != null && isFinite(fH) ? oH - fH : NaN;
+    o.ws = n(r.ws_ecmwf); o.ws100 = n(r.ws100_ecmwf); o.oWS = oW; o.lastErrWS = oW != null && isFinite(fW) ? oW - fW : NaN;
+    const yh = RH.get(`${r.station_id}|${tV}`); if (yh != null && isFinite(o.rh)) rh.push({ ...base, x: rhFeatures(o), y: yh - o.rh });
+    const yw = WS.get(`${r.station_id}|${tV}`); if (yw != null && isFinite(o.ws)) ws.push({ ...base, x: wsFeatures(o), y: yw - o.ws });
   }
-  return { t2: t2.filter(r => isFinite(r.y)), pr: pr.filter(r => isFinite(r.y)) };
+  const ok = a => a.filter(r => isFinite(r.y));
+  return { t2: ok(t2), pr: ok(pr), rh: ok(rh), ws: ok(ws) };
 }
 
 // 2-year store per variable and Thai season (same layout idea as the PM2.5 store)
@@ -91,4 +110,18 @@ export async function loadWxSeason(dir, varName, names, t, gunzip, before = Infi
     }
   }
   return { season: cur.id, days: days.size, rows };
+}
+
+/** daily check of a candidate correction (humidity 'rh', wind 'ws'): the logged ECMWF value (<v>_ecmwf) and the corrected one (<v>_ml)
+ *  of the last `days` days against the measurement of the valid hour (a4tw-*.csv), on the same station-hours. It would pass with a
+ *  lower RMSE and no larger absolute bias over >= 2000 pairs from >= 7 days. */
+export async function wxCandCheck(histDir, v, dayEnd, days = 14) {
+  const { RH, WS, files } = await loadWxObs(histDir), truth = v === 'rh' ? RH : WS, from = dayEnd - days * 864e5, eF = [], eM = [], dset = new Set();
+  for (const f of files.filter(f => /wxf-\d{8}T\d{2}\.csv$/.test(f))) { const m = /wxf-(\d{4})(\d{2})(\d{2})T(\d{2})/.exec(f), tI = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4]); if (tI < from - 2 * 864e5 || tI >= dayEnd) continue;
+    for (const r of parseCSV(await fs.readFile(f, 'utf8'))) { const tV = Date.parse(r.valid_utc); if (!(tV >= from && tV < dayEnd)) continue;
+      const y = truth.get(`${r.station_id}|${tV}`), a = n(r[v + '_ecmwf']), b = n(r[v + '_ml']); if (y == null || !isFinite(a) || !isFinite(b)) continue;
+      eF.push(a - y); eM.push(b - y); dset.add(r.valid_utc.slice(0, 10)); } }
+  const rmse = e => (e.length ? Math.sqrt(e.reduce((s, x) => s + x * x, 0) / e.length) : NaN), bias = e => (e.length ? e.reduce((s, x) => s + x, 0) / e.length : NaN), r2 = x => +x.toFixed(3);
+  const c = { var: v, days, n: eF.length, nDays: dset.size, rmse_f: r2(rmse(eF)), rmse_m: r2(rmse(eM)), bias_f: r2(bias(eF)), bias_m: r2(bias(eM)) };
+  return { ...c, ok: c.n >= 2000 && c.nDays >= 7 && c.rmse_m < c.rmse_f && Math.abs(c.bias_m) <= Math.abs(c.bias_f) };
 }

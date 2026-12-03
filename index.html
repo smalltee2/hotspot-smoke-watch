@@ -2318,7 +2318,7 @@ function renderRK(){
 }
 function showFreshness(){
   if(!P.data) return; const age=(Date.now()-P.data.generated)/HR;
-  const c=$('modeChip'); c.className='chip '+(age>3?'stale':'live'); c.textContent=age>3?T('Data delayed','ข้อมูลล่าช้า'):T('Live data','ข้อมูลล่าสุด');
+  const c=$('modeChip'); c.className='chip '+(age>3?'stale':'live'); c.textContent=age>3?T('Data delayed','ข้อมูลล่าช้า'):T('Live data','ข้อมูลล่าสุด'); c.title=c.textContent;   // on narrow phones the chip shows only its dot: the text stays as its tooltip
   $('updated').textContent=T('Updated ','อัปเดต ')+hm(P.data.generated)+(P.data.isSilam?' · SILAM':'');
 }
 async function loadVerify(){

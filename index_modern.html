@@ -1636,6 +1636,16 @@ header .status>.btn{--water-fill:.72}
 :root[data-theme="dark"] .brand .seen{background:#fff;border-radius:6px;padding:2px 6px;border-right:0;margin-right:4px}
 @media (max-width:860px){.brand .seen{height:26px;padding-right:7px}}
 @media (max-width:420px){.brand .seen{height:22px}}
+/* narrow phones: with the SEEN logo in the header there is no room for the data-status label beside SEA-HAF (it overlapped the name),
+   so the chip shrinks to its coloured dot (green: latest data, orange: delayed); the text stays for screen readers. Below 340 px the
+   SEA-HAF name gives way to its mark. */
+@media (max-width:480px){
+  .status .chip{font-size:0;line-height:0;gap:0;padding:0;width:24px;height:24px;max-width:none;justify-content:center;flex:none}
+  .status .chip::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+  .status .chip.live::before{width:9px;height:9px}
+  .brand{gap:8px}
+}
+@media (max-width:340px){.brand h1{display:none}}
 .aboutlogo{display:block;width:min(100%,300px);height:auto;margin:2px 0 14px}
 .aboutlogo.dk{display:none}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .brand .mark .i{stroke:#C9D3DC}:root:not([data-theme="light"]) .brand .mark .e{stroke:#FF7A33}:root:not([data-theme="light"]) .brand .mark .d{fill:#FF7A33}:root:not([data-theme="light"]) .brand h1 .dash{color:#FF7A33}
@@ -3476,7 +3486,7 @@ function renderRK(){
 }
 function showFreshness(){
   if(!P.data) return; const age=(Date.now()-P.data.generated)/HR;
-  const c=$('modeChip'); c.className='chip '+(age>3?'stale':'live'); c.textContent=age>3?T('Data delayed','ข้อมูลล่าช้า'):T('Live data','ข้อมูลล่าสุด');
+  const c=$('modeChip'); c.className='chip '+(age>3?'stale':'live'); c.textContent=age>3?T('Data delayed','ข้อมูลล่าช้า'):T('Live data','ข้อมูลล่าสุด'); c.title=c.textContent;   // on narrow phones the chip shows only its dot: the text stays as its tooltip
   $('updated').textContent=T('Updated ','อัปเดต ')+hm(P.data.generated)+(P.data.isSilam?' · SILAM':'');
 }
 async function loadVerify(){

@@ -16,6 +16,8 @@
 //   MAPE                mean |F − O| / O, in %, over the hours measured >= ACC.mapeMin µg/m³ (below that a 1-µg/m³ miss is tens of %)
 //   NRMSE               RMSE / mean measured value, in %; the map badges show 100 − NRMSE as "accuracy" (owner, 26 Nov 2026)
 // Run: node scripts/accuracy.mjs   (after update.mjs; reads data/latest.json for the station names and places)
+//      node scripts/accuracy.mjs silam|geos   the same for a second model's chain (developer page): its forecast logs
+//      (data/history/<model>/), the same measurements, its page file data/<model>/latest.json; writes data/<model>/accuracy.json
 import { dropSpikesHourKeys } from './obsqc.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -139,10 +141,12 @@ const fileT = f => { const m = /-(\d{4})(\d{2})(\d{2})(?:T(\d{2}))?\.csv$/.exec(
 
 async function main() {
   const t00 = Date.now(), ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), DATA = path.join(ROOT, 'data'), HIST = path.join(DATA, 'history');
-  const latest = JSON.parse(await fs.readFile(path.join(DATA, 'latest.json'), 'utf8').catch(() => '{}'));
+  const MODEL = ['silam', 'geos'].includes(process.argv[2]) ? process.argv[2] : null, OUTD = MODEL ? path.join(DATA, MODEL) : DATA;   // a second model: its own logs and page folder
+  const latest = JSON.parse(await fs.readFile(path.join(OUTD, 'latest.json'), 'utf8').catch(() => '{}'));
   const meta = new Map((latest.stations || []).map(s => [String(s.id), s]));
   const now = process.env.ACC_NOW ? Date.parse(process.env.ACC_NOW) : Date.now();   // ACC_NOW: local tests only
   const from = now - (Math.max(ACC.days, ACC.month.days) * 24 + 26) * H, files = (await list(HIST)).filter(f => !(fileT(f) < from - 24 * H));
+  const fcFiles = MODEL ? (await list(path.join(HIST, MODEL))).filter(f => !(fileT(f) < from - 24 * H)) : files;
   const obs = new Map(); let tEnd = 0;
   for (const f of files.filter(f => /a4t-\d{8}\.csv$/.test(f))) for (const r of parse(await fs.readFile(f, 'utf8'))) {
     const v = num(r.pm25), t = Date.parse(r.hour_end_utc); if (v == null || !Number.isFinite(t) || t > now) continue; obs.set(`${r.station_id}|${k13(t)}`, v); }
@@ -153,7 +157,7 @@ async function main() {
   for (const k of obs.keys()) { const t = Date.parse(k.split('|')[1] + ':00Z'); if (t > tEnd) tEnd = t; }
   if (!tEnd) { console.log('accuracy: no measurements in the logs'); return; }
   const isMon = id => meta.get(id)?.monitor !== false, out = new Map(), fc1 = new Map(), outLc = new Map();
-  for (const f of files.filter(f => /fcst-\d{8}T\d{2}\.csv$/.test(f) && fileT(f) >= tEnd - (ACC.month.days * 24 + 49) * H)) {
+  for (const f of fcFiles.filter(f => /fcst-\d{8}T\d{2}\.csv$/.test(f) && fileT(f) >= tEnd - (ACC.month.days * 24 + 49) * H)) {
     const recent = fileT(f) >= tEnd - (ACC.days * 24 + 49) * H, t17 = /T17\.csv$/.test(f); if (!recent && !t17) continue;   // older: only the 17 UTC runs (day means)
     const rows = parse(await fs.readFile(f, 'utf8'));
     if (t17) { scoreDays(rows, obs, tEnd, isMon, out); scoreDays(rows, obs, tEnd, isMon, outLc, false); }
@@ -177,11 +181,12 @@ async function main() {
   const doc = { version: 1, generated: Date.now(), tEnd, days: ACC.days, horizons: ACC.horizons, daily: ACC.daily, month: ACC.month, bands: ACC.bands, thr: ACC.thr,
     iqair: iqCities.map(c => ({ ...c, sea: r1i(c.sea), ref: r1i(c.ref), seaObs: r1i(c.seaObs) })), lowcost,
     mapeMin: ACC.mapeMin, cols: COLS, stations };
-  await fs.writeFile(path.join(DATA, 'accuracy.json'), JSON.stringify(doc));
+  if (MODEL && !stations.length) { console.log(`accuracy (${MODEL}): no scored monitors yet`); return; }
+  await fs.writeFile(path.join(OUTD, 'accuracy.json'), JSON.stringify(doc));
   const part = (k, list = stations) => { const a = NEW(); for (const s of list) s[k].forEach((v, i) => a[i] += v); const S = scores(a);
     return S ? `${{ s: 'next hours', l: 'next day', d2: 'two days ahead', y1: 'daily mean 24 h ahead', y2: 'daily mean 48 h ahead', m1: `calendar days (${ACC.month.days} d) 24 h ahead`, m2: `calendar days (${ACC.month.days} d) 48 h ahead` }[k]} ${S.n} pairs, R² ${S.r2 == null ? '–' : S.r2.toFixed(2)}, NRMSE ${S.nrmse == null ? '–' : S.nrmse.toFixed(0) + ' %'}, MAPE ${S.mape == null ? '–' : S.mape.toFixed(0) + ' %'}, colour band right ${(S.bandRight * 100).toFixed(0)} %, typical error ${S.mae.toFixed(1)} µg/m³, bias ${S.bias.toFixed(1)}, hours >= ${ACC.thr} caught ${S.caught} of ${S.high}, false alarms ${S.falseAlarms} of ${S.warned}` : `${k}: none`; };
   const msg = `${stations.length} monitors, ${ACC.days} days to ${k13(tEnd)}Z; ${part('s')}; ${part('l')}; ${part('d2')}; ${part('y1')}; ${part('y2')}; ${part('m1')}; ${part('m2')} (${((Date.now() - t00) / 1e3).toFixed(1)} s)`;
-  console.log('accuracy: ' + msg);
+  console.log(`accuracy${MODEL ? ` (${MODEL})` : ''}: ` + msg);
   console.log(`accuracy, low-cost sensors (apart): ${lowcost.length} sensors; ${part('s', lowcost)}; ${part('l', lowcost)}; ${part('y1', lowcost)}; ${part('m1', lowcost)}`);
 }
 if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => { console.error('accuracy failed:', e.stack || e.message); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=accuracy::accuracy.mjs failed: ${e.message}`); process.exitCode = 0; });

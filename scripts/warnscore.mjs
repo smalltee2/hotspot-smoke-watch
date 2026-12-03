@@ -1,6 +1,6 @@
 // Daily score of the warnings at the Air4Thai hourly stations (owner, 2 Dec 2026): logged only, it changes nothing published.
 //
-// Case: one station and one issue a day (the run issued at WARN.issueHourUTC, 06:40 Thai time), over the next WARN.aheadH hours.
+// Case: one station and one issue a day (the run issued at WARN.issueHourUTC, 06:28 Thai time; 06:40 until 2 Dec 2026), over the next WARN.aheadH hours.
 // Event: the measured 24-h running mean (>= 18 of 24 hours) goes above 37.5 µg/m³, or an hour above 75, in that window.
 // Warned:  the station forecast passes the page's rule: the forecast 24-h mean (blend24ML at the logged leads 24 and 48 h) above
 //          37.5, or a logged hourly forecast (correctedML) above 75. The page applies the rule to every hour; the logs keep leads

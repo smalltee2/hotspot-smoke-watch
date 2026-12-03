@@ -3006,7 +3006,7 @@ function hereHTML(lat,lon,acc){
   let rangeRow=''; {const RK_=curRK(), iA=RK_?gIdx(RK_.t):-1, sg=iA>=0?rkSigma(camsAt(lat,lon,iA),lat,lon):null, vA=iA>=0?totalAt(lat,lon,RK_.t):null;
     if(sg!=null&&vA!=null&&!PUBLIC) rangeRow=`<tr><th>${T('Likely range at','ช่วงที่น่าจะเป็น เวลา')} ${hm(RK_.t)} (68%)</th><td class="num">${fmtN(Math.max(0,(vA+1)*Math.exp(-sg)-1))}–${fmtN((vA+1)*Math.exp(sg)-1)} µg/m³</td></tr>`;}
   // render again only when a level was loaded: if the boundary files fail, re-rendering would ask again and loop without end
-  if(!ADM[2]||!ADM[3]) Promise.all([loadAdm(2),loadAdm(3)]).then(([a2,a3])=>{ if((a2||a3)&&hereLL&&!$('hereBox').hidden) renderHereBox(); });
+  if(!ADM[2]||!ADM[3]){ const m2=!ADM[2], m3=!ADM[3]; Promise.all([loadAdm(2),loadAdm(3)]).then(([a2,a3])=>{ if(((m2&&a2)||(m3&&a3))&&hereLL&&!$('hereBox').hidden) renderHereBox(); }); }
   return `<div class="here"><div class="note">${placeLine(lat,lon)?esc(placeLine(lat,lon)):pv?esc(provName(pv))+(LANG!=='th'&&pv.th?' · '+esc(pv.th):''):T('Your location','ตำแหน่งของคุณ')}${acc?` · ±${acc<1000?Math.round(acc)+T(' m',' ม.'):(acc/1000).toFixed(1)+T(' km',' กม.')}`:''}</div>
     ${vNow!=null?`<div class="big">${fmtN(vNow)} <small style="font-size:.7rem">µg/m³</small></div>${pill(vNow)} <span class="note">${T('PM₂.₅ now (forecast map)','PM₂.₅ ขณะนี้ (จากแผนที่พยากรณ์)')}</span>`:`<p class="note">${T('No forecast here yet.','ยังไม่มีค่าพยากรณ์ที่ตำแหน่งนี้')}</p>`}
     <table><tbody>

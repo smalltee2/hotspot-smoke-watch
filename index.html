@@ -610,6 +610,10 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
   .a4tnote{background:var(--panel);color:var(--fg);padding:6px 8px;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.25);font-size:.75rem;max-width:240px;line-height:1.35}
   .a4tnote button{margin-top:4px;font-size:.75rem}
   @media (max-width:600px){ .a4tnote{font-size:.66rem;max-width:200px;padding:4px 6px;line-height:1.3} .a4tnote .note{display:none} .a4tnote button{font-size:.66rem;margin-top:2px;padding:1px 6px} }   /* phones: the note must not cover the time bar */
+/* header fit: see fitHeader in the page code (the chip shrinks to a dot, then the name gives way, when the header has no room) */
+header.hdr-tight .status .chip{font-size:0;line-height:0;letter-spacing:0;padding:0;width:22px;height:22px;min-width:22px;display:inline-flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+header.hdr-tight .status .chip::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+header.hdr-tighter .brand h1{display:none}
 </style>
 </head>
 <body>
@@ -5311,6 +5315,20 @@ const TOUR=(()=>{
   return {start,auto,end,active:()=>!!el};
 })();
 // no data: the developer page falls back to the fire-smoke-only model; the public pages, which do not offer that layer, keep theirs
+// ---- header fit (owner's iPhone, 3 Dec 2026): the CSS breakpoints were set on Chromium's fonts; on a phone whose fonts or width
+// differ, the data-status chip could still sit over the SEA-HAF name. The header is measured as the device draws it: while a status
+// item overlaps the brand, first the chip shrinks to its dot (hdr-tight), then the name gives way to its mark (hdr-tighter).
+function fitHeader(){ const h=document.querySelector('header'), br=h&&h.querySelector('.brand'), st=h&&h.querySelector('.status'); if(!br||!st) return;
+  const vis=e=>{const r=e.getBoundingClientRect(); return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'?r:null;};
+  const hit=()=>{ const B=[...br.children].map(vis).filter(Boolean), Sx=[...st.children].map(vis).filter(Boolean);
+    return Sx.some(s=>B.some(b=>s.left<b.right+4&&b.left<s.right&&s.top<b.bottom&&b.top<s.bottom)); };
+  h.classList.remove('hdr-tight','hdr-tighter');
+  for(const c of ['hdr-tight','hdr-tighter']){ if(!hit()) break; h.classList.add(c); } }
+{ let q=0; const go=()=>{ if(q) return; q=requestAnimationFrame(()=>{ q=0; fitHeader(); }); };
+  window.addEventListener('resize',go); window.addEventListener('orientationchange',go);
+  if(window.ResizeObserver){ const ro=new ResizeObserver(go); const h=document.querySelector('header'); if(h){ ro.observe(h); const st=h.querySelector('.status'); if(st) ro.observe(st); } }
+  if(window.MutationObserver){ const c=document.getElementById('modeChip'); if(c) new MutationObserver(go).observe(c,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['class']}); }
+  document.fonts?.ready?.then(go); go(); }
 const BOOT=runAuto(false).then(()=>{ if(P.data&&!TOUR.auto(autoLocPop)) autoLocPop();   // a first visit: the tour first, then the My location box
   if(!P.data&&document.documentElement.dataset.mode!=='public'){ $('lyFire').checked=true; syncLegendToLayer(); redrawTime(); } });
 // Automatic refresh: every 3 min (and when the tab comes back into view or the device goes online) the page reads data/stamp.json,

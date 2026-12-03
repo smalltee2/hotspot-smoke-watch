@@ -3001,7 +3001,8 @@ function hereHTML(lat,lon,acc){
   const pv=provinceOf(lat,lon);
   let rangeRow=''; {const RK_=curRK(), iA=RK_?gIdx(RK_.t):-1, sg=iA>=0?rkSigma(camsAt(lat,lon,iA),lat,lon):null, vA=iA>=0?totalAt(lat,lon,RK_.t):null;
     if(sg!=null&&vA!=null&&!PUBLIC) rangeRow=`<tr><th>${T('Likely range at','ช่วงที่น่าจะเป็น เวลา')} ${hm(RK_.t)} (68%)</th><td class="num">${fmtN(Math.max(0,(vA+1)*Math.exp(-sg)-1))}–${fmtN((vA+1)*Math.exp(sg)-1)} µg/m³</td></tr>`;}
-  if(!ADM[2]||!ADM[3]) Promise.all([loadAdm(2),loadAdm(3)]).then(()=>{ if(hereLL&&!$('hereBox').hidden) renderHereBox(); });
+  // render again only when a level was loaded: if the boundary files fail, re-rendering would ask again and loop without end
+  if(!ADM[2]||!ADM[3]) Promise.all([loadAdm(2),loadAdm(3)]).then(([a2,a3])=>{ if((a2||a3)&&hereLL&&!$('hereBox').hidden) renderHereBox(); });
   return `<div class="here"><div class="note">${placeLine(lat,lon)?esc(placeLine(lat,lon)):pv?esc(provName(pv))+(LANG!=='th'&&pv.th?' · '+esc(pv.th):''):T('Your location','ตำแหน่งของคุณ')}${acc?` · ±${acc<1000?Math.round(acc)+T(' m',' ม.'):(acc/1000).toFixed(1)+T(' km',' กม.')}`:''}</div>
     ${vNow!=null?`<div class="big">${fmtN(vNow)} <small style="font-size:.7rem">µg/m³</small></div>${pill(vNow)} <span class="note">${T('PM₂.₅ now (forecast map)','PM₂.₅ ขณะนี้ (จากแผนที่พยากรณ์)')}</span>`:`<p class="note">${T('No forecast here yet.','ยังไม่มีค่าพยากรณ์ที่ตำแหน่งนี้')}</p>`}
     <table><tbody>
@@ -3905,7 +3906,7 @@ function renderClickInfo(){ if(!CLICK) return; const {lat,lon}=CLICK, el=clickCa
   el.querySelector('[data-a=trajX]')?.addEventListener('click',()=>{ clearTraj(); renderClickInfo(); }); }
 function closeClickInfo(){ if(CLICK?.pin) map.removeLayer(CLICK.pin); clearTraj(); CLICK=null; const el=document.getElementById('clickCard'); if(el) el.hidden=true; if(window.PHONEUI?.active()) PHONEUI.set('peek'); }
 function clickInfo(lat,lon){
-  Promise.all([loadAdm(2),loadAdm(3)]).then(()=>{ if(CLICK&&CLICK.lat===lat&&CLICK.lon===lon){ if(P.data?.grid) areaSeries(); renderClickInfo(); } });
+  Promise.all([loadAdm(2),loadAdm(3)]).then(([a2,a3])=>{ if((a2||a3)&&CLICK&&CLICK.lat===lat&&CLICK.lon===lon){ if(P.data?.grid) areaSeries(); renderClickInfo(); } });
   if(CLICK?.pin) map.removeLayer(CLICK.pin); clearTraj();
   const pinC=cssVar('--ink')||cssVar('--ember')||'#ea580c';   // the selected place is a control, not data: ink where the page defines it, not fire orange
   CLICK={lat,lon,pin:L.circleMarker([lat,lon],{radius:7,color:'#fff',weight:2.5,fillColor:pinC,fillOpacity:1,interactive:false,pane:'markerPane'}).addTo(map)};

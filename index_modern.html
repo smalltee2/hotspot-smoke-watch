@@ -4315,12 +4315,13 @@ const LocateCtl=L.Control.extend({options:{position:'topleft'},onAdd(){
       {enableHighAccuracy:true,timeout:15000,maximumAge:60000});};
   return b;}});
 new LocateCtl().addTo(map);
-// the SEA-HAF logo on the map (assets/), so it stays on screenshots and shares: bottom-left on wide screens, top-left under the
-// locate button on phones (the time bar fills the bottom there); light or dark file with the theme; never takes clicks
+// the SEA-HAF logo on the map (assets/), so it stays on screenshots and shares: bottom-left on wide screens; light or dark file with
+// the theme; never takes clicks. Not on phones (owner, 3 Dec 2026: it covered the north of the map; the header already shows the
+// name and the saved map images draw their own logo)
 const LogoCtl=L.Control.extend({onAdd(){ const d=L.DomUtil.create('div','maplogo');
   d.innerHTML='<img class="lt" src="assets/sea-haf-logo-light.svg" alt="SEA-HAF" width="242" height="64"><img class="dk" src="assets/sea-haf-logo-dark.svg" alt="" width="242" height="64">'; return d; }});
 { const mq=matchMedia('(max-width:860px)'); let ctl=null;
-  const place=()=>{ if(ctl) ctl.remove(); ctl=new LogoCtl({position:mq.matches?'topleft':'bottomleft'}).addTo(map); };
+  const place=()=>{ if(ctl){ ctl.remove(); ctl=null; } if(!mq.matches) ctl=new LogoCtl({position:'bottomleft'}).addTo(map); };
   place(); mq.addEventListener?.('change',place); }
 // public pages turn off the browser's own "save image" on the map (right-click, dragging it out) and leave the map out of printouts
 // (CSS); a screenshot cannot be blocked by a web page. Saved images (below) carry the logo and a faint "SEA-HAF · <time>" mark

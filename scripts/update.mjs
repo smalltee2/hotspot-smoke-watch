@@ -47,6 +47,14 @@ const CFG = {
   gridBbox: [92.0, 5.5, 110.0, 24.0],  // covers every region in the page's drop-down
   gridStep: 0.5,                 // deg; keeps Open-Meteo calls inside the free tier
   camsRefreshH: 12,              // CAMS is issued twice a day; with the met pulls this stays under Open-Meteo's 10k/day free limit
+  // CAMS days 4–5, SHADOW TEST (owner, 3 Dec 2026): CAMS is read to forecast_days=camsDays (6: the request day and 5 more), but the
+  // page and every step of the pipeline keep the old horizon (the end of the third day after the request day, = forecast_days 4);
+  // the hours after it are kept at the stations only (state.cams.ext) and logged every 3 h as cams5-*.csv (same columns as climfc,
+  // leads camsShadowLeads, F = raw CAMS hour mean with the station's fading Kalman bias, as the published series has at long leads).
+  // Judged after 14 days against the hourly reference monitors: shown only if better than the station climatology on high hours
+  // caught, false-alarm share and RMSE (the climatology blend included). Open-Meteo counts a location as one call up to 2 weeks of
+  // data, so the longer series costs no more calls.
+  camsDays: 6, camsPubDays: 4, camsShadowLeads: [72, 84, 96, 108, 120],
   met: { refreshH: 12,   // ECMWF HRES full runs are 00/12 UTC; 12 h keeps Open-Meteo use under the free daily limit
           grids: [ { name: 'north', bbox: [96.5, 14.5, 102.5, 21.5], step: 0.25 }, { name: 'domain', bbox: [92, 5, 110, 25], step: 1.0 } ] },
   stationRefreshH: 24,
@@ -352,12 +360,12 @@ async function firmsHotspots() {
 }
 
 // ------------------------------------------------------------------ CAMS via Open-Meteo
-async function camsSeries(points) {
+async function camsSeries(points, days = 4) {
   const out = []; let times = null;
   for (let i = 0; i < points.length; i += 100) {
     const c = points.slice(i, i + 100);
     const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${c.map(p => p[0].toFixed(3)).join(',')}` +
-      `&longitude=${c.map(p => p[1].toFixed(3)).join(',')}&hourly=pm2_5&timeformat=unixtime&timezone=GMT&past_days=2&forecast_days=4`;
+      `&longitude=${c.map(p => p[1].toFixed(3)).join(',')}&hourly=pm2_5&timeformat=unixtime&timezone=GMT&past_days=2&forecast_days=${days}`;
     let js = await (await get(url)).json(); if (!Array.isArray(js)) js = [js];
     for (const o of js) { if (!times) times = o.hourly.time.map(s => s * 1000); out.push(o.hourly.pm2_5.map(v => v == null ? null : r1(v))); }
     if (i + 100 < points.length) await sleep(12000); // ≤ 500 locations/min (free tier allows 600)
@@ -448,8 +456,13 @@ async function main() {
       if (SIL) {   // the newest SILAM runs (extracts of scripts/silam.py on the main history folder), at the stations and on its own grid
         SILRUN = await loadSilam(path.join(ROOT, 'data', 'history'), now, { keep: 3, maxAgeD: 4, log }); if (!SILRUN) throw new Error('no SILAM run extracted');
         times = SILRUN.times; series = pts.map(([la, lo]) => seriesAt(SILRUN, la, lo));
-      } else ({ times, series } = await camsSeries(pts));
+      } else ({ times, series } = await camsSeries(pts, CFG.camsDays));
       state.cams = { at: now, times, stIds, gridKey, st: series.slice(0, stations.length), grid: series.slice(stations.length) };
+      if (!SIL) {   // keep the published horizon as it was (forecast_days 4); the later hours go to the shadow log only (state.cams.ext)
+        const end = Math.floor(now / 864e5) * 864e5 + CFG.camsPubDays * 864e5, cut = times.findIndex(t => t >= end);
+        if (cut > 0) { const C_ = state.cams;
+          C_.ext = { times: times.slice(cut - 1), st: C_.st.map(a => a.slice(cut - 1)) };   // from the last published hour (the hour means need it)
+          C_.times = times.slice(0, cut); C_.st = C_.st.map(a => a.slice(0, cut)); C_.grid = C_.grid.map(a => a.slice(0, cut)); } }
       log(`${SIL ? 'SILAM loaded' : 'CAMS refreshed'}: ${pts.length} points × ${times.length} h`);
     } catch (e) {
       log(`${SIL ? 'SILAM load' : 'CAMS refresh'} failed: ${e.message}`);
@@ -1412,6 +1425,17 @@ async function main() {
         const [lc, lp] = climFeatures(String(s.id), hours[j]); if (!Number.isFinite(lc)) continue;
         cRows.push([new Date(now).toISOString().slice(0, 13) + ':00Z', new Date(hours[j]).toISOString().slice(0, 13) + ':00Z', s.id, L, F, s.raw?.[j] ?? '', r1(Math.exp(lc) - 1), Number.isFinite(lp) ? r1(Math.exp(lp) - 1) : '']); } }
     await appendCSV(path.join(hdir, `climfc-${stamp}.csv`), 'issued_utc,valid_utc,station_id,lead_h,forecast,raw,clim_mean,clim_p90', cRows);
+    // CAMS days 4–5, shadow (CFG.camsDays): the same columns from the hours after the published horizon (state.cams.ext)
+    const X = !SIL && C.ext; if (X && X.times.length > 1) { const sRows = [], idx = new Map(stations.map((s, i) => [String(s.id), i]));
+      for (const s of outStations) { if (!s.monitor || s.avg24) continue; const i = idx.get(String(s.id)); if (i == null || !X.st[i]) continue;
+        const k = state.kfA[s.id] || state.kf[s.id], b = k && now - k.t < CFG.kf.maxGapH * HOUR ? k.b : 0;
+        for (const L of CFG.camsShadowLeads) { const t = t0 + L * HOUR; if (t <= C.times[C.times.length - 1]) continue;   // published hours are in climfc
+          const q = X.times.indexOf(t); if (q < 1) continue; const a = X.st[i][q], p = X.st[i][q - 1]; if (a == null) continue;
+          const raw = s.hourly && p != null ? (a + p) / 2 : a, F = r1(correct(raw, b, (t - (k?.t || now)) / HOUR));
+          const [lc, lp] = climFeatures(String(s.id), t); if (!Number.isFinite(lc)) continue;
+          sRows.push([new Date(now).toISOString().slice(0, 13) + ':00Z', new Date(t).toISOString().slice(0, 13) + ':00Z', s.id, L, F, r1(raw), r1(Math.exp(lc) - 1), Number.isFinite(lp) ? r1(Math.exp(lp) - 1) : '']); } }
+      if (sRows.length) await appendCSV(path.join(hdir, `cams5-${stamp}.csv`), 'issued_utc,valid_utc,station_id,lead_h,forecast,raw,clim_mean,clim_p90', sRows);
+      log(`CAMS days 4–5 shadow (logged only): ${sRows.length} rows at ${[...new Set(sRows.map(r => r[3]))].join(', ') || '–'} h`); }
   }
   await writeJSON(path.join(DATA, 'state.json'), state);
   log(`done: ${outStations.length} stations, ${hot.length} hotspots, grid ${nx}×${ny}×${hours.length}`);

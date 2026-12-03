@@ -1115,7 +1115,7 @@ async function main() {
         const obsW = await loadObsHourly(path.join(DATA, 'history'), dayEnd - 33 * 864e5), w = await warnScore(path.join(DATA, 'history'), dayEnd, obsW);
         await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `warn-${yday.replace(/-/g, '')}.json`), { day: yday, ...w });
         const f = x => `POD ${x.POD} FAR ${x.FAR} CSI ${x.CSI} (${x.hits} hits, ${x.missed} missed, ${x.false} false)`;
-        const m = `warning score (${w.days} d, ${w.cases} station-days, ${w.events} events, next 48 h from the 06:40 issue): warnings ${f(w.warn)}; watch ${f(w.watch)}; page with measured ${f(w.page)}; persistence ${f(w.persistence)}; raw ${SIL ? 'SILAM' : 'CAMS'} ${f(w.cams)}`;
+        const m = `warning score (${w.days} d, ${w.cases} station-days, ${w.events} events, next 48 h from the 06:28 issue): warnings ${f(w.warn)}; watch ${f(w.watch)}; page with measured ${f(w.page)}; persistence ${f(w.persistence)}; raw ${SIL ? 'SILAM' : 'CAMS'} ${f(w.cams)}`;
         log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Warning score::${m}`);
       } catch (e) { log(`warning score failed: ${e.message}`); }
     } catch (e) { log(`ML daily learning failed: ${e.message}`); }

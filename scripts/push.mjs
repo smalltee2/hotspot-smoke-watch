@@ -131,7 +131,9 @@ export async function pageValues(siteDir, cells, { timeoutMs = 180e3 } = {}) {
     const ws = new WebSocket(tgt.webSocketDebuggerUrl); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('DevTools connection failed')); });
     let id = 0; const wait = new Map(); ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id); } };
     const call = (method, params) => new Promise(ok => { const i = ++id; wait.set(i, ok); ws.send(JSON.stringify({ id: i, method, params })); });
-    const evalJS = async (expression, ms) => { const d = await Promise.race([call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }), sleep(ms).then(() => ({ timeout: true }))]);
+    // the timer is cleared when the page answers: a pending one kept node (and the workflow step) alive for the whole time-out
+    const evalJS = async (expression, ms) => { let tm; const d = await Promise.race([call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }),
+      new Promise(ok => { tm = setTimeout(() => ok({ timeout: true }), ms); })]).finally(() => clearTimeout(tm));
       if (d.timeout) throw new Error('the page did not answer in time'); if (d.result?.exceptionDetails) throw new Error('page: ' + (d.result.exceptionDetails.exception?.description || d.result.exceptionDetails.text)); return d.result?.result?.value; };
     while ((await evalJS('typeof window.SEAHAF_pushCheck', 5e3).catch(() => 'undefined')) !== 'function') { if (Date.now() - t0 > 60e3) throw new Error('the page did not load'); await sleep(500); }
     const v = await evalJS(`window.SEAHAF_pushCheck(${JSON.stringify(cells)})`, Math.max(10e3, timeoutMs - (Date.now() - t0)));

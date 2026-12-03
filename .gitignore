@@ -11,3 +11,7 @@ data/mltrain/
 data/ml-field.json
 data/rk-bias.json
 data/rk-bias-A.json
+data/cams-ext.json
+data/longrange.json
+data/silam/
+data/geos/

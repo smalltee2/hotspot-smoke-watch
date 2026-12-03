@@ -1,7 +1,7 @@
 // Hourly update for SEA-HAF, the Southeast Asia Hybrid Air-quality Forecast (formerly Hotspot Smoke Watch).
 // Runs in GitHub Actions (Node 20+, no dependencies; the workflows run Node 22). Reads keys from env:
 //   OPENAQ_API_KEY (required), FIRMS_MAP_KEY, IQAIR_API_KEY (optional), GSMAP_USER / GSMAP_PASS (through gsmap.mjs, optional)
-// and the settings HSW_MODEL (=silam for the SILAM run), HSW_DATA (SILAM data folder), HSW_HTTP_CACHE (replies shared by the two runs)
+// and the settings HSW_MODEL (=silam / =geos for the SILAM and GEOS-FP runs), HSW_DATA (their data folder), HSW_HTTP_CACHE (replies shared by the runs)
 // Writes:
 //   data/latest.json   – what the web page reads
 //   data/state.json    – Kalman filter state, station list, cached CAMS forecast
@@ -92,7 +92,7 @@ const CFG = {
   // logs below (about 2 weeks; data/history for CAMS, data/history/silam for SILAM) and its weights pasted here unchanged. The
   // fit keeps a weight only where it catches at least as many hours >= 37.5 µg/m³ with no larger false-alarm share; don't hand-tune.
   // Applied by scripts/climblend.mjs to the published series of the hourly reference monitors (not to the map, and not to the logs).
-  climBlend: { cams: [[24, 0], [48, 0], [72, 0], [96, 0]], silam: [[24, 0], [48, 0], [72, 0], [96, 0], [120, 0]] },
+  climBlend: { cams: [[24, 0], [48, 0], [72, 0], [96, 0]], silam: [[24, 0], [48, 0], [72, 0], [96, 0], [120, 0]], geos: [[24, 0], [48, 0], [72, 0], [96, 0], [120, 0], [240, 0]] },
   climLogLeads: [24, 36, 48, 60, 72, 84, 96, 108, 120],   // h; logged every 3 h at the hourly reference monitors (climfc-*.csv)
   // Air4Thai stations on OpenAQ report PM2.5 as a 24-h running mean, not hourly values (verified on Jan–Apr 2026: flat daily cycle,
   // mean hour-to-hour change 0.4 µg/m3); their correction and kriging therefore compare like with like (24-h means)
@@ -136,10 +136,15 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 // emissions): Kalman filters, station forecasts, self-learning corrections, map correction, logs, with its own state, logs and
 // outputs under HSW_DATA. Steps that do not depend on the PM2.5
 // model (radar, observed rain, temperature, weather learning) are left to the CAMS run.
-const SIL = process.env.HSW_MODEL === 'silam'; let SILRUN = null;
+// GEOS-FP mode (HSW_MODEL=geos, TEST, developer page only; owner, 3 Dec 2026): the same, with the NASA GEOS-FP extracts of
+// scripts/geosfp.mjs (10 days, 3-h means read as hourly) on their own 0.25° nodes. SIL is true in both modes ("not the CAMS run");
+// MODEL / MNAME say which one.
+const MODEL = ['silam', 'geos'].includes(process.env.HSW_MODEL) ? process.env.HSW_MODEL : 'cams', MNAME = { cams: 'CAMS', silam: 'SILAM', geos: 'GEOS-FP' }[MODEL];
+const SIL = MODEL !== 'cams'; let SILRUN = null;
 const DATA = SIL && process.env.HSW_DATA ? path.resolve(process.env.HSW_DATA) : path.join(ROOT, 'data');
-if (SIL) { CFG.gridBbox = [92.0, 5.4, 110.0, 24.2]; CFG.gridStep = 0.2; }   // SILAM's own 0.2° nodes
-if (SIL) CFG.assimilate = false;   // no fire-emission assimilation for SILAM: it carries its own fire emissions (decided 21 Nov 2026)
+if (MODEL === 'silam') { CFG.gridBbox = [92.0, 5.4, 110.0, 24.2]; CFG.gridStep = 0.2; }   // SILAM's own 0.2° nodes
+if (MODEL === 'geos') { CFG.gridBbox = [92.0, 5.5, 110.0, 24.0]; CFG.gridStep = 0.25; }   // the 0.25° nodes of the GEOS-FP extracts
+if (SIL) CFG.assimilate = false;   // no fire-emission assimilation for SILAM (decided 21 Nov 2026) or GEOS-FP: they carry their own fire emissions
 const now = Date.now();
 const HOUR = 3600e3;
 const RUNLOG = [];
@@ -454,7 +459,7 @@ async function main() {
     try {
       let times, series;
       if (SIL) {   // the newest SILAM runs (extracts of scripts/silam.py on the main history folder), at the stations and on its own grid
-        SILRUN = await loadSilam(path.join(ROOT, 'data', 'history'), now, { keep: 3, maxAgeD: 4, log }); if (!SILRUN) throw new Error('no SILAM run extracted');
+        SILRUN = await loadSilam(path.join(ROOT, 'data', 'history'), now, MODEL === 'geos' ? { keep: 2, maxAgeD: 3, log, prefix: 'geosfp' } : { keep: 3, maxAgeD: 4, log }); if (!SILRUN) throw new Error(`no ${MNAME} run extracted`);
         times = SILRUN.times; series = pts.map(([la, lo]) => seriesAt(SILRUN, la, lo));
       } else ({ times, series } = await camsSeries(pts, CFG.camsDays));
       state.cams = { at: now, times, stIds, gridKey, st: series.slice(0, stations.length), grid: series.slice(stations.length) };
@@ -463,19 +468,19 @@ async function main() {
         if (cut > 0) { const C_ = state.cams;
           C_.ext = { times: times.slice(cut - 1), st: C_.st.map(a => a.slice(cut - 1)) };   // from the last published hour (the hour means need it)
           C_.times = times.slice(0, cut); C_.st = C_.st.map(a => a.slice(0, cut)); C_.grid = C_.grid.map(a => a.slice(0, cut)); } }
-      log(`${SIL ? 'SILAM loaded' : 'CAMS refreshed'}: ${pts.length} points × ${times.length} h`);
+      log(`${SIL ? MNAME + ' loaded' : 'CAMS refreshed'}: ${pts.length} points × ${times.length} h`);
     } catch (e) {
-      log(`${SIL ? 'SILAM load' : 'CAMS refresh'} failed: ${e.message}`);
+      log(`${SIL ? MNAME + ' load' : 'CAMS refresh'} failed: ${e.message}`);
       const prevOK = state.cams && state.cams.gridKey === gridKey;
       if (prevOK && state.cams.stIds !== stIds && state.prevStations && state.prevStations.map(s => s.id).join(',') === state.cams.stIds) {
         stations = state.stations = state.prevStations; state.stationsAt = now - (CFG.stationRefreshH - CFG.a4t.retryH) * HOUR; state.a4tTried = now;   // go back to the list the old forecast matches; retry in retryH hours, not every hour (a rate-limited CAMS refetch would otherwise repeat hourly)
-        log(`using the previous ${SIL ? 'SILAM' : 'CAMS'} forecast and the previous station list`);
+        log(`using the previous ${MNAME} forecast and the previous station list`);
       } else if (!prevOK || state.cams.stIds !== stIds) throw e;   // cannot continue without a forecast for these stations
-      else log(`using the previous ${SIL ? 'SILAM' : 'CAMS'} forecast`);
+      else log(`using the previous ${MNAME} forecast`);
     }
   }
   const C = state.cams;
-  if (C.times[C.times.length - 1] < Math.floor(now / HOUR) * HOUR + 24 * HOUR) throw new Error(`${SIL ? 'SILAM' : 'CAMS'} forecast too old (ends ${new Date(C.times[C.times.length - 1]).toISOString()})`);
+  if (C.times[C.times.length - 1] < Math.floor(now / HOUR) * HOUR + 24 * HOUR) throw new Error(`${MNAME} forecast too old (ends ${new Date(C.times[C.times.length - 1]).toISOString()})`);
 
   // 3a. observations (no correction yet: the fire assimilation runs first, and the corrections are then fitted to what it leaves)
   const obs = await oaqLatest(stations.filter(s => !s.hourly && !s.feed24));
@@ -1128,7 +1133,7 @@ async function main() {
         const obsW = await loadObsHourly(path.join(DATA, 'history'), dayEnd - 33 * 864e5), w = await warnScore(path.join(DATA, 'history'), dayEnd, obsW);
         await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `warn-${yday.replace(/-/g, '')}.json`), { day: yday, ...w });
         const f = x => `POD ${x.POD} FAR ${x.FAR} CSI ${x.CSI} (${x.hits} hits, ${x.missed} missed, ${x.false} false)`;
-        const m = `warning score (${w.days} d, ${w.cases} station-days, ${w.events} events, next 48 h from the 06:28 issue): warnings ${f(w.warn)}; watch ${f(w.watch)}; page with measured ${f(w.page)}; persistence ${f(w.persistence)}; raw ${SIL ? 'SILAM' : 'CAMS'} ${f(w.cams)}`;
+        const m = `warning score (${w.days} d, ${w.cases} station-days, ${w.events} events, next 48 h from the 06:28 issue): warnings ${f(w.warn)}; watch ${f(w.watch)}; page with measured ${f(w.page)}; persistence ${f(w.persistence)}; raw ${MNAME} ${f(w.cams)}`;
         log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=Warning score::${m}`);
       } catch (e) { log(`warning score failed: ${e.message}`); }
     } catch (e) { log(`ML daily learning failed: ${e.message}`); }
@@ -1348,7 +1353,7 @@ async function main() {
   // climatology blend (CFG.climBlend): applied to the published copy of the monitors' series only; outStations itself (the logs,
   // the fit and the daily checks read it below) keeps the forecast before the blend. No effect while every weight is zero.
   let pubStations = outStations;
-  { const cTab = CFG.climBlend[SIL ? 'silam' : 'cams'];
+  { const cTab = CFG.climBlend[MODEL];
     if (climActive(cTab)) { let nSt = 0, nH = 0;
       pubStations = outStations.map(o => { if (!o.monitor || o.avg24) return o; const k = o.corrM ? 'M' : o.corrA ? 'A' : '';
         const r = climBlendSeries(o['corr' + k], o['fc24' + k], hours, jNow, cTab, t => climFeatures(String(o.id), t)[0]); if (!r) return o;
@@ -1357,7 +1362,7 @@ async function main() {
   await writeJSON(path.join(DATA, 'latest.json'), {
     generated: now, camsIssued: C.at, bbox: CFG.bbox, runlog: RUNLOG,
     method: { kf: CFG.kf, biasLeadEfoldH: CFG.biasLeadEfoldH, rk: { ...CFG.rk, lowcost: { use: LCc.use, a: LCc.a, b: LCc.b, windowD: LCc.windowD, minDays: LCc.minDays } } },
-    model: SIL ? { name: 'SILAM', run: SILRUN?.run, runs: SILRUN?.runs, source: SILRUN?.source } : { name: 'CAMS' },
+    model: SIL ? { name: MNAME, run: SILRUN?.run, runs: SILRUN?.runs, source: SILRUN?.source } : { name: 'CAMS' },
     rk, rkA, assim: assimSummary(assim), ml: state.ml ? { active: mlOn, weights: state.ml.weights, lastDay: state.ml.lastDay, experts: Object.keys(state.ml.models || {}).concat(season ? ['season'] : []), last: mlRec, field: mlField,
       v2: state.ml2?.weights ? { published: use2, weights: state.ml2.weights, check: state.ml2.check || null } : null } : null, dem: dem ? { file: 'data/static/elev.json', step: dem.step, source: dem.source } : null,
     t2down: t2Info,
@@ -1437,6 +1442,16 @@ async function main() {
       if (sRows.length) await appendCSV(path.join(hdir, `cams5-${stamp}.csv`), 'issued_utc,valid_utc,station_id,lead_h,forecast,raw,clim_mean,clim_p90', sRows);
       log(`CAMS days 4–5 shadow (logged only): ${sRows.length} rows at ${[...new Set(sRows.map(r => r[3]))].join(', ') || '–'} h`); }
   }
+  // CAMS days 4–5 for the developer page's long-range table (scripts/longrange.mjs; not on the public page): every hour after the
+  // published horizon at the hourly reference monitors, corrected as the shadow log above (hour mean, fading Kalman bias)
+  if (!SIL) try { const X = C.ext, ext = { generated: now, times: [], st: {} };
+    if (X && X.times.length > 1) { const idx = new Map(stations.map((s, i) => [String(s.id), i])), qs = [];
+      X.times.forEach((t, q) => { if (q >= 1 && t > C.times[C.times.length - 1]) { qs.push(q); ext.times.push(t); } });
+      for (const s of outStations) { if (!s.monitor || s.avg24) continue; const i = idx.get(String(s.id)); if (i == null || !X.st[i]) continue;
+        const k = state.kfA[s.id] || state.kf[s.id], b = k && now - k.t < CFG.kf.maxGapH * HOUR ? k.b : 0;
+        ext.st[s.id] = qs.map(q => { const a = X.st[i][q], p = X.st[i][q - 1]; if (a == null) return null;
+          return r1(correct(s.hourly && p != null ? (a + p) / 2 : a, b, (X.times[q] - (k?.t || now)) / HOUR)); }); } }
+    await writeJSON(path.join(DATA, 'cams-ext.json'), ext); } catch (e) { log(`CAMS days 4–5 for the developer page failed: ${e.message}`); }
   await writeJSON(path.join(DATA, 'state.json'), state);
   log(`done: ${outStations.length} stations, ${hot.length} hotspots, grid ${nx}×${ny}×${hours.length}`);
 }

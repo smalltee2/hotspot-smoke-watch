@@ -87,6 +87,12 @@ jobs:
         timeout-minutes: 6
         run: python3 scripts/silam.py
 
+      - name: GEOS-FP forecast, test (NASA GMAO, public OPeNDAP; the 10-day 00 UTC run, about once a day, kept on the history branch)
+        if: steps.restore.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 6
+        run: node scripts/geosfp.mjs
+
       - name: ECMWF rain at 0.25° over the whole map (ECMWF open data, GRIB2 read in Python; a new run twice a day, kept on the history branch)
         if: steps.restore.outcome == 'success'
         continue-on-error: true
@@ -115,6 +121,17 @@ jobs:
           HSW_HTTP_CACHE: ${{ runner.temp }}/http
         run: node scripts/silam_chain.mjs
 
+      - name: GEOS-FP through the same chain, test (third run of update.mjs; its own state, logs and page files; developer page only)
+        if: steps.restore.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+          FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+          NODE_EXTRA_CA_CERTS: scripts/certs/air4thai-chain.pem
+          HSW_HTTP_CACHE: ${{ runner.temp }}/http
+        run: node scripts/silam_chain.mjs geos
+
       - name: Long-lead correction, shadow test (logged only; scripts/longlead.mjs, every 3 h when a climfc log was written)
         if: always()
         continue-on-error: true
@@ -126,6 +143,12 @@ jobs:
         continue-on-error: true
         timeout-minutes: 4
         run: node scripts/ensoutlook.mjs
+
+      - name: Long-range table of the developer page (CAMS days 1–5, SILAM, GEOS-FP, ensemble outlook per city; scripts/longrange.mjs)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        run: node scripts/longrange.mjs
 
       - name: Model performance (perf.html; recomputed every 3 h from the logs)
         if: always()
@@ -263,6 +286,9 @@ jobs:
           for f in elev.json elev025.json th-adm2.json th-adm3.json pop.json; do [ -f data/static/$f ] && cp data/static/$f _site/data/static/ || true; done
           # the SILAM chain's page files (absent when its run failed: the page then hides the SILAM layer)
           if [ -f data/silam/latest.json ]; then mkdir -p _site/data/silam && cp data/silam/*.json _site/data/silam/; fi
+          # the GEOS-FP chain's (test, developer page) and the long-range table of the developer page
+          if [ -f data/geos/latest.json ]; then mkdir -p _site/data/geos && cp data/geos/*.json _site/data/geos/; fi
+          [ -f data/longrange.json ] && cp data/longrange.json _site/data/ || true
           [ -d data/static/prclim ] && cp -r data/static/prclim _site/data/static/ || true
           [ -d data/pm-days ] && cp -r data/pm-days _site/data/ || true   # the save-image calendar's day maps (scripts/pmmean.mjs)
           ls -la _site _site/data

@@ -1,4 +1,4 @@
-// SILAM PM2.5 forecast (FMI, CC BY 4.0) in the Node pipeline: reads the daily extracts that scripts/silam.py writes to
+// SILAM PM2.5 forecast (FMI, CC BY 4.0) in the Node pipeline (also the reader of the GEOS-FP extracts: same layout, 3-hourly): reads the daily extracts that scripts/silam.py writes to
 // data/history/<YYYY-MM>/silam-<YYYYMMDD>.json (crop of the 0.2° global grid, hourly, about 5 days per run), joins the newest runs
 // (the newer run wins where they overlap; the older one supplies the hours before the newer run starts, which the 24-h means of
 // the map correction need), and gives the pipeline the same shapes it uses for CAMS:
@@ -14,7 +14,22 @@ export function decodeRun(doc) {
     const v = new Float32Array(nx * ny);
     for (let y = 0; y < ny; y++) { let q = 0; for (let x = 0; x < nx; x++) { const k = y * nx + x; q += a[k]; v[k] = q < 0 ? NaN : q / scale; } }
     return v; });
-  return { run: doc.run, source: doc.source, lon0: doc.lon0, lat0: doc.lat0, step: doc.step, nx, ny, times: doc.times.slice(), fields };
+  const h = toHourly(doc.times, fields);
+  return { run: doc.run, source: doc.source, lon0: doc.lon0, lat0: doc.lat0, step: doc.step, nx, ny, times: h.times, fields: h.fields };
+}
+
+/** Fields at times that are not on whole hours or not an hour apart (GEOS-FP: 3-h means centred at hh:30) -> the whole hours in
+ *  between, linear in time; a cell missing at either end stays missing. Hourly input is returned as it is. */
+export function toHourly(times, fields) {
+  if (times.every((t, k) => t % HOUR === 0 && (!k || t - times[k - 1] === HOUR))) return { times: times.slice(), fields };
+  const out = [], T = [];
+  for (let t = Math.ceil(times[0] / HOUR) * HOUR, k = 0; t <= times.at(-1); t += HOUR) {
+    while (k < times.length - 2 && times[k + 1] < t) k++;
+    const a = fields[k], b = fields[k + 1] || a, w = times[k + 1] > times[k] ? Math.min(1, Math.max(0, (t - times[k]) / (times[k + 1] - times[k]))) : 0;
+    const v = new Float32Array(a.length); for (let p = 0; p < a.length; p++) v[p] = a[p] + w * (b[p] - a[p]);   // NaN stays NaN
+    out.push(v); T.push(t);
+  }
+  return { times: T, fields: out };
 }
 
 /** Runs (decoded, any order) -> one hourly sequence on the newest run's grid; each hour from the newest run that has it.
@@ -60,13 +75,14 @@ export function forPage(S, tFrom) {
   return { run: S.run, runs: S.runs, source: S.source, lon0: S.lon0, lat0: S.lat0, step: S.step, nx: S.nx, ny: S.ny, times: S.times.slice(k0), scale: 10, enc: 'int-dx', values };
 }
 
-/** The newest runs (up to `keep`, run dates within the last `maxAgeD` days) from the history folder, joined; null if none. */
-export async function loadSilam(histDir, now, { keep = 2, maxAgeD = 3, log = () => {} } = {}) {
+/** The newest runs (up to `keep`, run dates within the last `maxAgeD` days) from the history folder, joined; null if none.
+ *  prefix: the file name's model part (silam-YYYYMMDD.json; geosfp-YYYYMMDD.json from scripts/geosfp.mjs, same layout). */
+export async function loadSilam(histDir, now, { keep = 2, maxAgeD = 3, log = () => {}, prefix = 'silam' } = {}) {
   const files = [];
   for (const e of await fs.readdir(histDir, { withFileTypes: true }).catch(() => [])) if (e.isDirectory())
-    for (const f of await fs.readdir(path.join(histDir, e.name)).catch(() => [])) { const m = /^silam-(\d{8})\.json$/.exec(f); if (m) files.push([m[1], path.join(histDir, e.name, f)]); }
+    for (const f of await fs.readdir(path.join(histDir, e.name)).catch(() => [])) { const m = new RegExp(`^${prefix}-(\\d{8})\\.json$`).exec(f); if (m) files.push([m[1], path.join(histDir, e.name, f)]); }
   const minRun = new Date(now - maxAgeD * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
   const pick = files.filter(([d]) => d >= minRun).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, keep);
-  const runs = []; for (const [d, f] of pick) { try { runs.push(decodeRun(JSON.parse(await fs.readFile(f, 'utf8')))); } catch (e) { log(`SILAM run ${d} unreadable: ${e.message}`); } }
+  const runs = []; for (const [d, f] of pick) { try { runs.push(decodeRun(JSON.parse(await fs.readFile(f, 'utf8')))); } catch (e) { log(`${prefix} run ${d} unreadable: ${e.message}`); } }
   return combineRuns(runs);
 }

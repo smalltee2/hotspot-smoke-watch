@@ -4170,7 +4170,7 @@ function hereHTML(lat,lon,acc){
       <tr><th>${T('Hotspots','จุดความร้อน')}</th><td class="num">${nHot} ${T('within 20 km','ในรัศมี 20 กม.')}${dHot<1e9?`, ${T('nearest','ใกล้สุด')} ${dHot.toFixed(1)} ${T('km','กม.')}`:''}</td></tr>
     </tbody></table>
     ${hereTrend(lat,lon)}
-    <div class="act"><button class="btn" type="button" id="hereAdd">${T('Add as my point','เพิ่มเป็นจุดของฉัน')}</button>${acc!=null?` <button class="btn" type="button" id="herePush" aria-pressed="${pushOn()}">${pushOn()?T('🔔 Alerts on · turn off','🔔 เปิดแจ้งเตือนอยู่ · ปิด'):T('🔔 Alert me when PM₂.₅ here gets high','🔔 แจ้งเตือนเมื่อฝุ่นที่นี่เริ่มสูง')}</button>`:''}</div>
+    <div class="act"><button class="btn" type="button" id="hereAdd">${T('Add as my point','เพิ่มเป็นจุดของฉัน')}</button>${acc!=null?` <button class="btn" type="button" id="herePush" aria-pressed="${pushOn()}">${pushOn()?T('🔔 Alerts on · turn off','🔔 เปิดแจ้งเตือนอยู่ · ปิด'):T('🔔 Alert me when PM₂.₅ here gets high','🔔 แจ้งเตือนเมื่อฝุ่นที่นี่เริ่มสูง')}</button>`:''}${pushOn()?` <button class="btn" type="button" id="herePushTest">${T('Send a test alert','ทดลองส่งแจ้งเตือน')}</button>`:''}</div>
     <div class="note" style="font-size:.68rem">${pushOn()?T('Alerts on: a notification ahead of time when the forecast for the next 6 hours at your location reaches 37.5 µg/m³ (orange, starting to affect health), and another when it gets there; again only after it has dropped below. For this, a cell of about 5 km around your location is kept on the server (not the exact position), updated each time you open the page; turning alerts off deletes it.','เปิดแจ้งเตือนอยู่: จะแจ้งล่วงหน้าเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณถึง 37.5 µg/m³ (สีส้ม เริ่มมีผลกระทบต่อสุขภาพ) และแจ้งอีกครั้งเมื่อถึงเวลานั้นจริง จะแจ้งรอบใหม่หลังค่าลดลงต่ำกว่าเกณฑ์ก่อน เพื่อการนี้ระบบเก็บช่องพื้นที่ราว 5 กม. รอบตำแหน่งของคุณไว้บนเซิร์ฟเวอร์ (ไม่ใช่พิกัดจริง) และอัปเดตทุกครั้งที่เปิดเว็บ ลบทิ้งเมื่อปิดการแจ้งเตือน'):T('Your location stays on this device.','ตำแหน่งของคุณเก็บอยู่ในเครื่องนี้เท่านั้น')}</div></div>`;
 }
 // the readout is a box fixed on the map (#hereBox, class mappop; since 28 Nov 2026, before that in the side panel), not a Leaflet
@@ -4192,6 +4192,10 @@ function renderHereBox(){
       else { await pushSubscribe(hereLL.lat,hereLL.lon); toast(T('Alerts on for this location.','เปิดการแจ้งเตือนสำหรับตำแหน่งนี้แล้ว'),6000); } }
     catch(e){ toast(e.message,9000); }
     renderHereBox(); };
+  const tb=$('herePushTest'); if(tb) tb.onclick=async()=>{ tb.disabled=true;
+    try{ await pushTest(); toast(T('Test alert sent: it should appear on this phone within a minute.','ส่งการแจ้งเตือนทดสอบแล้ว ควรเด้งขึ้นบนมือถือเครื่องนี้ภายในราว 1 นาที'),8000); }
+    catch(e){ toast(e.message,9000); }
+    setTimeout(()=>{ tb.disabled=false; },10000); };
 }
 // ---- PM2.5 alerts on the phone (owner, 3 Dec 2026): Web Push. The viewer turns them on in the my-location box; the page registers
 // sw.js (shows the notification), subscribes with the site's VAPID key and sends the subscription with the location rounded to a
@@ -4225,6 +4229,13 @@ async function pushUnsubscribe(){
   const reg=pushOK()?await navigator.serviceWorker.getRegistration():null, sub=reg?await reg.pushManager.getSubscription():null;
   if(sub){ await pushPost({del:1,endpoint:sub.endpoint}); await sub.unsubscribe(); }
   store.set('hsw.push','0'); store.set('hsw.pushCell',''); }
+// a test alert through the push service to this phone (the Function sends it; at most 5 a day)
+async function pushTest(){ const reg=pushOK()?await navigator.serviceWorker.getRegistration():null, sub=reg?await reg.pushManager.getSubscription():null;
+  if(!sub) throw new Error(T('Alerts are not on for this browser; turn them on again.','เบราว์เซอร์นี้ยังไม่ได้เปิดการแจ้งเตือน กรุณาเปิดใหม่'));
+  const r=await fetch(PUSH.api,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({test:1,endpoint:sub.endpoint})});
+  if(r.status===404||r.status===410){ store.set('hsw.push','0'); throw new Error(T('This subscription is no longer stored; turn alerts on again.','ไม่พบการสมัครนี้ในระบบแล้ว กรุณาเปิดการแจ้งเตือนใหม่')); }
+  if(r.status===429) throw new Error(T('Enough tests for today (5 a day).','ทดลองครบ 5 ครั้งของวันนี้แล้ว'));
+  if(!r.ok) throw new Error(T('The test could not be sent','ส่งการทดสอบไม่สำเร็จ')+` (${(await r.text()).slice(0,60)})`); }
 // the location found again (GPS) in another cell: move the alerts with it
 function pushFollow(lat,lon){ if(!pushOn()) return; const [la,lo]=pushCell(lat,lon); if(store.get('hsw.pushCell')===la+','+lo) return; pushSubscribe(lat,lon).catch(()=>{}); }
 // for scripts/push.mjs (headless Chrome on the built site): the highest PM2.5 at each cell from this hour to PUSH.hours ahead,

@@ -2,11 +2,14 @@
 //   GET  /api/push?key=1                                    → {"key": the site's VAPID public key (base64url)}, from KV push:vapid_pub
 //   POST {"sub": PushSubscription.toJSON(), "lat", "lon", "lang"}  → stored (or updated) in D1 table push_sub
 //   POST {"del": 1, "endpoint": ...}                         → removed
+//   POST {"test": 1, "endpoint": ...}                        → a test alert to that subscription (it must be stored already;
+//                                                              at most 5 a subscription a day), with Web Crypto (_webpush.js)
 // Stored: the push endpoint and its two public keys (made by the browser for this site only), the location rounded to a 0.05° cell
 // (about 5 km; the page rounds it too; never the exact position), the language, the time, and whether an alert is out. Nothing else.
 // Refused: other sites, endpoints that are not a browser push service, places outside the map, more than 30 requests a sender a day.
 // The daily count is kept in KV under a SHA-256 of IP + date for one day; the IP itself is never stored.
 import { cors } from '../_common.js';
+import { send } from '../_webpush.js';
 const CELL = 0.05, BOX = [92, 5.5, 110, 24.5], PER_DAY = 30;
 const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
 const B64U = /^[A-Za-z0-9_-]+$/;
@@ -23,7 +26,7 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPost({ request, env }) {
   const c = cors(request, env); if (!c.ok || !request.headers.get('Origin')) return new Response('origin not allowed', { status: 403 });
   let b; try { b = JSON.parse(await request.text()); } catch (e) { return reply(c, 'bad json', 400); }
-  const ep = String(b.del ? b.endpoint : b.sub?.endpoint || '');
+  const ep = String(b.del || b.test ? b.endpoint : b.sub?.endpoint || '');
   let host = ''; try { const u = new URL(ep); if (u.protocol === 'https:') host = u.hostname; } catch (e) { /* not a URL */ }
   if (ep.length > 1000 || !PUSH_HOSTS.test(host)) return reply(c, 'not a push service', 400);
   const day = new Date().toISOString().slice(0, 10), ip = request.headers.get('CF-Connecting-IP') || '';
@@ -32,6 +35,20 @@ export async function onRequestPost({ request, env }) {
   await env.KV.put('rl:' + h, String(n + 1), { expirationTtl: 86400 });
   await table(env);
   if (b.del) { await env.DB.prepare('DELETE FROM push_sub WHERE endpoint = ?1').bind(ep).run(); return reply(c, 'ok'); }
+  if (b.test) {   // only to a subscription that is stored, so this cannot send to anyone else
+    const sub = await env.DB.prepare('SELECT endpoint, p256dh, auth, lang FROM push_sub WHERE endpoint = ?1').bind(ep).first();
+    if (!sub) return reply(c, 'not subscribed', 404);
+    const tk = 'pt:' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ep + '|' + day)))].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
+    const nt = +((await env.KV.get(tk)) || 0); if (nt >= 5) return reply(c, 'limit', 429);
+    await env.KV.put(tk, String(nt + 1), { expirationTtl: 86400 });
+    const jwk = JSON.parse((await env.KV.get('push:vapid')) || 'null'); if (!jwk) return reply(c, 'not ready', 503);
+    const en = sub.lang === 'en', st = await send(sub, en
+      ? { title: 'SEA-HAF: test alert', body: 'Alerts work on this phone. You will get one when PM2.5 where you are is forecast to reach orange (37.5 µg/m³), and another when it gets there.', lang: 'en', url: './' }
+      : { title: 'SEA-HAF: ทดสอบการแจ้งเตือน', body: 'การแจ้งเตือนใช้ได้แล้วบนมือถือเครื่องนี้ จะแจ้งเมื่อพยากรณ์ฝุ่นที่ตำแหน่งของคุณถึงระดับสีส้ม (37.5 µg/m³) และอีกครั้งเมื่อถึงเวลานั้น', lang: 'th', url: './' },
+      jwk, 'https://sea-haf.pages.dev');
+    if (st === 404 || st === 410) { await env.DB.prepare('DELETE FROM push_sub WHERE endpoint = ?1').bind(ep).run(); return reply(c, 'subscription ended', 410); }
+    return st >= 200 && st < 300 ? reply(c, 'sent') : reply(c, 'push service HTTP ' + st, 502);
+  }
   const p256dh = String(b.sub?.keys?.p256dh || ''), auth = String(b.sub?.keys?.auth || '');
   if (!B64U.test(p256dh) || p256dh.length < 86 || p256dh.length > 88 || !B64U.test(auth) || auth.length < 21 || auth.length > 24) return reply(c, 'bad keys', 400);
   const lat = +(Math.round(+b.lat / CELL) * CELL).toFixed(2), lon = +(Math.round(+b.lon / CELL) * CELL).toFixed(2);

@@ -45,3 +45,20 @@ test('messages in Thai and English', () => {
   assert.match(n.body, /ขณะนี้ \(13:00 น\.\): 41 µg\/m³/); assert.match(n.title, /สูงแล้ว/);
   assert.match(e.body, /Forecast for 16:00, in about 3 h: 80 µg\/m³ \(red/);
 });
+
+test('the Pages Function copy (Web Crypto) gives the same RFC 8291 message and a valid VAPID token', async () => {
+  const W = await import('../cloudflare/pages/functions/_webpush.js');
+  const d = 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw', e = crypto.createECDH('prime256v1'); e.setPrivateKey(Buffer.from(d, 'base64url'));
+  const pub = e.getPublicKey(), x = pub.subarray(1, 33).toString('base64url'), y = pub.subarray(33).toString('base64url');
+  const asKeys = { privateKey: await crypto.webcrypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x, y, d }, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']),
+    publicKey: await crypto.webcrypto.subtle.importKey('raw', pub, { name: 'ECDH', namedCurve: 'P-256' }, true, []) };
+  const body = await W.encrypt('When I grow up, I want to be a watermelon', 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+    'BTBZMqHH6r4Tts7J_aSIgg', asKeys, new Uint8Array(Buffer.from('DGv6ra1nlYgDCS1FRnbzlw', 'base64url')));
+  assert.equal(Buffer.from(body).toString('base64url'), 'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN');
+  const jwk = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' });
+  const h = await W.vapidHeader('https://web.push.apple.com/abc', jwk, PUSH.subject);
+  const [, t, k] = /^vapid t=([^,]+), k=(\S+)$/.exec(h), [a, b, s] = t.split('.');
+  assert.equal(JSON.parse(Buffer.from(b, 'base64url')).aud, 'https://web.push.apple.com');
+  const raw = Buffer.from(k, 'base64url'), pk = crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: raw.subarray(1, 33).toString('base64url'), y: raw.subarray(33).toString('base64url') }, format: 'jwk' });
+  assert.ok(crypto.verify('sha256', Buffer.from(a + '.' + b), { key: pk, dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url')));
+});

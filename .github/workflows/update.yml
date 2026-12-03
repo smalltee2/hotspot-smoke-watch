@@ -102,7 +102,7 @@ jobs:
       - name: ECMWF AIFS ENS, test (machine-learning ensemble, ECMWF open data; all 51 members of the 00 UTC run to 120 h, once a day, kept on the history branch)
         if: steps.restore.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 12
         run: python3 scripts/aifs_ens.py
 
       - name: Fetch data, correct forecast, write JSON
@@ -299,7 +299,7 @@ jobs:
           if [ -f data/geos/latest.json ]; then mkdir -p _site/data/geos && cp data/geos/*.json _site/data/geos/; fi
           if [ -f data/cams5/latest.json ]; then mkdir -p _site/data/cams5 && cp data/cams5/latest.json _site/data/cams5/; fi   # the CAMS 5-day layer (test)
           [ -f data/longrange.json ] && cp data/longrange.json _site/data/ || true
-          for f in aifs-ens.json aifs-t2corr.json aifs-score.json; do [ -f "data/$f" ] && cp "data/$f" _site/data/ || true; done   # AIFS ENS (test, developer page)
+          for f in aifs-ens.json aifs-t2corr.json aifs-score.json wx-ml-aifs.json; do [ -f "data/$f" ] && cp "data/$f" _site/data/ || true; done   # AIFS ENS (test, developer page)
           [ -d data/static/prclim ] && cp -r data/static/prclim _site/data/static/ || true
           [ -d data/pm-days ] && cp -r data/pm-days _site/data/ || true   # the save-image calendar's day maps (scripts/pmmean.mjs)
           ls -la _site _site/data

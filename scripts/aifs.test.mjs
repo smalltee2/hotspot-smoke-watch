@@ -33,7 +33,9 @@ test('met-like object: hourly, the newest run first, the orography as node heigh
   assert.equal(M.grids[0].data.t2[0], 10);                    // T0 - 24 h: the older run
   assert.equal(M.grids[0].data.t2[24 * n], 20);               // T0: the newer run
   assert.ok(Math.abs(M.grids[0].data.t2[27 * n] - 23) < 1e-6);
-  assert.equal(M.grids[0].data.t2[18 * n], 20);               // hours no run holds take the next held hour (the previous one at the end)
+  assert.equal(M.grids[0].data.t2[18 * n], 20);               // a gap between runs takes the next held hour
+  const M2 = aifsMet([decodeAifs(doc)], T0 - 5 * H, T0 + 6 * H);
+  assert.ok(Number.isNaN(M2.grids[0].data.t2[0]) && M2.grids[0].data.t2[5 * n] === 20);   // before the oldest run: missing
   assert.equal(aifsMet([decodeAifs({ ...doc, oro: null })], T0, T0 + 6 * H), null);
 });
 
@@ -49,4 +51,18 @@ test('score: same station-hours for both, rain on 6-h totals', () => {
   assert.equal(S.rain6.ec.caught, 0); assert.equal(S.rain6.ec.falseAlarmPct, 100);   // 0.6 mm missed at a, 6 mm forecast at dry b
   assert.equal(S.rain6.ai.caught, 1); assert.equal(S.rain6.ai.falseAlarmPct, 0);
   assert.equal(S.rain6.aiP50.caught, 1);
+});
+
+test('met-like object for the IFS code paths: rain as the 6-h block rate, missing fields stay missing', async () => {
+  const { sampleMet } = await import('./met.mjs');
+  const M = aifsMet([decodeAifs(doc)], T0, T0 + 12 * H);
+  assert.deepEqual(M.vars, ['t2', 'pr', 'rh', 'u10', 'v10']);
+  const o = sampleMet(M, 10, 100, T0 + 7 * H);
+  assert.ok(Math.abs(o.pr - 2) < 1e-6);             // hour 06-07: the block (6, 12 h]
+  assert.ok(Math.abs(sampleMet(M, 10, 100, T0 + 3 * H).pr - 0.5) < 1e-6);
+  assert.ok(Math.abs(o.u10 - 1) < 1e-6);
+  assert.ok(Number.isNaN(o.rh));                    // no 2d in this run
+  assert.ok(Number.isNaN(o.ws));                    // no 100-m wind: a missing input, as in the weather ML's training
+  assert.ok(Number.isNaN(M.grids[0].data.pr[0]));             // T0: no block ends there, and no older run: not forecast
+  assert.ok(Number.isNaN(sampleMet(M, 10, 100, T0).pr));
 });

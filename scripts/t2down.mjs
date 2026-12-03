@@ -43,7 +43,7 @@ export function downscaleT2(M, dem, obsRows, now, { sampleMet, sampleGrid, log =
     const z = zAt(s.lat, s.lon), res = [];
     for (const [t, To] of s.rows) {
       if (t < now - cfg.windowH * 3600e3 || t > now || To == null || !isFinite(To)) continue;
-      const Tm = t2SeaLevel(M, s.lat, s.lon, t - cfg.obsOffsetMs, cfg.lapse); if (Tm == null) continue;
+      const Tm = t2SeaLevel(M, s.lat, s.lon, t - cfg.obsOffsetMs, cfg.lapse); if (Tm == null || !Number.isFinite(Tm)) continue;   // NaN: an hour the model has no forecast for (AIFS before its oldest run)
       const r = To - (Tm - cfg.lapse * z); if (Math.abs(r) > cfg.maxAbsResid) continue;   // a broken sensor or a wrong station position
       res.push([t, r, To, t2Bin(t)]);
     }

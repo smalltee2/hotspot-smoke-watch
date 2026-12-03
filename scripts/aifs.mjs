@@ -6,15 +6,16 @@
 //                day/night bias is corrected, not the IFS one)
 //   rain         the ensemble mean rate of each 6-h block × the month's CHELSA rain pattern (as the page's ECMWF rain)
 //   wind         the ensemble mean 10-m wind, bilinear (as the page's ECMWF wind)
-// The weather ML corrections and the rain blend are NOT applied to AIFS: they were fitted on the IFS forecast.
-// Nothing of the forecast system reads AIFS; update.mjs logs AIFS and the current weather at the stations (aifscmp-*.csv) and
+// Then the same steps as the IFS weather, by the same code (aifsMet below is read by sampleMet, rainDiag, downscaleT2 and the weather
+// ML of update.mjs) with AIFS's own experts, logs and fitted weights (owner, 3 Dec 2026: the same methods, only the input differs).
+// Nothing of the IFS forecast system reads AIFS; update.mjs also logs AIFS and the current weather at the stations (aifscmp-*.csv) and
 // scripts/aifs_score.mjs scores both on the measurements.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
 const H = 3600e3;
-export const AIFS = { keepRuns: 3, maxAgeH: 36, maxLeadH: 120 };
+export const AIFS = { keepRuns: 4, maxAgeH: 36, maxLeadH: 120 };
 
 const inflate = (b, sc) => { if (!b) return null; const buf = zlib.inflateSync(Buffer.from(b, 'base64')), q = new Int16Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length));
   const o = new Float32Array(q.length); for (let i = 0; i < q.length; i++) o[i] = q[i] === -32768 ? NaN : q[i] / sc; return o; };
@@ -53,18 +54,29 @@ export function aifsBlockAt(R, k, lat, lon, t) {
   const m = t - H / 2, T = R.times, i = T.findIndex((x, j) => j > 0 && m > T[j - 1] && m <= x); return i < 0 ? null : bil(R, R.f[k][i], lat, lon);
 }
 
-/** a met-like object (scripts/met.mjs layout, one grid, hourly) of the AIFS ensemble-mean temperature from `from` to `to`, each hour
- *  from the newest run that holds it, for downscaleT2 / t2Down; null without orography (the terrain step needs the model's heights) */
-export function aifsMet(runs, from, to) {
+/** a met-like object (scripts/met.mjs layout, one grid, hourly, Float32) of the AIFS ensemble mean from `from` to `to`, each hour
+ *  from the newest run that holds it, read by the same code as the IFS weather (sampleMet, t2Down, downscaleT2, rainDiag):
+ *    t2, rh, u10, v10   instantaneous, linear between the 6-hourly steps
+ *    pr                 the rain of the hour ending t: the mean rate of the 6-h block holding that hour (AIFS has no hourly rain)
+ *  (no 100-m wind and no boundary layer: sampleMet's ws, from u/v, is NaN, a missing input to the weather ML, as in training);
+ *  null without orography (the terrain step needs the model's heights) */
+export function aifsMet(runs, from, to, vars = ['t2', 'pr', 'rh', 'u10', 'v10']) {
   const R0 = runs[0]; if (!R0?.oro) return null;
   const times = []; for (let t = Math.ceil(from / H) * H; t <= to; t += H) times.push(t);
-  const n = R0.nx * R0.ny, t2 = new Float64Array(times.length * n).fill(NaN);
-  times.forEach((t, j) => { const R = runs.find(r => t >= r.times[0] && t <= r.times[r.times.length - 1] && r.nx === R0.nx && r.ny === R0.ny); if (!R) return;
-    let i = R.times.findIndex(x => x >= t); const a = R.times[i] === t ? 1 : (t - R.times[i - 1]) / (R.times[i] - R.times[i - 1]), f1 = R.f.t2[i], f0 = a === 1 ? f1 : R.f.t2[i - 1];
-    for (let p = 0; p < n; p++) t2[j * n + p] = (1 - a) * f0[p] + a * f1[p]; });
-  // hours no run holds (a gap between runs, or before the oldest): the next held hour (the last one at the end), so the time interpolation never meets NaN
-  for (let j = 0; j < times.length; j++) if (Number.isNaN(t2[j * n])) { let k = j; while (k < times.length && Number.isNaN(t2[k * n])) k++; if (k >= times.length) { k = j; while (k >= 0 && Number.isNaN(t2[k * n])) k--; } if (k < 0 || k >= times.length) return null; t2.copyWithin(j * n, k * n, k * n + n); }
-  return { times, vars: ['t2'], grids: [{ lon0: R0.lon0, lat0: R0.lat0, step: R0.step, nx: R0.nx, ny: R0.ny, elev: Array.from(R0.oro, v => (Number.isFinite(v) ? v : 0)), data: { t2 } }] };
+  const n = R0.nx * R0.ny, same = r => r.nx === R0.nx && r.ny === R0.ny, data = {};
+  for (const k of vars) {
+    const a = data[k] = new Float32Array(times.length * n).fill(NaN), block = k === 'pr';
+    times.forEach((t, j) => { const R = runs.find(r => same(r) && r.f[k] && (block ? t > r.times[0] : t >= r.times[0]) && t <= r.times[r.times.length - 1]); if (!R) return;
+      if (block) { const m = t - H / 2, i = R.times.findIndex((x, q) => q > 0 && m > R.times[q - 1] && m <= x), f = R.f[k][i]; if (f) a.set(f, j * n); return; }
+      const i = R.times.findIndex(x => x >= t), w = R.times[i] === t ? 1 : (t - R.times[i - 1]) / (R.times[i] - R.times[i - 1]), f1 = R.f[k][i], f0 = w === 1 ? f1 : R.f[k][i - 1];
+      if (!f0 || !f1) return; for (let p = 0; p < n; p++) a[j * n + p] = (1 - w) * f0[p] + w * f1[p]; });
+    // hours before the oldest run stay missing (the radar and station checks of past hours skip them: no forecast was made for them);
+    // a gap between runs takes the next held hour (the last one at the end), so the time interpolation of forecast hours never meets
+    // a missing hour; a field no run has (rh of the runs extracted before 2d was read) stays missing
+    const j0 = times.findIndex((_, j) => !Number.isNaN(a[j * n])); if (j0 < 0) { if (k === 't2') return null; continue; }
+    for (let j = j0; j < times.length; j++) if (Number.isNaN(a[j * n])) { let q = j; while (q < times.length && Number.isNaN(a[q * n])) q++; if (q >= times.length) { q = j; while (Number.isNaN(a[q * n])) q--; } a.copyWithin(j * n, q * n, q * n + n); }
+  }
+  return { times, vars, grids: [{ lon0: R0.lon0, lat0: R0.lat0, step: R0.step, nx: R0.nx, ny: R0.ny, elev: Array.from(R0.oro, v => (Number.isFinite(v) ? v : 0)), data }] };
 }
 
 export const CMP_HEADER = 'issued_utc,run_utc,valid_utc,lead_h,station_id,elev_m,t2_ec_down,t2_ec_terrain,t2_ai_raw,t2_ai_terrain,t2_ai_down,t2_ai_sd,pr6_ec,pr6_ai,p1_ai,ws10_ec,ws10_ai';

@@ -126,6 +126,9 @@ const CFG = {
   // 1 h, 602 vs 518 at 2 h; false alarms 39 % vs 79 %, 48 % vs 77 %). 3-48 h stay on ECMWF: there the blend caught 15-35 % fewer rain
   // hours. Refit monthly; expect more leads back in the rainy season.
   rainBlend: { shift: [[1, 0.1], [2, 0.14], [3, 0], [6, 0], [9, 0], [12, 0], [18, 0], [24, 0], [30, 0], [36, 0], [42, 0], [48, 0]], amount: [[1, 0.0], [2, 0.0], [3, 0], [6, 0], [9, 0], [12, 0], [18, 0], [24, 0], [30, 0], [36, 0], [42, 0], [48, 0]], persist: [[1, 0.14], [2, 0.17], [3, 0], [6, 0], [9, 0], [12, 0], [18, 0], [24, 0], [30, 0], [36, 0], [42, 0], [48, 0]], nowcast: [[1, 0.73], [2, 0.51], [3, 0]] },
+  // the same blend for AIFS ENS (developer page, TEST, owner 3 Dec 2026: same methods, other input): zero until fit_rain_blend.py
+  // --base aifs has been run on enough logged AIFS rows (rainfc aifs_* columns, from 4 Dec 2026); nowcast null = the page's provisional weights
+  rainBlendAifs: { shift: [[1, 0], [48, 0]], amount: [[1, 0], [48, 0]], persist: [[1, 0], [48, 0]], nowcast: null },
   rainLogLeads: [1, 2, 3, 6, 9, 12, 18, 24, 30, 36, 42, 48],   // leads (h) logged every 3 h at the hourly stations
 };
 const PM25_ID = 2; // OpenAQ parameter id for pm25
@@ -711,6 +714,12 @@ async function main() {
     } catch (e) { log(`observed-rain archive failed: ${e.message}`); }
   } catch (e) { log(`GSMaP observed rain failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=GSMaP rain::${e.message}`); }
 
+  // AIFS ENS as a met-like object (developer page, TEST; scripts/aifs.mjs): read by the same code as the IFS weather below (rain
+  // diagnosis against the radar, rain-blend log, temperature downscaling, weather ML), with its own state, logs and fitted weights
+  let aiRuns = [], Mai = null;
+  if (!SIL) try { aiRuns = await loadAifsRuns(path.join(DATA, 'history'), now);
+    if (aiRuns[0] && aiRuns[0].run > now - AIFS.maxAgeH * HOUR) Mai = aifsMet(aiRuns, now - 80 * HOUR, aiRuns[0].times[aiRuns[0].times.length - 1]); } catch (e) { log(`AIFS ENS read failed: ${e.message}`); }
+
   // 3b'''. radar: score against the gauges (adjustment factor gauge/radar over 7 days), replace ECMWF rain in the met grids where the
   //        radar sees (after GSMaP, so the radar wins inside its coverage), nowcast for the next 3 h, ECMWF timing and amount against
   //        the radar, page file, and the station log used to fit the rain blend (rainfc-YYYYMMDD.csv)
@@ -734,6 +743,10 @@ async function main() {
         if (D) { state.rainDiag = D; const m = `ECMWF vs radar, last ${D.hours} h: best timing shift ${D.shiftH} h (r by shift ${JSON.stringify(D.rByShift)}; kept only with ≥ ${200} wet node-hours and a gain ≥ 0.02, ${D.nWet} wet), amount factor radar/ECMWF ${D.meanFactor} (mean over ${D.nNodes} nodes)`;
           log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=ECMWF vs radar::${m}`); } } }
     D ||= state.rainDiag || null;
+    let Dai = null;   // the same diagnosis of AIFS ENS (its ensemble-mean rain of each hour = the 6-h block rate)
+    if (Mai) { Dai = rainDiag(Mai, rcache, sc.factor, now, sampleMet);
+      if (Dai) { state.rainDiagAi = Dai; log(`AIFS ENS vs radar, last ${Dai.hours} h: best timing shift ${Dai.shiftH} h (r by shift ${JSON.stringify(Dai.rByShift)}, ${Dai.nWet} wet), amount factor radar/AIFS ${Dai.meanFactor} (mean over ${Dai.nNodes} nodes)`); }
+      else Dai = state.rainDiagAi || null; }
     // station log for fitting the rain blend (every 3 h): ECMWF, ECMWF shifted, ECMWF × amount factor, diurnal persistence and nowcast
     // at the hourly stations by lead; the truth is the gauge-adjusted radar of the hour in rainobs-*.csv (radar_mmh)
     if (met && a4tSt.length && new Date(now).getUTCHours() % 3 === 0) { const rows = [], iss = new Date(now).toISOString().slice(0, 16) + 'Z', H0 = Math.floor(now / HOUR) * HOUR;
@@ -752,9 +765,13 @@ async function main() {
           const es = D ? sampleMet(met, st.lat, st.lon, H + HOUR + D.shiftH * HOUR)?.pr : null, fa = D ? diagFactorAt(D, st.lat, st.lon) : null, pe = persistAt(rcache, sc.factor, st.lat, st.lon, H, Hobs);
           const esP = !D ? null : D.shiftH ? (metPure ? sampleMet(metPure, st.lat, st.lon, H + HOUR + D.shiftH * HOUR)?.pr : null) : es;
           let nv = ''; if (ki >= 0 && H >= nc.t0) { const G = webR, ix = Math.round((st.lon - G.lon0) / G.step), iy = Math.round((st.lat - G.lat0) / G.step); if (ix >= 0 && iy >= 0 && ix < G.nx && iy < G.ny) { const q = nc.fields[ki][iy * G.nx + ix]; if (q >= 0) nv = +(q / 10 * sc.factor).toFixed(2); } }
-          rows.push([iss, new Date(H).toISOString().slice(0, 13) + ':00Z', L, st.id, st.lat, st.lon, +e.toFixed(2), es == null ? '' : +es.toFixed(2), fa == null ? '' : +(e * fa).toFixed(2), pe ?? '', nv, +(await rainFactor(DATA, st.lat, st.lon, H)).toFixed(3), esP == null ? '' : +esP.toFixed(2), (v => v === undefined ? '' : +v.toFixed(3))(ecprAt(ECPR, st.lat, st.lon, H + HOUR))]); } }
+          // AIFS ENS (aifs_*: the same three model members from AIFS and its own diagnosis; persistence and nowcast are shared)
+          const ok = v => (v != null && Number.isFinite(v) ? +v.toFixed(2) : ''), ea = Mai ? sampleMet(Mai, st.lat, st.lon, H + HOUR).pr : null;
+          const eaS = Mai && Dai ? sampleMet(Mai, st.lat, st.lon, H + HOUR + Dai.shiftH * HOUR).pr : null, faA = Dai ? diagFactorAt(Dai, st.lat, st.lon) : null;
+          rows.push([iss, new Date(H).toISOString().slice(0, 13) + ':00Z', L, st.id, st.lat, st.lon, +e.toFixed(2), es == null ? '' : +es.toFixed(2), fa == null ? '' : +(e * fa).toFixed(2), pe ?? '', nv, +(await rainFactor(DATA, st.lat, st.lon, H)).toFixed(3), esP == null ? '' : +esP.toFixed(2), (v => v === undefined ? '' : +v.toFixed(3))(ecprAt(ECPR, st.lat, st.lon, H + HOUR)),
+            ok(ea), ok(eaS), faA == null ? '' : ok(ea * faA)]); } }
       const d = thaiDate(now), rfc = path.join(DATA, 'history', d.slice(0, 7), `rainfc-${d.replace(/-/g, '')}.csv`);
-      const rfcHdr = 'issued_utc,hour_start_utc,lead_h,station_id,lat,lon,ecmwf_mmh,ecmwf_shift_mmh,ecmwf_amount_mmh,persist_mmh,nowcast_mmh,chelsa_factor,ecmwf_shift_pure_mmh,ecpr_mmh';
+      const rfcHdr = 'issued_utc,hour_start_utc,lead_h,station_id,lat,lon,ecmwf_mmh,ecmwf_shift_mmh,ecmwf_amount_mmh,persist_mmh,nowcast_mmh,chelsa_factor,ecmwf_shift_pure_mmh,ecpr_mmh,aifs_mmh,aifs_shift_mmh,aifs_amount_mmh';
       const rfcText = await fs.readFile(rfc, 'utf8').catch(() => null);
       if (rfcText != null && rfcText.includes('\n' + iss.slice(0, 13))) log('rain forecast log: this issue hour is already logged (second run in the hour)');   // fit_rain_blend.py does not dedupe
       else { // a day's file begun before a column was added keeps its own header's columns (rows cut to that header: no column under
@@ -762,6 +779,7 @@ async function main() {
         const nCol = logCols(rfcText, rfcHdr); await appendCSV(rfc, rfcHdr, nCol < rfcHdr.split(',').length ? rows.map(r => r.slice(0, nCol)) : rows);
       log(`rain forecast log: ${rows.length} station-leads${nCol < rfcHdr.split(',').length ? ` (${nCol} columns, as the file's header)` : ''}`); } }
     if (D) rainInfo && (rainInfo.corr = { t: D.t, shiftH: D.shiftH, lon0: D.lon0, lat0: D.lat0, step: D.step, nx: D.nx, ny: D.ny, lnf100: D.lnf100, w: CFG.rainBlend, latestH: rcache.latest ? Math.floor(rcache.latest / HOUR) * HOUR - HOUR : null });
+    if (Dai) rainInfo && (rainInfo.corrAifs = { t: Dai.t, shiftH: Dai.shiftH, lon0: Dai.lon0, lat0: Dai.lat0, step: Dai.step, nx: Dai.nx, ny: Dai.ny, lnf100: Dai.lnf100, w: CFG.rainBlendAifs, latestH: rcache.latest ? Math.floor(rcache.latest / HOUR) * HOUR - HOUR : null });
   } catch (e) { log(`radar scoring/nowcast failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=radar::${e.message}`); }
 
   // compact copy for the page: 36 h back (dispersion spin-up) to 75 h ahead (longest forecast option + interpolation)
@@ -815,41 +833,52 @@ async function main() {
     state.wxml ||= { t2: {}, pr: {} }; state.wxml.rh ||= {}; state.wxml.ws ||= {};   // rh, ws: candidates (logged and checked, not shown yet)
     // the rain engine and the rain check need yesterday's observed-rain archive: wait for it until noon (it is written from 06:00
     // unless the rain block was skipped or too few hours were held), then go on without it rather than never learn the day
+    // AIFS ENS (developer page, TEST, owner 3 Dec 2026: the same methods, only the input differs): the same temperature downscaling
+    // and the same weather ML with its own experts (state.wxmlAi), log (wxfai-*.csv), training store (mltrain/ai/) and gates;
+    // nothing of it reaches the IFS weather, the smoke model or the public page
+    let rAi = null;
+    if (Mai) { rAi = downscaleT2(Mai, demV, obsT, now, { sampleMet, sampleGrid, log: m => log('AIFS ENS ' + m) });
+      if (rAi?.file) await writeJSON(path.join(DATA, 'aifs-t2corr.json'), rAi.file); }
+    if (!rAi?.file) await fs.rm(path.join(DATA, 'aifs-t2corr.json'), { force: true });
+    if (!SIL) { state.wxmlAi ||= {}; for (const v of ['t2', 'pr', 'rh', 'ws']) state.wxmlAi[v] ||= {}; }
+    const WXS = [{ id: 'ifs', name: '', src: 'ECMWF', st: state.wxml, met, t2r: r, prefix: 'wxf', store: path.join(DATA, 'mltrain'), field: 'wx-ml.json', rec: 'mlwx' },
+      ...(SIL ? [] : [{ id: 'aifs', name: 'AIFS ENS ', src: 'AIFS', st: state.wxmlAi, met: Mai, t2r: rAi, prefix: 'wxfai', store: path.join(DATA, 'mltrain', 'ai'), field: 'wx-ml-aifs.json', rec: 'mlwxai' }])];
     const roW = await fs.access(path.join(DATA, 'history', ydayW.slice(0, 7), `rainobs-${ydayW.replace(/-/g, '')}.csv`)).then(() => true, () => false);
-    if (thH >= 7 && state.wxml.lastDay !== ydayW && (roW || thH >= 12)) {
+    for (const W of WXS) if (thH >= 7 && W.st.lastDay !== ydayW && (roW || thH >= 12)) {
       try {
         const dayStart = Date.parse(ydayW + 'T00:00:00+07:00'), dayEnd = dayStart + 864e5;
-        const D = await loadWxDataset(path.join(DATA, 'history'), wxMeta, { from: dayEnd - 36 * 864e5, to: dayEnd }), recs = {};
+        const D = await loadWxDataset(path.join(DATA, 'history'), wxMeta, { from: dayEnd - 36 * 864e5, to: dayEnd, prefix: W.prefix }), recs = {};
         for (const [v, eng, names] of [['t2', T2ENG, T2_NAMES], ['pr', PRENG, PR_NAMES], ['rh', RHENG, RH_NAMES], ['ws', WSENG, WS_NAMES]]) {
-          if (state.wxml[v].lastDay === ydayW) continue;   // already learned this day (a retry after the other variable failed): do not score it twice
-          const nSt = await storeWxDay(path.join(DATA, 'mltrain'), v, names, D[v], dayStart, zlib.gzipSync);
-          const nBack = await backfillStore(path.join(DATA, 'mltrain', 'wx', v), dayStart, d0 => storeWxDay(path.join(DATA, 'mltrain'), v, names, D[v], d0, zlib.gzipSync));
-          if (nBack) log(`ML ${v}: ${nBack} missing day(s) of the training store rebuilt from the logs`);
-          const sea = await loadWxSeason(path.join(DATA, 'mltrain'), v, names, dayStart + 12 * HOUR, zlib.gunzipSync, dayEnd);
-          if (D[v].length) recs[v] = eng.dailyLearn(state.wxml[v], D[v], { now, dayStart, dayEnd, seasonRows: sea, label: v, log });
-          else log(`ML ${v}: no verified rows yet (weather logs start 7 Oct 2026)`);
+          if (W.st[v].lastDay === ydayW) continue;   // already learned this day (a retry after the other variable failed): do not score it twice
+          const nSt = await storeWxDay(W.store, v, names, D[v], dayStart, zlib.gzipSync);
+          const nBack = await backfillStore(path.join(W.store, 'wx', v), dayStart, d0 => storeWxDay(W.store, v, names, D[v], d0, zlib.gzipSync));
+          if (nBack) log(`${W.name}ML ${v}: ${nBack} missing day(s) of the training store rebuilt from the logs`);
+          const sea = await loadWxSeason(W.store, v, names, dayStart + 12 * HOUR, zlib.gunzipSync, dayEnd);
+          if (D[v].length) recs[v] = eng.dailyLearn(W.st[v], D[v], { now, dayStart, dayEnd, seasonRows: sea, label: W.name + v, log });
+          else log(`${W.name}ML ${v}: no verified rows yet (weather logs start ${W.id === 'ifs' ? '7 Oct' : '4 Dec'} 2026)`);
           if (recs[v]) recs[v].stored = nSt;
         }
-        state.wxml.pr.detect = await rainDetectCheck(path.join(DATA, 'history'), dayEnd);
-        { const k = state.wxml.pr.detect; log(`weather ML rain correction check (${k.days} d, ${k.n} station-hours, ${k.wet} wet): rain hours caught ${k.hit_m} corrected vs ${k.hit_f} uncorrected, false alarms ${Math.round(k.fa_m * 100)} % vs ${Math.round(k.fa_f * 100)} % -> ${k.ok ? 'published' : 'NOT published'}`); }
-        for (const v of ['rh', 'ws']) { const k = state.wxml[v].check = await wxCandCheck(path.join(DATA, 'history'), v, dayEnd);
-          log(`weather ML ${v === 'rh' ? 'humidity' : 'wind'} candidate check (${k.days} d, ${k.n} station-hours from ${k.nDays} days): RMSE ${k.rmse_m} corrected vs ${k.rmse_f} ECMWF, bias ${k.bias_m} vs ${k.bias_f} -> ${k.ok ? 'would pass' : 'not passed'} (not shown on the page yet)`); }
-        state.wxml.lastDay = ydayW;
-        await writeJSON(path.join(DATA, 'history', ydayW.slice(0, 7), `mlwx-${ydayW.replace(/-/g, '')}.json`), recs);
-      } catch (e) { log(`weather ML daily learning failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=weather ML::${e.message}`); }
+        W.st.pr.detect = await rainDetectCheck(path.join(DATA, 'history'), dayEnd, 14, W.prefix);
+        { const k = W.st.pr.detect; log(`${W.name}weather ML rain correction check (${k.days} d, ${k.n} station-hours, ${k.wet} wet): rain hours caught ${k.hit_m} corrected vs ${k.hit_f} uncorrected, false alarms ${Math.round(k.fa_m * 100)} % vs ${Math.round(k.fa_f * 100)} % -> ${k.ok ? 'published' : 'NOT published'}`); }
+        for (const v of ['rh', 'ws']) { const k = W.st[v].check = await wxCandCheck(path.join(DATA, 'history'), v, dayEnd, 14, W.prefix);
+          log(`${W.name}weather ML ${v === 'rh' ? 'humidity' : 'wind'} candidate check (${k.days} d, ${k.n} station-hours from ${k.nDays} days): RMSE ${k.rmse_m} corrected vs ${k.rmse_f} ${W.src}, bias ${k.bias_m} vs ${k.bias_f} -> ${k.ok ? 'would pass' : 'not passed'} (not shown on the page yet)`); }
+        W.st.lastDay = ydayW;
+        await writeJSON(path.join(DATA, 'history', ydayW.slice(0, 7), `${W.rec}-${ydayW.replace(/-/g, '')}.json`), recs);
+      } catch (e) { log(`${W.name}weather ML daily learning failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=weather ML::${e.message}`); }
     }
-    let wxmlInfo = null;
-    try {
-      const iso0 = new Date(now).toISOString(), stamp0 = iso0.slice(0, 13).replace(/[-:]/g, ''), wxf = path.join(DATA, 'history', iso0.slice(0, 7), `wxf-${stamp0}.csv`);
-      const tI = Math.floor(now / HOUR) * HOUR, onT = T2ENG.active(state.wxml.t2), candP = PRENG.active(state.wxml.pr), onP = candP && state.wxml.pr.detect?.ok === true;   // candP: logged (pr_ml) for the check; onP: published
+    let wxmlInfo = null, wxmlAiInfo = null;
+    for (const W of WXS) if (W.met) try {
+      let info = null; const met = W.met, r = W.t2r;   // the source's weather and its temperature downscaling (IFS: the met grids and r above)
+      const iso0 = new Date(now).toISOString(), stamp0 = iso0.slice(0, 13).replace(/[-:]/g, ''), wxf = path.join(DATA, 'history', iso0.slice(0, 7), `${W.prefix}-${stamp0}.csv`);
+      const tI = Math.floor(now / HOUR) * HOUR, onT = T2ENG.active(W.st.t2), candP = PRENG.active(W.st.pr), onP = candP && W.st.pr.detect?.ok === true;   // candP: logged (pr_ml) for the check; onP: published
       // issue-time inputs: measured temperature of the last full hour and its lead-1 forecast (previous runs' logs); observed rain 2 h back
       const prevF = new Map(), pIso = new Date(tI - 2 * HOUR).toISOString();
       const prevH = new Map(), prevW = new Map();
-      try { const txt = await fs.readFile(path.join(DATA, 'history', pIso.slice(0, 7), `wxf-${pIso.slice(0, 13).replace(/[-:]/g, '')}.csv`), 'utf8');
+      try { const txt = await fs.readFile(path.join(DATA, 'history', pIso.slice(0, 7), `${W.prefix}-${pIso.slice(0, 13).replace(/[-:]/g, '')}.csv`), 'utf8');
         const [hd, ...ls] = txt.trim().split('\n'), hc = hd.split(','), iH = hc.indexOf('rh_ecmwf'), iW = hc.indexOf('ws_ecmwf');
         for (const l of ls) { const v = l.split(','); if (v[3] !== '1') continue; if (v[7] !== '' && isFinite(+v[7])) prevF.set(v[2], +v[7]);
           if (iH >= 0 && v[iH] !== '' && isFinite(+v[iH])) prevH.set(v[2], +v[iH]); if (iW >= 0 && v[iW] !== '' && isFinite(+v[iW])) prevW.set(v[2], +v[iW]); } } catch {}   // '' stays missing, as in training
-      const onH = RHENG.active(state.wxml.rh), onW = WSENG.active(state.wxml.ws), obsW = (id, t) => (a4tH.get(id) || []).find(x => x[0] === t)?.[2] || null;
+      const onH = RHENG.active(W.st.rh), onW = WSENG.active(W.st.ws), obsW = (id, t) => (a4tH.get(id) || []).find(x => x[0] === t)?.[2] || null;
       const obsAt = (id, t) => { const row = (a4tH.get(id) || []).find(x => x[0] === t); return row?.[2]?.t2 ?? null; };
       const leads = [...new Set([...CFG.logLeads, ...WXML.leads])].sort((a, b) => a - b), rowsW = [], corrT = new Map(), corrP = new Map();
       for (const s of a4tSt) {
@@ -863,13 +892,13 @@ async function main() {
           const tv = tI + L * HOUR, tm = tv - T2CFG.obsOffsetMs, m = sampleMet(met, s.lat, s.lon, tm), mp = sampleMet(met, s.lat, s.lon, tv), d = t2Down(met, demV, r?.file || null, s.lat, s.lon, tm, sampleGrid, tv);
           const prF = mp?.pr != null ? mp.pr * await rainFactor(DATA, s.lat, s.lon, tv) : null;
           const o = { lead: L, tValid: tv, lat: s.lat, lon: s.lon, elev: Math.round(z), t2: d.down, t2e: m?.t2, pr: prF, oT2: oT ?? NaN, lastErr: oT != null && fT != null && isFinite(fT) ? oT - fT : NaN, obsLast, obs6: k6 >= 4 ? obs6 * 6 / k6 : NaN };
-          const cT = onT && d.down != null ? T2ENG.correction(state.wxml.t2, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: t2Features(o) }) : 0;
-          const cP = candP && prF != null ? PRENG.correction(state.wxml.pr, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: prFeatures(o) }) : 0;
+          const cT = onT && d.down != null ? T2ENG.correction(W.st.t2, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: t2Features(o) }) : 0;
+          const cP = candP && prF != null ? PRENG.correction(W.st.pr, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: prFeatures(o) }) : 0;
           // humidity and 10-m wind at the station (ECMWF at valid − 30 min, as the Air4Thai hourly means), and their candidate corrections
           const rhE = m?.rh != null && Number.isFinite(m.rh) ? m.rh : null, wsE = m && Number.isFinite(m.u10) ? Math.hypot(m.u10, m.v10) : null;
           Object.assign(o, { rh: rhE ?? NaN, oRH: oWx?.rh ?? NaN, lastErrRH: oWx?.rh != null && fH != null ? oWx.rh - fH : NaN, ws: wsE ?? NaN, ws100: m?.ws ?? NaN, oWS: oWx?.ws ?? NaN, lastErrWS: oWx?.ws != null && fW != null ? oWx.ws - fW : NaN });
-          const cH = onH && rhE != null ? RHENG.correction(state.wxml.rh, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: rhFeatures(o) }) : 0;
-          const cW = onW && wsE != null ? WSENG.correction(state.wxml.ws, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: wsFeatures(o) }) : 0;
+          const cH = onH && rhE != null ? RHENG.correction(W.st.rh, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: rhFeatures(o) }) : 0;
+          const cW = onW && wsE != null ? WSENG.correction(W.st.ws, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: wsFeatures(o) }) : 0;
           if (WXML.leads.includes(L)) { (corrT.get(L) || corrT.set(L, []).get(L)).push({ lat: s.lat, lon: s.lon, y: cT }); (corrP.get(L) || corrP.set(L, []).get(L)).push({ lat: s.lat, lon: s.lon, y: cP }); }
           if (CFG.logLeads.includes(L)) rowsW.push([new Date(tI).toISOString().slice(0, 13) + ':00Z', new Date(tv).toISOString().slice(0, 13) + ':00Z', s.id, L, Math.round(z),
             m?.t2 != null ? +m.t2.toFixed(2) : '', d.terrain != null ? +d.terrain.toFixed(2) : '', d.down != null ? +d.down.toFixed(2) : '', mp?.pr != null ? +mp.pr.toFixed(2) : '',
@@ -885,7 +914,7 @@ async function main() {
       // (rh_ml, ws_ml; equal to ECMWF until an expert earns weight; checked daily by wxCandCheck, not shown on the page yet)
       if (await fs.access(wxf).then(() => false, () => true)) {
         await appendCSV(wxf, 'issued_utc,valid_utc,station_id,lead_h,elev_m,t2_ecmwf,t2_terrain,t2_down,pr_ecmwf,pr_fine,t2_ml,pr_ml,rh_ecmwf,ws_ecmwf,ws100_ecmwf,rh_ml,ws_ml', rowsW);
-        log(`weather forecast log ${path.basename(wxf)}: ${rowsW.length} rows`);
+        log(`${W.name}weather forecast log ${path.basename(wxf)}: ${rowsW.length} rows`);
       }
       // map: the stations' corrections kriged to 0.1° for each lead (fading to 0 far from stations); the page adds them (temperature, °C)
       // or multiplies (rain, (R + 0.2)·e^c − 0.2) on top of its 0.025° values
@@ -897,21 +926,19 @@ async function main() {
         const field = (pts, sc) => { if (pts.every(p => Math.abs(p.y) < 1e-6)) return null; const f = krigeField(pts, spec, { K: 16, declusterDeg: 0.25 }); return f ? enc(f.values, sc) : null; };
         const file = { t0: tI, ...spec, enc: 'int-dx', leads: WXML.leads, scaleT2: 100, scalePr: 1000, active: { t2: onT, pr: onP },
           t2: onT ? WXML.leads.map(L => field(corrT.get(L) || [], 100)) : null, pr: onP ? WXML.leads.map(L => field(corrP.get(L) || [], 1000)) : null };
-        await writeJSON(path.join(DATA, 'wx-ml.json'), file);
-        wxmlInfo = { file: 'data/wx-ml.json', t0: tI, active: file.active, weights: { t2: state.wxml.t2.weights, pr: state.wxml.pr.weights } };
-        log(`weather ML field: ${WXML.leads.length} leads at ${st_}°, temperature ${onT ? 'on' : 'off'}, rain ${onP ? 'on' : 'off'}`);
+        await writeJSON(path.join(DATA, W.field), file);
+        info = { file: 'data/' + W.field, t0: tI, active: file.active, weights: { t2: W.st.t2.weights, pr: W.st.pr.weights } };
+        log(`${W.name}weather ML field: ${WXML.leads.length} leads at ${st_}°, temperature ${onT ? 'on' : 'off'}, rain ${onP ? 'on' : 'off'}`);
       }
-      if (!wxmlInfo) wxmlInfo = { file: null, active: { t2: onT, pr: onP }, weights: { t2: state.wxml.t2.weights || null, pr: state.wxml.pr.weights || null } };
-    } catch (e) { log(`weather forecast log / ML failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=weather ML::${e.message}`); }
+      if (!info) { await fs.rm(path.join(DATA, W.field), { force: true }); info = { file: null, active: { t2: onT, pr: onP }, weights: { t2: W.st.t2.weights || null, pr: W.st.pr.weights || null } }; }
+      if (W.id === 'ifs') wxmlInfo = info; else wxmlAiInfo = info;
+    } catch (e) { log(`${W.name}weather forecast log / ML failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=weather ML::${e.message}`); }
     // AIFS ENS beside the current weather (developer page, TEST, owner 3 Dec 2026; scripts/aifs.mjs, extracts of scripts/aifs_ens.py):
-    // the same downscaling (terrain on the DEM + its own station residuals; rain × CHELSA), no weather ML, no rain blend. Once per AIFS
-    // run both forecasts are logged at the Air4Thai stations (aifscmp-*.csv), and once a day both are scored (scripts/aifs_score.mjs).
+    // the same downscaling, weather ML and rain blend as the IFS weather (above and in the radar block, with its own experts and weights).
+    // Once per AIFS run both forecasts are logged at the Air4Thai stations (aifscmp-*.csv), and once a day both are scored (scripts/aifs_score.mjs).
     if (!SIL) try {
-      const runs = await loadAifsRuns(path.join(DATA, 'history'), now), R = runs[0];
+      const R = aiRuns[0];
       if (R && R.run > now - AIFS.maxAgeH * HOUR) {
-        const Mai = aifsMet(runs, now - (T2CFG.windowH + 2) * HOUR, R.times[R.times.length - 1]);
-        const rAi = Mai ? downscaleT2(Mai, demV, obsT, now, { sampleMet, sampleGrid, log: m => log('AIFS ENS ' + m) }) : null;
-        if (rAi?.file) await writeJSON(path.join(DATA, 'aifs-t2corr.json'), rAi.file); else await fs.rm(path.join(DATA, 'aifs-t2corr.json'), { force: true });
         state.aifs ||= {};
         if (state.aifs.logged !== R.run) {
           const ECPR = await loadEcpr(path.join(DATA, 'ecmwf-pr.json')), tI = Math.floor(now / HOUR) * HOUR, rows = [], met1 = met.times[met.times.length - 1];
@@ -934,7 +961,8 @@ async function main() {
           state.aifs.score = S.byDay.slice(0, 5); log(`AIFS ENS vs current weather scored: ${S.runs} runs, ${S.byDay.reduce((a, d) => a + d.t2.n, 0)} temperature pairs`); }
         aifsInfo = { file: 'data/aifs-ens.json', run: R.run, members: R.members, t1: R.times[R.times.length - 1], oro: !!R.oro, lapse: T2CFG.lapse, efoldH: T2CFG.efoldH,
           corr: rAi?.file ? 'data/aifs-t2corr.json' : null, tA: rAi?.file?.tA ?? null, cv: rAi?.cv ? { ecmwf: rAi.cv.ecmwf, terrain: rAi.cv.terrain, stations: rAi.cv.stations, n: rAi.cv.n } : null,
-          cvCurrent: r?.cv ? { ecmwf: r.cv.ecmwf, terrain: r.cv.terrain, stations: r.cv.stations, n: r.cv.n } : null, score: state.aifs.score || null };
+          cvCurrent: r?.cv ? { ecmwf: r.cv.ecmwf, terrain: r.cv.terrain, stations: r.cv.stations, n: r.cv.n } : null, score: state.aifs.score || null,
+          wxml: wxmlAiInfo, rh: !!R.f.rh };
         log(`AIFS ENS (developer page): run ${new Date(R.run).toISOString().slice(0, 13)}Z, ${R.members} members, orography ${R.oro ? 'yes' : 'no'}, station correction ${rAi?.file ? 'on' : 'off'}`);
       }
     } catch (e) { log(`AIFS ENS (developer page) failed: ${e.message}`); }

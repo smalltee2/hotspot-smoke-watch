@@ -4464,10 +4464,14 @@ async function saveMapImage(kind,btn){
     g.fillStyle='#ffffff'; g.fillRect(0,0,W,Hh);
     const logo=await new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src='assets/sea-haf-logo-light.svg'; });
     if(logo) g.drawImage(logo,pad,28,302,80);
-    const font=(wt,px)=>`${wt} ${px}px "Noto Sans Thai","Sarabun",system-ui,sans-serif`, tx=logo?pad+330:pad;
-    g.fillStyle='#1d2321'; g.font=font(700,40); g.fillText(title+(/^PM2\.5/.test(title)?T(' · 3 km resolution',' · ความละเอียด 3 กม.'):'')+(regName_?' · '+regName_:''),tx,66,W-tx-pad);   // PM2.5 maps: the 0.025° grid (owner, 2 Dec 2026)
-    g.font=font(500,24); g.fillStyle='#38423e'; g.fillText(sub,tx,104,W-tx-pad);
-    g.font=font(400,20); g.fillStyle='#5d6763'; g.fillText(meta||`SEA-HAF · Southeast Asia Hybrid Air Quality Forecast · ${T('issued','ออกพยากรณ์')} ${dl(P.data.generated)}`,tx,134,W-tx-pad);
+    // the SEEN logo (School of Energy and Environment, University of Phayao; owner, 3 Dec 2026) beside it, at the header's right
+    // edge, the same height; the header texts stop short of it
+    const seen=await new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src='assets/seen-logo.png'; });
+    const seenW=seen?Math.round(80*seen.naturalWidth/seen.naturalHeight):0; if(seen) g.drawImage(seen,W-pad-seenW,28,seenW,80);
+    const font=(wt,px)=>`${wt} ${px}px "Noto Sans Thai","Sarabun",system-ui,sans-serif`, tx=logo?pad+330:pad, txR=W-pad-(seen?seenW+24:0);
+    g.fillStyle='#1d2321'; g.font=font(700,40); g.fillText(title+(/^PM2\.5/.test(title)?T(' · 3 km resolution',' · ความละเอียด 3 กม.'):'')+(regName_?' · '+regName_:''),tx,66,txR-tx);   // PM2.5 maps: the 0.025° grid (owner, 2 Dec 2026)
+    g.font=font(500,24); g.fillStyle='#38423e'; g.fillText(sub,tx,104,txR-tx);
+    g.font=font(400,20); g.fillStyle='#5d6763'; g.fillText(meta||`SEA-HAF · Southeast Asia Hybrid Air Quality Forecast · ${T('issued','ออกพยากรณ์')} ${dl(P.data.generated)}`,tx,134,txR-tx);
     const X=lon=>mx+(lon-w)/(e-w)*mapW, Y=lat=>head+(n-lat)/(n-so)*mapH;
     g.save(); g.beginPath(); g.rect(mx,head,mapW,mapH); g.clip();
     g.fillStyle='#dfe9f1'; g.fillRect(mx,head,mapW,mapH);

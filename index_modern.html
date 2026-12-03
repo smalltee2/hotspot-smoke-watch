@@ -4171,7 +4171,7 @@ function hereHTML(lat,lon,acc){
     </tbody></table>
     ${hereTrend(lat,lon)}
     <div class="act"><button class="btn" type="button" id="hereAdd">${T('Add as my point','เพิ่มเป็นจุดของฉัน')}</button>${acc!=null?` <button class="btn" type="button" id="herePush" aria-pressed="${pushOn()}">${pushOn()?T('🔔 Alerts on · turn off','🔔 เปิดแจ้งเตือนอยู่ · ปิด'):T('🔔 Alert me when PM₂.₅ here gets high','🔔 แจ้งเตือนเมื่อฝุ่นที่นี่เริ่มสูง')}</button>`:''}</div>
-    <div class="note" style="font-size:.68rem">${pushOn()?T('Alerts on: a notification ahead of time when the forecast for the next 6 hours at your location reaches 37.5 µg/m³ (orange, starting to affect health), and another when it gets there; again only after it has dropped below. For this, a cell of about 5 km around your location is kept on the server (not the exact position); turning alerts off deletes it.','เปิดแจ้งเตือนอยู่: จะแจ้งล่วงหน้าเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณถึง 37.5 µg/m³ (สีส้ม เริ่มมีผลกระทบต่อสุขภาพ) และแจ้งอีกครั้งเมื่อถึงเวลานั้นจริง จะแจ้งรอบใหม่หลังค่าลดลงต่ำกว่าเกณฑ์ก่อน เพื่อการนี้ระบบเก็บช่องพื้นที่ราว 5 กม. รอบตำแหน่งของคุณไว้บนเซิร์ฟเวอร์ (ไม่ใช่พิกัดจริง) และลบทิ้งเมื่อปิดการแจ้งเตือน'):T('Your location stays on this device.','ตำแหน่งของคุณเก็บอยู่ในเครื่องนี้เท่านั้น')}</div></div>`;
+    <div class="note" style="font-size:.68rem">${pushOn()?T('Alerts on: a notification ahead of time when the forecast for the next 6 hours at your location reaches 37.5 µg/m³ (orange, starting to affect health), and another when it gets there; again only after it has dropped below. For this, a cell of about 5 km around your location is kept on the server (not the exact position), updated each time you open the page; turning alerts off deletes it.','เปิดแจ้งเตือนอยู่: จะแจ้งล่วงหน้าเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณถึง 37.5 µg/m³ (สีส้ม เริ่มมีผลกระทบต่อสุขภาพ) และแจ้งอีกครั้งเมื่อถึงเวลานั้นจริง จะแจ้งรอบใหม่หลังค่าลดลงต่ำกว่าเกณฑ์ก่อน เพื่อการนี้ระบบเก็บช่องพื้นที่ราว 5 กม. รอบตำแหน่งของคุณไว้บนเซิร์ฟเวอร์ (ไม่ใช่พิกัดจริง) และอัปเดตทุกครั้งที่เปิดเว็บ ลบทิ้งเมื่อปิดการแจ้งเตือน'):T('Your location stays on this device.','ตำแหน่งของคุณเก็บอยู่ในเครื่องนี้เท่านั้น')}</div></div>`;
 }
 // the readout is a box fixed on the map (#hereBox, class mappop; since 28 Nov 2026, before that in the side panel), not a Leaflet
 // popup: a popup makes Leaflet auto-pan, which fights the region lock and makes the map shake
@@ -4200,7 +4200,8 @@ function renderHereBox(){
 // hour and the highest of the next 6 h, as the map shows it, and sends two kinds of alert (owner, 3 Dec 2026): ahead, when the
 // next 6 h reach 37.5 µg/m³ (Thai PCD orange), and now, when this hour reaches it; each once, again only after the whole 7 hours
 // have been below and at least 6 h after the last one of that kind. The cell follows the viewer: each time the page finds the location
-// (GPS) in another cell, it sends the new cell. iPhone/iPad: Web Push works only from the home-screen app (iOS 16.4+).
+// (GPS: on opening the page and with the locate button) in another cell, it sends the new cell. A web page cannot read the
+// location while it is closed, so between visits the alerts stay with the last cell found. iPhone/iPad: Web Push works only from the home-screen app (iOS 16.4+).
 const PUSH={api:'https://sea-haf.pages.dev/api/push', cell:0.05, hours:6};
 const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const pushOn=()=>store.get('hsw.push')==='1'&&pushOK()&&Notification.permission==='granted';
@@ -4988,7 +4989,7 @@ function renderLocPop(){
 }
 function closeLocPop(){ LOCPOP=null; $('locPop').hidden=true; }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&LOCPOP) closeLocPop(); });
-function openLocPop(lat,lon,acc){ LOCPOP={lat,lon,acc}; renderLocPop.focused=0; renderLocPop(); ensureT2(renderLocPop); ensureRainObs(renderLocPop); ensureRainFac(renderLocPop); }
+function openLocPop(lat,lon,acc){ LOCPOP={lat,lon,acc}; if(acc!=null) pushFollow(lat,lon);   // alerts follow the location found on opening the page too renderLocPop.focused=0; renderLocPop(); ensureT2(renderLocPop); ensureRainObs(renderLocPop); ensureRainFac(renderLocPop); }
 // ---- short summary of a clicked place (redesigned page): PM2.5 and weather at the slider time
 function clickInfoHTML(lat,lon){
   const t=curT(); if(t==null||!P.data){ const pv0=provinceOf(lat,lon);   // no forecast: name the place anyway, and say what to do

@@ -43,6 +43,10 @@ See `README.md` for the method and data sources.
 - Test before changing a method (owner, 28 Nov 2026): a change to the forecast, a correction, a check or a threshold is backtested on
   the logs first, and is not made when the test shows the results get worse (fewer high hours caught, a larger false-alarm share,
   or a larger RMSE) or no better; report the test and leave the code as it is. Say so too when a change could not be tested.
+- Same methods, new inputs (owner, 4 Dec 2026): the verified system (CAMS PM2.5, ECMWF IFS weather) is the reference. A new data set
+  under test (SILAM, GEOS-FP, CAMS 5 days, AIFS ENS, ...) goes through all the same methods by the same code, only the input changes:
+  the same corrections with its own state and fitted weights (zero until fitted), the same gates, the same page code and the same
+  scoring on the same station-hours. No model-only copies or shortcuts; where a step truly cannot apply, say why in a comment.
 - Fix without asking (owner, 29 Nov 2026): what does not change the forecast system or the core of the pipeline (bugs in logging,
   checks of the logs, fit and analysis scripts, docs, comments, page texts and layout, tests, workflow upkeep) is decided on
   scientific grounds and fixed directly (PR, merge, check the next run), then reported. Changes to the forecast or a correction

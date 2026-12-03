@@ -18,7 +18,8 @@ test('state: shared keys from the CAMS run, model keys from the last SILAM run, 
 test('page file: own files under data/silam/, shared parts from the CAMS run', () => {
   const sil = { model: { name: 'SILAM' }, runlog: ['x'], hours: [1], rk: { biasFine: { file: 'data/rk-bias.json' } }, rkA: { biasFine: { file: 'data/rk-bias-A.json' } },
     ml: { field: { file: 'data/ml-field.json', t0: 5 } }, t2down: null, rainObs: null, met: { file: 'data/met-web.json' }, dem: { file: 'data/static/elev.json' } };
-  const d = pageDoc(sil, { t2down: { a: 1 }, rainObs: { b: 1 }, met: { file: 'data/met-web.json', fetched: 9 } });
+  const d = pageDoc(sil, { t2down: { a: 1 }, rainObs: { b: 1 }, met: { file: 'data/met-web.json', fetched: 9 }, aifs: { run: 7 } });
+  assert.equal(d.aifs.run, 7);
   assert.equal(d.rk.biasFine.file, 'data/silam/rk-bias.json'); assert.equal(d.rkA.biasFine.file, 'data/silam/rk-bias-A.json');
   assert.equal(d.ml.field.file, 'data/silam/ml-field.json'); assert.equal(d.ml.field.t0, 5);
   assert.deepEqual(d.t2down, { a: 1 }); assert.deepEqual(d.rainObs, { b: 1 }); assert.equal(d.met.fetched, 9);

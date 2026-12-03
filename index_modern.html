@@ -3332,13 +3332,13 @@ function aiT2At(lat,lon,t){ const A=AIFSD; if(!A) return null; const T_=A.times;
 // only while its rain gate passes), AIFS's own rain blend (rainObs.corrAifs, weights fitted by fit_rain_blend.py --base aifs) and the nowcast
 function aiBlock(k,lat,lon,t){ const A=AIFSD; if(!A||!A.f[k]) return null; const m=t-1800e3, T_=A.times, i=T_.findIndex((x,j)=>j>0&&m>T_[j-1]&&m<=x); return i<0?null:aiBil(A,A.f[k][i],A.scale[k],lat,lon); }
 function aiRainAt(lat,lon,t){ const o=rainFineAt(lat,lon,t); if(o!==undefined) return o; let v=aiBlock('pr',lat,lon,t); if(v==null) return null; if(v>0) v*=rainFactorAt(lat,lon,t);
-  const c=wxmlAt('pr',lat,lon,t,AIFSD.wxml); return rainBlend(lat,lon,t,c?Math.max(0,(v+0.2)*Math.exp(c)-0.2):v,P.data?.rainObs?.corrAifs,(la,lo,tt)=>aiBlock('pr',la,lo,tt)); }
+  const c=wxmlAt('pr',lat,lon,t,AIFSD.wxml); return rainBlend(lat,lon,t,c?Math.max(0,(v+0.2)*Math.exp(c)-0.2):v,P.data?.rainObs?.corrAifs??null,(la,lo,tt)=>aiBlock('pr',la,lo,tt)); }   // null (not yet diagnosed): no blend, never the IFS weights
 // the explanation under the switch (classic page) / behind its (i) button (redesign), with the scores so far
 function aifsNoteText(){ const I=P.data?.aifs; if(!I) return T('AIFS ENS: no run extracted yet.','AIFS ENS: ยังไม่มีรอบที่ดึงข้อมูลได้');
   const ml=I.wxml?.active||{}, bl=(w=>!!w&&['shift','amount','persist'].some(k=>(w[k]||[]).some(p=>p[1]>0)))(P.data?.rainObs?.corrAifs?.w);
   const run=new Date(I.run).toISOString().slice(0,13).replace('T',' ')+' UTC', f=(o)=>o&&o.rmse!=null?`${o.rmse}/${o.bias>0?'+':''}${o.bias}`:'–';
-  let s=T(`<b>ECMWF AIFS ENS</b> (test): ECMWF's machine-learning ensemble, run ${run}, mean of ${I.members} members, 0.25°, 6-hourly to 120 h (ECMWF open data, CC BY 4.0). Downscaled the same way as the current weather: temperature brought to the 0.025° terrain (6.5 °C/km) with the Air4Thai stations' corrections of AIFS's own errors${I.corr?'':' (not used this run: they did not lower the left-out error)'}; rain = the 6-h mean rate × the CHELSA rain pattern, so short showers are spread over 6 h. After that the same steps as the current weather, with AIFS's own fits: hours already observed show the radar / satellite rain; the weather-ML correction learns AIFS's own errors (temperature ${ml.t2?'on':'not yet'}, rain ${ml.pr?'on':'not yet'}: on once its experts earn weight and, for rain, its gate passes); the rain blend with the radar uses AIFS's own timing and amount check, with weights ${bl?'fitted':'still 0 until fitted on about 3 weeks of AIFS logs'}; the radar nowcast as for the current weather. Wind, the smoke model and all PM<sub>2.5</sub> stay on ECMWF IFS.`,
-    `<b>ECMWF AIFS ENS</b> (ทดลอง): แบบจำลอง AI แบบหลายสมาชิกของ ECMWF รอบ ${run} ค่าเฉลี่ย ${I.members} สมาชิก 0.25° ทุก 6 ชั่วโมง ถึง 120 ชม. (ข้อมูลเปิด ECMWF, CC BY 4.0) ย่อส่วนแบบเดียวกับข้อมูลอากาศปัจจุบัน: อุณหภูมิปรับตามภูมิประเทศ 0.025° (6.5 °C/กม.) และปรับด้วยค่าคลาดเคลื่อนของ AIFS เองที่สถานี Air4Thai${I.corr?'':' (รอบนี้ไม่ใช้ เพราะไม่ช่วยลดความคลาดเคลื่อนแบบเว้นสถานี)'} ฝน = อัตราเฉลี่ย 6 ชม. × รูปแบบฝน CHELSA ฝนสั้น ๆ จึงถูกเกลี่ยไปทั้ง 6 ชม. จากนั้นผ่านขั้นตอนเดียวกับข้อมูลอากาศปัจจุบันทุกขั้น โดยใช้ค่าที่ปรับเทียบสำหรับ AIFS เอง: ชั่วโมงที่ตรวจวัดแล้วแสดงฝนจากเรดาร์/ดาวเทียม; การปรับด้วยการเรียนรู้ของเครื่องเรียนจากความคลาดเคลื่อนของ AIFS เอง (อุณหภูมิ ${ml.t2?'ใช้แล้ว':'ยังไม่ใช้'} ฝน ${ml.pr?'ใช้แล้ว':'ยังไม่ใช้'}: ใช้เมื่อผู้เชี่ยวชาญได้น้ำหนัก และสำหรับฝนต้องผ่านเกณฑ์ตรวจสอบ); การผสมฝนกับเรดาร์ใช้การตรวจเวลาและปริมาณของ AIFS เอง น้ำหนัก${bl?'ปรับเทียบแล้ว':'ยังเป็น 0 จนกว่าจะปรับเทียบจากบันทึกของ AIFS ราว 3 สัปดาห์'}; nowcast จากเรดาร์เหมือนข้อมูลปัจจุบัน ลม แบบจำลองควัน และ PM<sub>2.5</sub> ทั้งหมดยังใช้ ECMWF IFS`);
+  let s=T(`<b>ECMWF AIFS ENS</b> (test): ECMWF's machine-learning ensemble, run ${run}, mean of ${I.members} members, 0.25°, 6-hourly to 120 h (ECMWF open data, CC BY 4.0). Downscaled the same way as the current weather: temperature brought to the 0.025° terrain (6.5 °C/km) with the Air4Thai stations' corrections of AIFS's own errors${I.corr?'':' (not used this run: they did not lower the left-out error)'}; rain = the 6-h mean rate × the CHELSA rain pattern, so short showers are spread over 6 h. After that the same steps as the current weather, with AIFS's own fits: hours already observed show the radar / satellite rain; the weather-ML correction learns AIFS's own errors (temperature ${ml.t2?'on':'not yet'}, rain ${ml.pr?'on':'not yet'}: on once its experts earn weight and, for rain, its gate passes); the rain blend with the radar uses AIFS's own timing and amount check, with weights ${bl?'fitted':'still 0 until fitted on about 3 weeks of AIFS logs'}; the radar nowcast with its provisional weights until the blend is fitted for AIFS. Wind, the smoke model and all PM<sub>2.5</sub> stay on ECMWF IFS.`,
+    `<b>ECMWF AIFS ENS</b> (ทดลอง): แบบจำลอง AI แบบหลายสมาชิกของ ECMWF รอบ ${run} ค่าเฉลี่ย ${I.members} สมาชิก 0.25° ทุก 6 ชั่วโมง ถึง 120 ชม. (ข้อมูลเปิด ECMWF, CC BY 4.0) ย่อส่วนแบบเดียวกับข้อมูลอากาศปัจจุบัน: อุณหภูมิปรับตามภูมิประเทศ 0.025° (6.5 °C/กม.) และปรับด้วยค่าคลาดเคลื่อนของ AIFS เองที่สถานี Air4Thai${I.corr?'':' (รอบนี้ไม่ใช้ เพราะไม่ช่วยลดความคลาดเคลื่อนแบบเว้นสถานี)'} ฝน = อัตราเฉลี่ย 6 ชม. × รูปแบบฝน CHELSA ฝนสั้น ๆ จึงถูกเกลี่ยไปทั้ง 6 ชม. จากนั้นผ่านขั้นตอนเดียวกับข้อมูลอากาศปัจจุบันทุกขั้น โดยใช้ค่าที่ปรับเทียบสำหรับ AIFS เอง: ชั่วโมงที่ตรวจวัดแล้วแสดงฝนจากเรดาร์/ดาวเทียม; การปรับด้วยการเรียนรู้ของเครื่องเรียนจากความคลาดเคลื่อนของ AIFS เอง (อุณหภูมิ ${ml.t2?'ใช้แล้ว':'ยังไม่ใช้'} ฝน ${ml.pr?'ใช้แล้ว':'ยังไม่ใช้'}: ใช้เมื่อผู้เชี่ยวชาญได้น้ำหนัก และสำหรับฝนต้องผ่านเกณฑ์ตรวจสอบ); การผสมฝนกับเรดาร์ใช้การตรวจเวลาและปริมาณของ AIFS เอง น้ำหนัก${bl?'ปรับเทียบแล้ว':'ยังเป็น 0 จนกว่าจะปรับเทียบจากบันทึกของ AIFS ราว 3 สัปดาห์'}; nowcast จากเรดาร์ใช้น้ำหนักชั่วคราวจนกว่าจะปรับเทียบการผสมสำหรับ AIFS ลม แบบจำลองควัน และ PM<sub>2.5</sub> ทั้งหมดยังใช้ ECMWF IFS`);
   const sc=I.score;
   if(sc&&sc.length&&sc.some(d=>d.t2.n)){ s+='<br>'+T('Scored on the measurements so far (current vs AIFS ENS), by forecast day: temperature RMSE/bias °C; rain blocks of 6 h ≥ 3 mm caught and false alarms:','ผลเทียบกับค่าตรวจวัดจนถึงตอนนี้ (ปัจจุบัน เทียบ AIFS ENS) แยกตามวันพยากรณ์: อุณหภูมิ RMSE/ความเอนเอียง °C; ช่วงฝน 6 ชม. ≥ 3 มม. ที่จับได้ และสัดส่วนเตือนผิด:');
     for(const d of sc) if(d.t2.n||d.rain6.n) s+=`<br>${T('day','วันที่')} ${d.day}: ${T('temp.','อุณหภูมิ')} ${f(d.t2.ec)} → ${f(d.t2.ai)} (n ${d.t2.n}); ${T('rain','ฝน')} ${d.rain6.ec.caught}/${d.rain6.wet} → ${d.rain6.ai.caught}/${d.rain6.wet}, ${T('false alarms','เตือนผิด')} ${d.rain6.ec.falseAlarmPct??'–'}% → ${d.rain6.ai.falseAlarmPct??'–'}%`; }
@@ -3481,9 +3481,13 @@ function sampleRegular(Gr,lat,lon){
 }
 // regression-kriging map value from raw CAMS c at (lat,lon) for valid time t
 // predictor vector at (lat,lon,t) in the order of rk.predictors; null if a needed input has not loaded
-// with the fire assimilation switched on (developer page), the corrections fitted after it are used: rkA and the stations' corrA/fc24A
-const useA=()=>!!$('useAssim')&&$('useAssim').checked&&!!(P.data&&P.data.assim&&P.data.assim.status==='ok');
-const curRK=()=>P.data?(useA()&&P.data.rkA?P.data.rkA:P.data.rk):null;
+// with the fire assimilation switched on (developer page; always on the public page), the published corrections are used: rkA and the
+// stations' corrM/corrA — the series the pipeline publishes, logs and scores whatever the assimilation's status (audit 4 Dec 2026: these
+// were dropped when the status was not 'ok', i.e. always for SILAM / GEOS-FP and for CAMS in hours without fires). Only the page's own
+// fire increment (useA) needs an assimilation that ran ('ok').
+const aOn=()=>!!$('useAssim')&&$('useAssim').checked;
+const useA=()=>aOn()&&!!(P.data&&P.data.assim&&P.data.assim.status==='ok');
+const curRK=()=>P.data?(aOn()&&P.data.rkA?P.data.rkA:P.data.rk):null;
 // the self-learning correction (corrM/fc24M) is present only once a learned expert has earned weight; it sits on top of the assimilated chain
 // learned map correction r̂(lat,lon,t): kriged station corrections every 3 h to 48 h (pipeline), bilinear in space, linear in time,
 // zero beyond the last field; applied as (C+1)·e^r̂ − 1 on top of the assimilated, kriged map
@@ -3501,13 +3505,13 @@ async function loadMlField(){ const m=P.data&&P.data.ml&&P.data.ml.field; if(!m)
   try{const r=await fetch(m.file+'?t='+m.t0); if(!r.ok){MLF=null; return;} const F=await r.json();
     if(F.enc==='int-dx'){ F.values=F.values.map(a=>{const out=new Float32Array(a.length); for(let iy=0;iy<F.ny;iy++){let q=0; for(let ix=0;ix<F.nx;ix++){const k=iy*F.nx+ix; q+=a[k]; out[k]=q/F.scale;}} return out;}); }
     F.src=m.file; MLF=F;}catch(e){MLF=null;} }
-function mlAt(lat,lon,t){ const M=MLF; if(!M||!useA()) return 0;
+function mlAt(lat,lon,t){ const M=MLF; if(!M||!aOn()) return 0;
   const L=(t-M.t0)/HR; if(L<=0) return 0; const Ls=M.leads; if(L>Ls[Ls.length-1]) return 0;
   let k=0; while(k<Ls.length-1&&Ls[k+1]<L) k++; const a=k<Ls.length-1?(L-Ls[k])/(Ls[k+1]-Ls[k]):0;
   const g=(vals)=>sampleRegular({lon0:M.lon0,lat0:M.lat0,step:M.step,nx:M.nx,ny:M.ny,values:vals},lat,lon)??0;
   const v0=g(M.values[k]), v1=k<Ls.length-1?g(M.values[k+1]):v0; const r=(L<Ls[0]?L/Ls[0]:1)*((1-a)*v0+a*v1);   // ramps from 0 at now to the first field
   return Math.max(-Math.LN2,Math.min(Math.LN2,r)); }
-const sCorr=s=>useA()&&s.corrM?s.corrM:useA()&&s.corrA?s.corrA:s.corr, sFc24=s=>useA()&&s.corrM?s.fc24M:useA()&&s.corrA?s.fc24A:s.fc24;
+const sCorr=s=>aOn()&&s.corrM?s.corrM:aOn()&&s.corrA?s.corrA:s.corr, sFc24=s=>aOn()&&s.corrM?s.fc24M:aOn()&&s.corrA?s.fc24A:s.fc24;
 function rkX(c,lat,lon,t){
   const rk=curRK(), names=rk.predictors||['ln(CAMS+1)'];
   if(names.includes('elevation_km')&&!DEM) return null; if(names.includes('ln(BLH_km)')&&!MET) return null;
@@ -3863,7 +3867,7 @@ const aqiKind=()=>{const u=unitMode(); return u.startsWith('th')?'th':u.startsWi
 const usScale=()=>aqiKind()==='us';
 function bandFor(v){ if(usScale()){const b=US_BANDS.find(b=>v<=b.max); return {color:b.color,en:T(b.en,b.th),ink:(b.max<=35.4)?'#1d2321':'#fff'};}
   const b=pcdBand(v); return {color:cssVar('--'+b.key),en:T(b.en,b.th),ink:'#fff'}; }
-// map colours in µg/m³ (hourly and 24-h mean): MAP_BANDS (uneven bands, Thai PCD thresholds, black above 300), shared by the total and
+// map colours in µg/m³ (hourly and 24-h mean): the map draws with the continuous THAI_STOPS below; MAP_BANDS (uneven bands, Thai PCD thresholds) is kept for reference, shared by the total and
 // fire-smoke layers; Thai AQI keeps the official PCD colours, US AQI the EPA colours.
 // Category words (pills, warnings) always follow the official PCD or EPA bands.
 const MS_BANDS=[{max:15,color:'#3b9fd9'},{max:25,color:'#5ec26a'},{max:37.5,color:'#f2d33c'},{max:50,color:'#f5a623'},{max:75,color:'#e8541b'},
@@ -3897,7 +3901,7 @@ function hexRGB(h){h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c)
 const FIELD_CACHE=new Map();
 function hourField(i,so,w,fx,fy,cell,fine){
   const G=P.data.grid, alpha=Math.max(0,+$('alpha').value||0);
-  const key=[P.data.generated,i,so.toFixed(3),w.toFixed(3),fx,fy,cell,fine?alpha:'-',S.sim?S.sim.tStart:0,!!DEM,!!MET,S.simInc?S.assimApplied:0,useA()?'A':'-'].join('|');
+  const key=[P.data.generated,i,so.toFixed(3),w.toFixed(3),fx,fy,cell,fine?alpha:'-',S.sim?S.sim.tStart:0,!!DEM,!!MET,S.simInc?S.assimApplied:0,aOn()?'A':'-'].join('|');
   if(FIELD_CACHE.has(key)) return FIELD_CACHE.get(key);
   const vals=G.values[i], t=P.data.hours[i];
   const base=(lat,lon)=>{const fxx=(lon-G.lon0)/G.step, fyy=(lat-G.lat0)/G.step; if(fxx<0||fyy<0||fxx>G.nx-1||fyy>G.ny-1) return -1;
@@ -3911,7 +3915,7 @@ function hourField(i,so,w,fx,fy,cell,fine){
   let I_=null; if(S.simInc){const k=idxIn(S.simInc.hours,t), sn=k>=0?S.simInc.snaps[k]:null; if(sn&&sn.n) I_=puffField(sn,w,so,fx,fy,cell);}
   const F=new Float32Array(fx*fy);
   // with the assimilation: the correction (fitted to CAMS + increment) is applied to CAMS + increment, so nothing is corrected twice
-  const ML_=P.data.ml&&P.data.ml.field&&useA();
+  const ML_=P.data.ml&&P.data.ml.field&&aOn();
   for(let y=0;y<fy;y++) for(let x=0;x<fx;x++){const la=so+(y+.5)*cell, lo=w+(x+.5)*cell; let c0=base(la,lo); if(c0>=0&&I_) c0=Math.max(0,c0+I_[y*fx+x]); let b=rkValue(c0,la,lo,t); if(b>=0&&ML_){const m=mlAt(la,lo,t); if(m) b=(b+1)*Math.exp(m)-1;}
     F[y*fx+x]=b<0?NaN:Math.max(0,b+(P_?alpha*(P_[y*fx+x]-A_[y*fx+x]):0));}
   FIELD_CACHE.set(key,F); const maxF=Math.max(26,Math.min(60,Math.floor(1.5e7/F.length)));   // ≤ ~60 MB of fields, but always a full 24-h window
@@ -4107,7 +4111,7 @@ function drawUnc(){
   const W=Math.min(1100,Math.round((e-w)*60)), H=Math.min(1100,Math.round((mercY(n)-mercY(so))/DEG*60));
   const rgb=UNC_COL.map(hexRGB);
   let cell=0.05; while(((e-w)/cell)*((n-so)/cell)>200000) cell*=1.25;
-  const fx=Math.ceil((e-w)/cell), fy=Math.ceil((n-so)/cell), key=[P.data.generated,so,w,fx,fy,!!DEM,!!MET,useA()?'A':'-'].join('|');   // rkSigma follows the assimilation toggle (rk / rkA)
+  const fx=Math.ceil((e-w)/cell), fy=Math.ceil((n-so)/cell), key=[P.data.generated,so,w,fx,fy,!!DEM,!!MET,aOn()?'A':'-'].join('|');   // rkSigma follows the assimilation toggle (rk / rkA)
   if(!S.unc||S.unc.key!==key){const F=new Float32Array(fx*fy);
     for(let y=0;y<fy;y++) for(let x=0;x<fx;x++){const la=so+(y+.5)*cell, lo=w+(x+.5)*cell, sg=rkSigma(camsAt(la,lo,i),la,lo); F[y*fx+x]=sg==null?NaN:(Math.exp(sg)-1)*100;}
     S.unc={key,F};}
@@ -6192,7 +6196,7 @@ function trendBlock(H,v,opt={}){
 }
 const AREA_CACHE={key:null}, INC_FIELDS={sim:null,map:new Map()};
 function areaSeries(){
-  const k=$('region').value, key=regKey()+'|'+(ADM[2]?'D':'')+'|'+(P.data?P.data.generated:'')+'|'+(S.simInc?S.assimApplied:0)+'|'+(useA()?'A':'-')+'|'+(T2D?T2D.key:'')+'|'+(RAINOBS?RAINOBS.key:'')+'|'+(MET?MET.fetched:'')+'|'+(WXML?WXML.t0:'')+'|'+Object.keys(RFAC).filter(k=>RFAC[k]).join(',');
+  const k=$('region').value, key=regKey()+'|'+(ADM[2]?'D':'')+'|'+(P.data?P.data.generated:'')+'|'+(S.simInc?S.assimApplied:0)+'|'+(aOn()?'A':'-')+'|'+(T2D?T2D.key:'')+'|'+(RAINOBS?RAINOBS.key:'')+'|'+(MET?MET.fetched:'')+'|'+(WXML?WXML.t0:'')+'|'+Object.keys(RFAC).filter(k=>RFAC[k]).join(',');
   if(AREA_CACHE.key===key) return AREA_CACHE;
   // provinces: 0.1° lattice inside Thai provinces. Area average: the same points, or on the whole-domain map a 0.25° lattice
   // over everything (so Thailand's denser lattice does not dominate the domain mean)
@@ -6468,9 +6472,9 @@ function renderLegend(){
     ticks.innerHTML=(u.startsWith('th')?['0','25','50','100','200','']:['0','15','25','37.5','75','']).map(t=>`<span>${t}</span>`).join(''); }
   $('legNote').textContent=LANG==='th'
     ? ({ug:'PM₂.₅ รายชั่วโมง (µg/m³)',ug24:'PM₂.₅ เฉลี่ย 24 ชม. (µg/m³)',th:'AQI ไทยจากค่าเฉลี่ย 24 ชม. (คพ. 2566)',thH:'AQI ไทยจากค่ารายชั่วโมง (เกณฑ์ คพ. กำหนดไว้สำหรับค่าเฉลี่ย 24 ชม.)',us:'AQI สหรัฐฯ จากค่าเฉลี่ย 24 ชม. (EPA 2024)',usH:'AQI สหรัฐฯ จากค่ารายชั่วโมง (แบบแอปเรียลไทม์; เกณฑ์ EPA กำหนดไว้สำหรับค่าเฉลี่ย 24 ชม.)'})[u]+
-      ($('legKey')?'':' · ขอบระดับความเข้มข้นตามเกณฑ์ คพ. (15 / 25 / 37.5 / 75) สีอุ่นเริ่มที่ค่ามาตรฐาน 37.5 สีดำ = มากกว่า 300')+(PUBLIC?' · ':' · CAMS + สถานีตรวจวัด + ภูมิประเทศ ')+'ค่า 24 ชม. คือค่าเฉลี่ย 24 ชั่วโมงที่สิ้นสุด ณ เวลาที่เลือก กรอบเส้นประคือพื้นที่พยากรณ์'
+      ($('legKey')?'':' · สีไล่ต่อเนื่อง: ฟ้าต่ำกว่า ~15 เขียว ~20 เหลืองจาก ~31 ส้ม ~50 แดง ~90 แดงเข้มถึง 300 (คำบอกระดับใช้เกณฑ์ คพ. 15 / 25 / 37.5 / 75)')+(PUBLIC?' · ':' · CAMS + สถานีตรวจวัด + ภูมิประเทศ ')+'ค่า 24 ชม. คือค่าเฉลี่ย 24 ชั่วโมงที่สิ้นสุด ณ เวลาที่เลือก กรอบเส้นประคือพื้นที่พยากรณ์'
     : ({ug:'PM₂.₅ hourly, µg/m³',ug24:'PM₂.₅ 24-h mean, µg/m³',th:'Thai AQI from the 24-h mean (PCD 2023)',thH:'Thai AQI from the hourly value (the PCD scale is set for 24-h means)',us:'US AQI from the 24-h mean (EPA 2024)',usH:'US AQI from the hourly value (as real-time apps show it; the EPA scale is set for 24-h means)'})[u]+
-    ($('legKey')?'':' · bands follow the Thai PCD thresholds (15 / 25 / 37.5 / 75); warm colours from the 37.5 standard; black above 300')+(PUBLIC?' · ':' · CAMS + monitors + low-cost sensors + terrain, 0.025°. ')+'24-h values are the mean of the 24 hours ending at the slider time. Dashed box: forecast area.';
+    ($('legKey')?'':' · a continuous scale: blue below ~15, green ~20, yellow from ~31, orange ~50, red ~90, dark red up to 300 (the category words follow the Thai PCD levels 15 / 25 / 37.5 / 75)')+(PUBLIC?' · ':' · CAMS + monitors + low-cost sensors + terrain, 0.025°. ')+'24-h values are the mean of the 24 hours ending at the slider time. Dashed box: forecast area.';
 }
 applyStaticLang(); if(!S.mode) $('modeChip').textContent=T('No data','ไม่มีข้อมูล');
 // labels read by screen readers on the redesign's phone controls follow the language too

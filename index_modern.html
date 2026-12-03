@@ -1926,6 +1926,7 @@ header .status>.btn{--water-fill:.72}
       <h3 data-th="วิธีใช้">How to use it</h3>
       <ul class="note">
         <li data-th="กดปุ่มเป้าเล็งบนแผนที่ เพื่อดูค่าฝุ่นและไฟใกล้ตำแหน่งของคุณ">Tap the target button on the map to see PM<sub>2.5</sub> and nearby fires where you are.</li>
+        <li data-th="ในกล่อง &quot;ตำแหน่งของฉัน&quot; กด 🔔 เพื่อให้โทรศัพท์แจ้งเตือนเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณถึงระดับสีส้ม (37.5 µg/m³) บน iPhone ต้องเพิ่มเว็บไปยังหน้าจอโฮมแล้วเปิดจากไอคอนก่อน (iOS 16.4 ขึ้นไป)">In the “My location” box, press 🔔 to have your phone alert you when the forecast for the next 6 hours where you are reaches orange (37.5 µg/m³). On an iPhone, first add the site to the Home Screen and open it from the icon (iOS 16.4 or newer).</li>
         <li data-th="เลื่อนแถบเวลาใต้แผนที่ หรือกด ▶ เพื่อดูการพยากรณ์ชั่วโมงถัดไป">Move the time bar under the map, or press ▶, to see the coming hours.</li>
         <li data-th="เลือก &quot;แสดงเป็น&quot; AQI ไทย หรือ AQI สหรัฐฯ ได้ในกล่องชั้นข้อมูล">Choose Thai or US AQI under “Show as” in the layers box.</li>
         <li data-th="เลือกพื้นที่ (ประเทศ ภาค หรือจังหวัด) ได้จากเมนูเหนือแท็บ และคลิกบนแผนที่เพื่อเพิ่มจุดของคุณ เช่น บ้าน โรงเรียน">Pick the area (country, region or province) in the menus above the tabs, and click the map to add your own places, such as home or a school.</li>
@@ -4169,8 +4170,8 @@ function hereHTML(lat,lon,acc){
       <tr><th>${T('Hotspots','จุดความร้อน')}</th><td class="num">${nHot} ${T('within 20 km','ในรัศมี 20 กม.')}${dHot<1e9?`, ${T('nearest','ใกล้สุด')} ${dHot.toFixed(1)} ${T('km','กม.')}`:''}</td></tr>
     </tbody></table>
     ${hereTrend(lat,lon)}
-    <div class="act"><button class="btn" type="button" id="hereAdd">${T('Add as my point','เพิ่มเป็นจุดของฉัน')}</button></div>
-    <div class="note" style="font-size:.68rem">${T('Your location stays on this device.','ตำแหน่งของคุณเก็บอยู่ในเครื่องนี้เท่านั้น')}</div></div>`;
+    <div class="act"><button class="btn" type="button" id="hereAdd">${T('Add as my point','เพิ่มเป็นจุดของฉัน')}</button>${acc!=null?` <button class="btn" type="button" id="herePush" aria-pressed="${pushOn()}">${pushOn()?T('🔔 Alerts on · turn off','🔔 เปิดแจ้งเตือนอยู่ · ปิด'):T('🔔 Alert me when PM₂.₅ here gets high','🔔 แจ้งเตือนเมื่อฝุ่นที่นี่เริ่มสูง')}</button>`:''}</div>
+    <div class="note" style="font-size:.68rem">${pushOn()?T('Alerts on: a notification when the forecast for the next 6 hours at your location reaches 37.5 µg/m³ (orange, starting to affect health); again only after it has dropped below. For this, a cell of about 5 km around your location is kept on the server (not the exact position); turning alerts off deletes it.','เปิดแจ้งเตือนอยู่: จะแจ้งเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณถึง 37.5 µg/m³ (สีส้ม เริ่มมีผลกระทบต่อสุขภาพ) และแจ้งอีกครั้งหลังค่าลดลงต่ำกว่านั้นก่อน เพื่อการนี้ระบบเก็บช่องพื้นที่ราว 5 กม. รอบตำแหน่งของคุณไว้บนเซิร์ฟเวอร์ (ไม่ใช่พิกัดจริง) และลบทิ้งเมื่อปิดการแจ้งเตือน'):T('Your location stays on this device.','ตำแหน่งของคุณเก็บอยู่ในเครื่องนี้เท่านั้น')}</div></div>`;
 }
 // the readout is a box fixed on the map (#hereBox, class mappop; since 28 Nov 2026, before that in the side panel), not a Leaflet
 // popup: a popup makes Leaflet auto-pan, which fights the region lock and makes the map shake
@@ -4186,7 +4187,49 @@ function renderHereBox(){
   const b=$('hereAdd'); if(b) b.onclick=()=>{
     S.myPts.push({name:'My location',lat:+hereLL.lat.toFixed(4),lon:+hereLL.lon.toFixed(4),cc:'★'}); store.set('hsw.points',JSON.stringify(S.myPts));
     computeReceptors(); drawTowns(); renderWarnings(); b.textContent=T('Added','เพิ่มแล้ว'); b.disabled=true;};
+  const pb=$('herePush'); if(pb) pb.onclick=async()=>{ pb.disabled=true;
+    try{ if(pushOn()){ await pushUnsubscribe(); toast(T('Alerts turned off.','ปิดการแจ้งเตือนแล้ว')); }
+      else { await pushSubscribe(hereLL.lat,hereLL.lon); toast(T('Alerts on for this location.','เปิดการแจ้งเตือนสำหรับตำแหน่งนี้แล้ว'),6000); } }
+    catch(e){ toast(e.message,9000); }
+    renderHereBox(); };
 }
+// ---- PM2.5 alerts on the phone (owner, 3 Dec 2026): Web Push. The viewer turns them on in the my-location box; the page registers
+// sw.js (shows the notification), subscribes with the site's VAPID key and sends the subscription with the location rounded to a
+// 0.05° cell (about 5 km; owner's choice: never the exact position) to the Cloudflare function /api/push (D1 table push_sub).
+// Every hourly run, scripts/push.mjs asks this page itself (window.SEAHAF_pushCheck, in headless Chrome) for the highest PM2.5 of
+// the next 6 h at each cell, as the map shows it, and sends one alert when it reaches 37.5 µg/m³ (Thai PCD orange); the next one
+// only after it has dropped below and at least 6 h later. The cell follows the viewer: each time the page finds the location
+// (GPS) in another cell, it sends the new cell. iPhone/iPad: Web Push works only from the home-screen app (iOS 16.4+).
+const PUSH={api:'https://sea-haf.pages.dev/api/push', cell:0.05, hours:6};
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const pushOn=()=>store.get('hsw.push')==='1'&&pushOK()&&Notification.permission==='granted';
+const pushCell=(lat,lon)=>[lat,lon].map(v=>+(Math.round(v/PUSH.cell)*PUSH.cell).toFixed(2));
+const b64uBytes=s=>{ const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)); return Uint8Array.from(b,c=>c.charCodeAt(0)); };
+async function pushPost(body){ const r=await fetch(PUSH.api,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}); if(!r.ok) throw new Error(T('The alert service did not answer','ระบบแจ้งเตือนไม่ตอบ')+` (HTTP ${r.status})`); }
+async function pushSubscribe(lat,lon){
+  if(!pushOK()){ const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    throw new Error(ios&&!(navigator.standalone||matchMedia('(display-mode: standalone)').matches)
+      ?T('On iPhone or iPad: tap Share → Add to Home Screen, open SEA-HAF from its icon, then turn alerts on (iOS 16.4 or newer).','บน iPhone หรือ iPad: กดแชร์ → เพิ่มไปยังหน้าจอโฮม แล้วเปิด SEA-HAF จากไอคอน จากนั้นจึงเปิดการแจ้งเตือน (iOS 16.4 ขึ้นไป)')
+      :T('This browser cannot show alerts.','เบราว์เซอร์นี้แสดงการแจ้งเตือนไม่ได้')); }
+  if(await Notification.requestPermission()!=='granted') throw new Error(T('Notifications are blocked for this site; allow them in the browser or phone settings.','การแจ้งเตือนของเว็บนี้ถูกปิดไว้ เปิดได้ในการตั้งค่าของเบราว์เซอร์หรือโทรศัพท์'));
+  const reg=await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub){ const r=await fetch(PUSH.api+'?key=1'); if(!r.ok) throw new Error(T('Alerts are not ready yet; try again later.','ระบบแจ้งเตือนยังไม่พร้อม ลองใหม่ภายหลัง'));
+    sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes((await r.json()).key)}); }
+  const [la,lo]=pushCell(lat,lon);
+  await pushPost({sub:sub.toJSON(),lat:la,lon:lo,lang:LANG});
+  store.set('hsw.push','1'); store.set('hsw.pushCell',la+','+lo); }
+async function pushUnsubscribe(){
+  const reg=pushOK()?await navigator.serviceWorker.getRegistration():null, sub=reg?await reg.pushManager.getSubscription():null;
+  if(sub){ await pushPost({del:1,endpoint:sub.endpoint}); await sub.unsubscribe(); }
+  store.set('hsw.push','0'); store.set('hsw.pushCell',''); }
+// the location found again (GPS) in another cell: move the alerts with it
+function pushFollow(lat,lon){ if(!pushOn()) return; const [la,lo]=pushCell(lat,lon); if(store.get('hsw.pushCell')===la+','+lo) return; pushSubscribe(lat,lon).catch(()=>{}); }
+// for scripts/push.mjs (headless Chrome on the built site): the highest PM2.5 at each cell from this hour to PUSH.hours ahead,
+// with the same totalAt as the my-location box, once the page has loaded its data
+window.SEAHAF_pushCheck=async(cells)=>{ await BOOT; if(!P.data||!P.data.grid) return null; const tNow=Math.floor(Date.now()/HR)*HR;
+  return cells.map(([lat,lon])=>{ let mx=null,tMx=null; for(let h=0;h<=PUSH.hours;h++){ const t=tNow+h*HR, v=totalAt(lat,lon,t); if(v!=null&&(mx==null||v>mx)){mx=v;tMx=t;} }
+    return {max:mx==null?null:Math.round(mx*10)/10,t:tMx}; }); };
 // the map is locked to the chosen area, so a place outside it could not be shown (owner, 27 Nov 2026: the locate button left the
 // map where it was). Going to a place outside the area widens the area first: to Thailand when the place is in Thailand, else
 // to the whole map; a toast says so. Returns false when the place is outside the page's map altogether.
@@ -4197,7 +4240,7 @@ function areaReach(lat,lon){ if(inRegion(lat,lon)) return true; if(!inBox(lat,lo
   toast(T(`That place is outside ${was}, so the area shown is now ${regionLabel()}.`,`ตำแหน่งนี้อยู่นอก${was} จึงเปลี่ยนพื้นที่แสดงผลเป็น${regionLabel()}`)); return true; }
 function showHere(lat,lon,acc,fly){
   if(fly) areaReach(lat,lon);
-  hereLL={lat,lon,acc}; ACC_AT=null;
+  hereLL={lat,lon,acc}; ACC_AT=null; if(acc!=null) pushFollow(lat,lon);
   if(hereLayer) map.removeLayer(hereLayer);
   const col=cssVar('--focus');
   const mk=L.circleMarker([lat,lon],{radius:7,color:'#fff',weight:2,fillColor:col,fillOpacity:1})
@@ -6313,7 +6356,7 @@ $('alpha').addEventListener('change',()=>{FIELD_CACHE.clear(); redrawTime();});
 // first paint, then automatic refresh while the tab is open
 computeReceptors(); renderAll(); applyVisibility();
 // no data: the developer page falls back to the fire-smoke-only model; the public pages, which do not offer that layer, keep theirs
-runAuto(false).then(()=>{ if(P.data) autoLocPop(); if(!P.data&&document.documentElement.dataset.mode!=='public'){ $('lyFire').checked=true; syncLegendToLayer(); redrawTime(); } });
+const BOOT=runAuto(false).then(()=>{ if(P.data) autoLocPop(); if(!P.data&&document.documentElement.dataset.mode!=='public'){ $('lyFire').checked=true; syncLegendToLayer(); redrawTime(); } });
 // Automatic refresh: every 3 min (and when the tab comes back into view or the device goes online) the page reads data/stamp.json,
 // a few bytes the workflow writes at each deployment with the run time of latest.json and the page version. New data are loaded
 // in place (the chosen hour, the place card and the map view stay); a new page version reloads the page. Without stamp.json

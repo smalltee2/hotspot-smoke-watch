@@ -1,0 +1,155 @@
+// PM2.5 alerts on the phone (owner, 3 Dec 2026): Web Push to the viewers who turned alerts on in the my-location box of the page.
+// Run by .github/workflows/update.yml after the site is built (Cloudflare secrets needed; without them it does nothing):
+//   node scripts/push.mjs _site
+// 1. The subscriptions come from the Cloudflare D1 table push_sub (written by cloudflare/pages/functions/api/push.js): push
+//    endpoint, its keys, a 0.05° cell (about 5 km; never the exact position), language, and whether an alert is out.
+// 2. The values come from the page itself: the built site is served on localhost and opened in headless Chrome, and
+//    window.SEAHAF_pushCheck gives the highest PM2.5 of this hour and the next 6 h at each cell, as the my-location box shows it
+//    (no second copy of the map's corrections here, so an alert always says what the page says).
+// 3. One alert when that reaches PUSH.thr (37.5 µg/m³, Thai PCD orange: starting to affect health); the next only after it has
+//    been below the threshold again and at least PUSH.gapH hours after the last. Ended subscriptions (404/410) are removed.
+// The VAPID key pair (the site's identity towards the push services) is made on the first run and kept in the Cloudflare KV
+// namespace of the site (push:vapid, private; push:vapid_pub, public, served by /api/push), never in the repository or a log.
+// Web Push encryption: RFC 8291 (aes128gcm, RFC 8188) and VAPID: RFC 8292, with node:crypto only (no dependencies).
+// The log says how many subscriptions, cells and alerts; never an endpoint or a place.
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+export const PUSH = { thr: 37.5, gapH: 6, ttl: 3 * 3600, subject: 'https://sea-haf.pages.dev', site: 'https://sea-haf.pages.dev/' };
+const b64u = b => Buffer.from(b).toString('base64url'), unb64u = s => Buffer.from(s, 'base64url');
+const hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest();
+
+/** RFC 8291 message encryption (one aes128gcm record). asPriv / salt only for the test vector; otherwise random. */
+export function encrypt(payload, p256dh, auth, asPriv = null, salt = crypto.randomBytes(16)) {
+  const ua = unb64u(p256dh), secret = unb64u(auth), ecdh = crypto.createECDH('prime256v1');
+  if (asPriv) ecdh.setPrivateKey(unb64u(asPriv)); else ecdh.generateKeys();
+  const asPub = ecdh.getPublicKey(), shared = ecdh.computeSecret(ua);
+  const ikm = hmac(hmac(secret, shared), Buffer.concat([Buffer.from('WebPush: info\0'), ua, asPub, Buffer.from([1])]));
+  const prk = hmac(salt, ikm);
+  const cek = hmac(prk, Buffer.from('Content-Encoding: aes128gcm\0\x01')).subarray(0, 16), nonce = hmac(prk, Buffer.from('Content-Encoding: nonce\0\x01')).subarray(0, 12);
+  const c = crypto.createCipheriv('aes-128-gcm', cek, nonce), body = Buffer.concat([c.update(Buffer.concat([Buffer.from(payload), Buffer.from([2])])), c.final(), c.getAuthTag()]);
+  const rs = Buffer.alloc(4); rs.writeUInt32BE(4096);
+  return Buffer.concat([salt, rs, Buffer.from([asPub.length]), asPub, body]);
+}
+/** VAPID (RFC 8292) Authorization header for one push service origin */
+export function vapidHeader(endpoint, jwk, now = Date.now()) {
+  const key = crypto.createPrivateKey({ key: jwk, format: 'jwk' });
+  const head = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' })), body = b64u(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: PUSH.subject }));
+  const sig = crypto.sign('sha256', Buffer.from(head + '.' + body), { key, dsaEncoding: 'ieee-p1363' });
+  return `vapid t=${head}.${body}.${b64u(sig)}, k=${b64u(Buffer.concat([Buffer.from([4]), unb64u(jwk.x), unb64u(jwk.y)]))}`;
+}
+/** the alert decision for one subscription: 'send', 'rearm' (below the threshold again) or null */
+export function decide(sub, v, now = Date.now()) {
+  if (!v || v.max == null) return null;
+  if (v.max >= PUSH.thr) return !sub.alerted && !(sub.t_alert && now - Date.parse(sub.t_alert) < PUSH.gapH * 3600e3) ? 'send' : null;
+  return sub.alerted ? 'rearm' : null;
+}
+/** the text of the alert, in the viewer's language */
+export function message(v, lang) {
+  const hm = new Date(v.t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' }), val = Math.round(v.max);
+  const red = v.max >= 75, now = v.t <= Date.now();
+  return lang === 'en'
+    ? { title: `PM2.5 ${red ? 'high' : 'rising'} where you are`, body: `${now ? 'Now' : `Forecast at ${hm}`}: ${val} µg/m³ (${red ? 'red: affects health' : 'orange: starting to affect health'}). Tap to see the map.` }
+    : { title: `ฝุ่น PM2.5 ${red ? 'สูง' : 'กำลังสูงขึ้น'}ที่ตำแหน่งของคุณ`, body: `${now ? 'ขณะนี้' : `พยากรณ์เวลา ${hm} น.`}: ${val} µg/m³ (${red ? 'สีแดง มีผลกระทบต่อสุขภาพ' : 'สีส้ม เริ่มมีผลกระทบต่อสุขภาพ'}) แตะเพื่อดูแผนที่` };
+}
+
+// ---- Cloudflare (D1 and KV over the REST API; the ids are those of cloudflare/pages/wrangler.toml)
+async function cloudflare() {
+  const tok = process.env.CLOUDFLARE_API_TOKEN, acc = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const toml = await fs.readFile(new URL('../cloudflare/pages/wrangler.toml', import.meta.url), 'utf8');
+  const db = /database_id\s*=\s*"([0-9a-f-]{36})"/.exec(toml)?.[1], kv = /\[\[kv_namespaces\]\][^[]*?id\s*=\s*"([0-9a-f]{32})"/.exec(toml)?.[1];
+  if (!tok || !acc || !db || !kv) return null;
+  const base = `https://api.cloudflare.com/client/v4/accounts/${acc}`, auth = { Authorization: `Bearer ${tok}` };
+  return {
+    async sql(sql, params = []) {
+      const r = await fetch(`${base}/d1/database/${db}/query`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ sql, params }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || !j.success) throw new Error(`D1: HTTP ${r.status} ${(j.errors || []).map(e => e.message).join('; ')}`);
+      return j.result?.[0]?.results || [];
+    },
+    async kvGet(k) { const r = await fetch(`${base}/storage/kv/namespaces/${kv}/values/${encodeURIComponent(k)}`, { headers: auth }); if (r.status === 404) return null; if (!r.ok) throw new Error(`KV: HTTP ${r.status}`); return r.text(); },
+    async kvPut(k, v) { const r = await fetch(`${base}/storage/kv/namespaces/${kv}/values/${encodeURIComponent(k)}`, { method: 'PUT', headers: auth, body: v }); if (!r.ok) throw new Error(`KV: HTTP ${r.status}`); },
+  };
+}
+async function vapidKey(cf) {
+  const old = await cf.kvGet('push:vapid'); if (old) return JSON.parse(old);
+  const jwk = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' });
+  await cf.kvPut('push:vapid', JSON.stringify(jwk));
+  await cf.kvPut('push:vapid_pub', b64u(Buffer.concat([Buffer.from([4]), unb64u(jwk.x), unb64u(jwk.y)])));
+  console.log('push alerts: new VAPID key pair made and kept in the Cloudflare KV namespace');
+  return jwk;
+}
+
+// ---- the page's own values (headless Chrome on the built site)
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' };
+function serve(dir) {
+  const root = path.resolve(dir);
+  const srv = http.createServer(async (req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
+    const f = path.resolve(root, '.' + p); if (!f.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
+    try { const b = await fs.readFile(f); res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }).end(b); } catch (e) { res.writeHead(404).end(); }
+  });
+  return new Promise(ok => srv.listen(0, '127.0.0.1', () => ok(srv)));
+}
+async function chromeBin() {
+  for (const c of [process.env.CHROME_BIN, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/opt/pw-browsers/chromium'].filter(Boolean)) {
+    try { const st = await fs.stat(c); if (st.isFile()) return c; if (st.isDirectory()) { const g = await findIn(c, 'chrome'); if (g) return g; } } catch (e) { /* next */ } }
+  return null;
+}
+async function findIn(dir, name, depth = 4) {
+  if (depth < 0) return null;
+  for (const e of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) { const p = path.join(dir, e.name);
+    if (e.isFile() && e.name === name) return p; if (e.isDirectory()) { const r = await findIn(p, name, depth - 1); if (r) return r; } }
+  return null;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+export async function pageValues(siteDir, cells, { timeoutMs = 180e3 } = {}) {
+  const bin = await chromeBin(); if (!bin) throw new Error('no Chrome found');
+  const srv = await serve(siteDir), port = srv.address().port, prof = await fs.mkdtemp(path.join(os.tmpdir(), 'pushchrome-'));
+  const ch = spawn(bin, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${prof}`, 'about:blank'], { stdio: 'ignore' });
+  try {
+    const t0 = Date.now(); let dport = null;
+    while (!dport && Date.now() - t0 < 30e3) { await sleep(300); dport = (await fs.readFile(path.join(prof, 'DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0] || null; }
+    if (!dport) throw new Error('Chrome did not start');
+    const tgt = await (await fetch(`http://127.0.0.1:${dport}/json/new?${encodeURIComponent(`http://127.0.0.1:${port}/index.html`)}`, { method: 'PUT' })).json();
+    const ws = new WebSocket(tgt.webSocketDebuggerUrl); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('DevTools connection failed')); });
+    let id = 0; const wait = new Map(); ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id); } };
+    const call = (method, params) => new Promise(ok => { const i = ++id; wait.set(i, ok); ws.send(JSON.stringify({ id: i, method, params })); });
+    const evalJS = async (expression, ms) => { const d = await Promise.race([call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }), sleep(ms).then(() => ({ timeout: true }))]);
+      if (d.timeout) throw new Error('the page did not answer in time'); if (d.result?.exceptionDetails) throw new Error('page: ' + (d.result.exceptionDetails.exception?.description || d.result.exceptionDetails.text)); return d.result?.result?.value; };
+    while ((await evalJS('typeof window.SEAHAF_pushCheck', 5e3).catch(() => 'undefined')) !== 'function') { if (Date.now() - t0 > 60e3) throw new Error('the page did not load'); await sleep(500); }
+    const v = await evalJS(`window.SEAHAF_pushCheck(${JSON.stringify(cells)})`, Math.max(10e3, timeoutMs - (Date.now() - t0)));
+    ws.close(); return v;
+  } finally { ch.kill('SIGKILL'); srv.close(); await fs.rm(prof, { recursive: true, force: true }).catch(() => {}); }
+}
+
+async function main() {
+  const site = process.argv[2] || '_site', cf = await cloudflare();
+  if (!cf) { console.log('push alerts: no Cloudflare secrets or ids; skipped'); return; }
+  const jwk = await vapidKey(cf);
+  let subs; try { subs = await cf.sql('SELECT endpoint, p256dh, auth, lat, lon, lang, alerted, t_alert FROM push_sub'); }
+  catch (e) { if (/no such table/i.test(e.message)) { console.log('push alerts: no subscriptions yet'); return; } throw e; }
+  if (!subs.length) { console.log('push alerts: no subscriptions'); return; }
+  const keys = [...new Set(subs.map(s => `${s.lat},${s.lon}`))], cells = keys.map(k => k.split(',').map(Number));
+  const vals = await pageValues(site, cells); if (!Array.isArray(vals)) throw new Error('the page had no forecast');
+  const byCell = new Map(keys.map((k, i) => [k, vals[i]]));
+  const n = { sent: 0, rearm: 0, gone: 0, failed: 0, high: 0 }, now = Date.now();
+  for (const s of subs) {
+    const v = byCell.get(`${s.lat},${s.lon}`); if (v?.max >= PUSH.thr) n.high++;
+    const d = decide(s, v, now);
+    if (d === 'rearm') { await cf.sql('UPDATE push_sub SET alerted = 0 WHERE endpoint = ?1', [s.endpoint]); n.rearm++; continue; }
+    if (d !== 'send') continue;
+    const m = message(v, s.lang), body = encrypt(JSON.stringify({ ...m, lang: s.lang, url: './' }), s.p256dh, s.auth);
+    let r; try {
+      r = await fetch(s.endpoint, { method: 'POST', body, headers: { TTL: String(PUSH.ttl), Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: vapidHeader(s.endpoint, jwk, now) }, signal: AbortSignal.timeout(15e3) });
+    } catch (e) { n.failed++; continue; }
+    if (r.status === 404 || r.status === 410) { await cf.sql('DELETE FROM push_sub WHERE endpoint = ?1', [s.endpoint]); n.gone++; }
+    else if (r.ok) { await cf.sql('UPDATE push_sub SET alerted = 1, t_alert = ?2 WHERE endpoint = ?1', [s.endpoint, new Date(now).toISOString()]); n.sent++; }
+    else { n.failed++; console.log(`push alerts: a push service answered HTTP ${r.status}`); }
+  }
+  console.log(`push alerts: ${subs.length} subscriptions in ${keys.length} cells; ${n.high} at >= ${PUSH.thr} µg/m³ in the next 6 h; sent ${n.sent}, re-armed ${n.rearm}, ended ${n.gone}, failed ${n.failed}`);
+}
+if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => { console.log(`::warning title=Push alerts::${e.message}`); process.exitCode = 0; });

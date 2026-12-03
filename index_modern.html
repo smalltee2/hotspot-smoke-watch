@@ -6410,8 +6410,8 @@ computeReceptors(); renderAll(); applyVisibility();
 // browser (scripts/push.mjs reads this page), and from the "? How to use" button (wide layout) or the About tab at any time.
 // ---- add to the phone's home screen (owner, 3 Dec 2026): visitors did not know the site can be kept as an app icon, and on
 // iPhone/iPad the PM2.5 alerts work only from that icon. Told in three places: a step near the end of the page tour, the About tab
-// button, and once a small bar at the bottom when a phone comes back a second time (not on the first visit: the tour and the location
-// box come first). Android/Chrome installs from our button (beforeinstallprompt) where the browser offers it, else from its ⋮ menu;
+// button, and once a small bar at the bottom on a phone: right after the page tour ends (done or skipped), or, when the tour is not
+// shown, on the next visit (a visit = an opening at least 2 min after the last; owner, 3 Dec 2026, was 30 min). Android/Chrome installs from our button (beforeinstallprompt) where the browser offers it, else from its ⋮ menu;
 // Apple allows no install button, so iPhone/iPad get the two taps (Share → Add to Home Screen). Nothing is shown when the page
 // already runs from the icon.
 const A2HS=(()=>{
@@ -6440,7 +6440,7 @@ const A2HS=(()=>{
       :T('Not installed. You can add it later from the browser’s menu ⋮ or from the About tab.','ยังไม่ได้ติดตั้ง เพิ่มภายหลังได้จากเมนู ⋮ ของเบราว์เซอร์ หรือแท็บเกี่ยวกับ'); }; };
   const step={t:title,d:html,wire,when:()=>!done()};
   const open=()=>TOUR.start(null,[step]);
-  // the bar: phones only, from the second visit (a visit = an opening at least 30 min after the last), once
+  // the bar: phones only, once; after the tour or from the second visit (a visit = an opening at least 2 min after the last)
   function bar(){
     if(!(ios||android)||done()||store.get('hsw.a2hsBar')||document.documentElement.dataset.mode!=='public'&&!/[?&]a2hs=1/.test(location.search)) return;
     if(TOUR.active()){ setTimeout(bar,20e3); return; }
@@ -6453,7 +6453,7 @@ const A2HS=(()=>{
     d.querySelector('[data-a=how]').onclick=async()=>{ d.remove(); if(!(android&&await install())) open(); };
     d.querySelector('[data-a=no]').onclick=()=>d.remove();
   }
-  const now=Date.now(), last=+store.get('hsw.lastVisit')||0, visits=(+store.get('hsw.visits')||0)+(now-last>30*60e3?1:0);
+  const now=Date.now(), last=+store.get('hsw.lastVisit')||0, visits=(+store.get('hsw.visits')||0)+(now-last>2*60e3?1:0);
   store.set('hsw.visits',String(visits)); store.set('hsw.lastVisit',String(now));
   const css=`#a2hsBar{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:3000;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
   background:var(--panel,#fff);color:var(--fg,#1d2530);border:1px solid var(--line,#dde2e8);border-radius:16px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:14px;line-height:1.45;max-width:560px;margin:0 auto}
@@ -6530,7 +6530,9 @@ const TOUR=(()=>{
   }
   function end(done){
     if(!el) return; if(done&&store.get('hsw.tour')!=='off') store.set('hsw.tour','done');
+    const full=steps.length>1;
     el.remove(); el=null; removeEventListener('resize',loop); removeEventListener('scroll',loop,true); document.removeEventListener('keydown',keyH);
+    if(full) setTimeout(A2HS.bar,800);   // the home-screen bar right after the tour (owner, 3 Dec 2026); once, phones only
     const f=onEnd; onEnd=null; f?.();
   }
   function start(then,list){

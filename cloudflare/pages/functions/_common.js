@@ -2,7 +2,7 @@
 // DB = D1 database "sea-haf-db", KV = KV namespace "sea-haf-kv"; secret EXPORT_TOKEN (Pages secret); text ALLOWED_ORIGINS.
 export const TOPICS = ['pm', 'adv', 'rank', 'hot', 'wx', 'fog', 'acc', 'src', 'how', 'whatpm', 'aqi', 'hi', 'other'];
 const DEFAULT_ORIGINS = 'https://smalltee2.github.io';
-/** CORS headers for the site's own origins (the Cloudflare Pages site itself, the GitHub Pages copy); none for other sites */
+/** CORS headers for the site's own origins (the Cloudflare Pages site itself, and the former GitHub Pages copy, switched off 3 Dec 2026); none for other sites */
 export function cors(request, env) {
   const origin = request.headers.get('Origin') || '', self = new URL(request.url).origin;
   const allowed = new Set([self, ...(env.ALLOWED_ORIGINS || DEFAULT_ORIGINS).split(',').map(s => s.trim()).filter(Boolean)]);

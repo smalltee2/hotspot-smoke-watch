@@ -22,19 +22,26 @@ test('VAPID token verifies with the public key it names', () => {
   assert.ok(crypto.verify('sha256', Buffer.from(a + '.' + b), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url')));
 });
 
-test('one alert when it gets high, the next only after it dropped and 6 h later', () => {
-  const now = Date.parse('2026-12-03T06:00:00Z'), hi = { max: 40, t: now }, lo = { max: 20, t: now };
-  assert.equal(decide({ alerted: 0 }, hi, now), 'send');
-  assert.equal(decide({ alerted: 1, t_alert: '2026-12-03T05:00:00Z' }, hi, now), null);
-  assert.equal(decide({ alerted: 1, t_alert: '2026-12-03T05:00:00Z' }, lo, now), 'rearm');
-  assert.equal(decide({ alerted: 0, t_alert: '2026-12-03T03:00:00Z' }, hi, now), null);      // dropped, but within 6 h
-  assert.equal(decide({ alerted: 0, t_alert: '2026-12-02T23:00:00Z' }, hi, now), 'send');
-  assert.equal(decide({ alerted: 0 }, { max: 37.4, t: now }, now), null);
-  assert.equal(decide({ alerted: 0 }, { max: null }, now), null);
+test('ahead, then now; each once; re-armed when all below', () => {
+  const now = Date.parse('2026-12-03T06:00:00Z'), H = 3600e3, v = (n, m) => ({ now: n, tNow: now, max: m, t: now + 3 * H });
+  assert.equal(decide({ alerted: 0 }, v(20, 40), now), 'ahead');
+  assert.equal(decide({ alerted: 1, t_alert: '2026-12-03T05:00:00Z' }, v(30, 45), now), null);          // ahead already sent
+  assert.equal(decide({ alerted: 1, t_alert: '2026-12-03T05:00:00Z' }, v(40, 45), now), 'now');         // it got there
+  assert.equal(decide({ alerted: 0 }, v(45, 50), now), 'now');                                          // straight to now
+  assert.equal(decide({ alerted: 3, t_now: '2026-12-03T05:00:00Z' }, v(45, 50), now), null);            // now already sent
+  assert.equal(decide({ alerted: 3, t_now: '2026-12-03T05:00:00Z' }, v(30, 45), now), null);            // dipped, still high ahead: no new ahead
+  assert.equal(decide({ alerted: 3 }, v(20, 30), now), 'rearm');                                        // all below
+  assert.equal(decide({ alerted: 0, t_alert: '2026-12-03T03:00:00Z' }, v(20, 40), now), null);          // ahead again within 6 h
+  assert.equal(decide({ alerted: 0, t_now: '2026-12-03T03:00:00Z' }, v(40, 40), now), null);            // now again within 6 h
+  assert.equal(decide({ alerted: 0, t_now: '2026-12-02T23:00:00Z' }, v(40, 40), now), 'now');
+  assert.equal(decide({ alerted: 0 }, v(37.4, 37.4), now), null);
+  assert.equal(decide({ alerted: 0 }, { now: null, max: null }, now), null);
 });
 
 test('messages in Thai and English', () => {
-  const t = Date.parse('2026-12-03T07:00:00Z') + 864e5 * 3650;
-  const th = message({ max: 52.3, t }, 'th'), en = message({ max: 80, t }, 'en');
-  assert.match(th.body, /14:00 น\..*52 µg\/m³.*สีส้ม/); assert.match(en.body, /14:00: 80 µg\/m³ \(red/);
+  const tNow = Date.parse('2026-12-03T06:00:00Z'), v = { now: 41.2, tNow, max: 52.3, t: tNow + 3 * 3600e3 };
+  const a = message('ahead', v, 'th'), n = message('now', v, 'th'), e = message('ahead', { ...v, max: 80 }, 'en');
+  assert.match(a.body, /พยากรณ์เวลา 16:00 น\. \(อีกราว 3 ชม\.\): 52 µg\/m³ \(สีส้ม/); assert.match(a.title, /จะสูงขึ้น/);
+  assert.match(n.body, /ขณะนี้ \(13:00 น\.\): 41 µg\/m³/); assert.match(n.title, /สูงแล้ว/);
+  assert.match(e.body, /Forecast for 16:00, in about 3 h: 80 µg\/m³ \(red/);
 });

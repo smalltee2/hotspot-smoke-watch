@@ -8,15 +8,13 @@ on:
     branches: [main]
     paths: ['scripts/**', 'index.html', 'index_modern.html', 'map3d.mjs', 'chat/**', 'assets/**', '.github/workflows/update.yml']   # rerun and redeploy when code or page changes
 
-# Pages is deployed from this workflow (Settings → Pages → Source: GitHub Actions).
-# Large, constantly changing files (latest/met/state JSON) go only to Pages and the Actions cache.
+# The site is deployed from this workflow to Cloudflare Pages (https://sea-haf.pages.dev) only; the GitHub Pages backup was
+# switched off on 3 Dec 2026 (owner). Large, constantly changing files (latest/met/state JSON) go only to the site and the Actions cache.
 # The per-run forecast/observation logs and the Air4Thai archive live on the separate branch "history", which keeps only
 # the last 35 days as one squashed commit per day (older commits become unreachable and are garbage-collected), so the
 # repository does not grow; the maintainer's computer downloads them every day and keeps the full archive.
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: hourly-update
@@ -26,9 +24,6 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -266,30 +261,10 @@ jobs:
           [ -d data/pm-days ] && cp -r data/pm-days _site/data/ || true   # the save-image calendar's day maps (scripts/pmmean.mjs)
           ls -la _site _site/data
 
-      - uses: actions/configure-pages@v6
-        if: always() && steps.build.outcome == 'success'
-      - uses: actions/upload-pages-artifact@v5
-        if: always() && steps.build.outcome == 'success'
-        with:
-          path: _site
-      # GitHub sometimes does not list a just-uploaded Pages artifact yet ("No artifacts named github-pages were found",
-      # run #1382; on most runs since 24 Nov 2026): wait 15 s before the first try, and if it still fails wait and deploy once
-      # more instead of losing the hour. A second failure still fails the job.
-      - if: always() && steps.build.outcome == 'success'
-        run: sleep 15
-      - id: deployment
-        if: always() && steps.build.outcome == 'success'
-        continue-on-error: true
-        uses: actions/deploy-pages@v5
-      - if: always() && steps.deployment.outcome == 'failure'
-        run: sleep 45
-      - id: deployment_retry
-        if: always() && steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v5
-      # Cloudflare Pages copy of the site (https://sea-haf.pages.dev), beside GitHub Pages: direct upload with wrangler of the
-      # same _site, plus the Pages Functions in cloudflare/pages/functions (the chat's feedback into D1). Skipped until the
+      # The site on Cloudflare Pages (https://sea-haf.pages.dev): direct upload with wrangler of _site, plus the Pages
+      # Functions in cloudflare/pages/functions (chat feedback, push subscriptions). Skipped until the
       # CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets are set and cloudflare-setup.yml has filled in the D1 / KV ids;
-      # a Cloudflare failure never stops the GitHub Pages site. wrangler runs in a folder outside the repository (inside it,
+      # a Cloudflare failure never fails the run (the logs and history are already saved; the next run tries again). wrangler runs in a folder outside the repository (inside it,
       # wrangler would turn the repository into a Worker project).
       - id: cf
         if: always() && steps.build.outcome == 'success'
@@ -305,7 +280,7 @@ jobs:
           D="$RUNNER_TEMP/cfpages"; rm -rf "$D"; mkdir -p "$D"
           cp -r cloudflare/pages/functions cloudflare/pages/wrangler.toml "$D/" && cp -r _site "$D/site"
           # Cloudflare's API now and then answers with a passing internal error (e.g. code 10500): try up to 3 times;
-          # if all fail, the step is marked failed with a warning (GitHub Pages is already deployed and the run stays green)
+          # if all fail, the step is marked failed with a warning and the run stays green
           cd "$D"
           for i in 1 2 3; do
             npx -y wrangler@4.160.1 pages deploy site --project-name sea-haf --branch main --commit-dirty=true && exit 0

@@ -1,5 +1,5 @@
 // Locks a page of the site behind a username and password (the developer page, the performance page).
-// GitHub Pages serves every file publicly and cannot check a login, so the page is encrypted at build time instead:
+// The static site serves every file publicly and cannot check a login, so the page is encrypted at build time instead:
 //   key = PBKDF2-SHA256(username + "\n" + password, fixed salt, 600 000 iterations) → AES-256-GCM, random IV per build.
 // The published file holds only the ciphertext and a login form; the browser derives the key from what is typed and decrypts
 // the page in place (same address, so the page's relative data paths keep working). "Remember on this device" keeps the

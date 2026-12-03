@@ -1,0 +1,30 @@
+SEA-HAF (Southeast Asia Haze and Air Forecast) — hotspot-smoke-watch
+
+Copyright (c) 2026 Teerachai Amnuaylojaroen and the School of Energy and Environment,
+University of Phayao, Thailand. All rights reserved.
+
+This repository is public so that the forecast can be viewed and its method checked. Public
+visibility is not a licence. No permission is granted to copy, modify, merge, publish, host,
+distribute, sublicense or sell the source code, the page designs, the trained models or the
+documentation in this repository, in whole or in part, or to run them as a service, without
+prior written permission from the copyright holders.
+
+You may view the code on GitHub and use the public website (https://sea-haf.pages.dev) for
+personal, educational and research purposes. To use the forecasts or data in research,
+please cite:
+
+  Amnuaylojaroen, T., et al. (2026). SEA-HAF: Southeast Asia Haze and Air Forecast.
+  School of Energy and Environment, University of Phayao. https://sea-haf.pages.dev
+
+Requests for permission: School of Energy and Environment, University of Phayao.
+
+Third-party data and components keep their own licences and are not covered by this notice:
+the input data named under "Data sources" in README.md (for example NASA FIRMS, Air4Thai,
+OpenAQ, Copernicus CAMS, FMI SILAM, ECMWF open data, Google DeepMind PARDIG, JAXA GSMaP),
+the Amazon MASSIVE rows in chat/data/ (CC BY 4.0, see chat/data/README.md), Leaflet (BSD-2-Clause)
+and the map tiles. The Copernicus notice of the hindcast data applies where stated.
+
+THE SOFTWARE AND FORECASTS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. They are a
+screening tool, not an official warning; check against ground monitors and official
+announcements before acting on them. The copyright holders are not liable for any claim,
+damage or other liability arising from their use.

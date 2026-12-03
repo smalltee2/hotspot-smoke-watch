@@ -3663,9 +3663,13 @@ function renderLongRange(){ const D=LRD, body=$('lrBody'); if(!D?.places?.length
       `ค่าเฉลี่ย PM<sub>2.5</sub> รายวัน (µg/m³, 00–24 น.; GEOS = GEOS-FP) ที่สถานีตรวจวัดมาตรฐานรายชั่วโมงในรัศมี ${D.placeKm} กม. จากตัวเมือง แต่ละแบบจำลองผ่านการปรับแก้ของระบบนี้แล้ว CAMS วันที่เกินช่วงที่แสดงบนหน้าสาธารณะ (เส้นประ ตัวเอียง) คือชุดทดลองวันที่ 4–5 ไม่แสดงบนหน้าสาธารณะ ปกติ = ค่าภูมิอากาศของสถานีสำหรับวันนั้น ENS อากาศนิ่ง = สัดส่วนของสมาชิก ECMWF ensemble ${D.runs?.ensMembers||51} ชุดที่วันนั้นอากาศนิ่ง (ลม 10 ม. เฉลี่ยทั้งวัน &lt; ${D.criteria?.ws10} ม./วินาที และฝน &lt; ${D.criteria?.rain} มม.; ชี้ที่ช่องเพื่อดูลมและฝนมัธยฐาน) ออกวันที่ ${D.runs?.ens||'–'} ค่าระยะไกลเหล่านี้ยังไม่ได้ตรวจความแม่นยำ จะประเมินจากบันทึกหลัง 14–21 วัน`)}</p>`;
   $('lrSel').onchange=e=>{ store.set('hsw.lrPlace',e.target.value); renderLongRange(); };
 }
+// developer page: with the SILAM or GEOS-FP data set shown, that model's own scores (data/<model>/accuracy.json, scripts/accuracy.mjs <model>:
+// its forecast logs against the same measurements); CAMS's when the model has none yet (the card then says so). d.model names whose they are.
 async function loadAccuracy(){
-  try{const r=await fetch('data/accuracy.json?ts='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const d=await r.json();
-    if(d.version!==1||!Array.isArray(d.stations)) return;
+  const alt=!PUBLIC&&['silam','geos'].includes(P.data?.alt)?P.data.alt:null;
+  try{let r=alt?await fetch(`data/${alt}/accuracy.json?ts=`+Date.now(),{cache:'no-store'}).catch(()=>null):null, model=alt;
+    if(!r||!r.ok){ r=await fetch('data/accuracy.json?ts='+Date.now(),{cache:'no-store'}); model='cams'; } if(!r.ok) return; const d=await r.json();
+    if(d.version!==1||!Array.isArray(d.stations)) return; d.model=model;
     // Thailand only: outside it there are too few hourly reference monitors (one in Nov 2026) to say how right the forecast is
     d.stations=d.stations.filter(s=>s.cc==='TH'); for(const s of d.stations) s.reg=regionAt(s.lat,s.lon); ACCD=d;}catch(e){return;}
   renderAcc(); drawAcc(); drawIq(); if(hereLL&&!$('hereBox').hidden) renderHereBox();
@@ -3767,7 +3771,10 @@ function renderAcc(){
   else if(ACC_LEVEL==='region'){ const w=accWhere(), rg=REG_N[ACC_REG]?ACC_REG:(regionAt(w.lat,w.lon)||'north'); g=accGroup('region:'+rg);
     extra=`<div class="field accreg"><label for="accReg">${T('Region','ภาค')}</label><select id="accReg">${Object.keys(REG_N).map(k=>`<option value="${k}"${k===rg?' selected':''}>${regName(k)}</option>`).join('')}</select></div>`; }
   else g=ar;
-  if(P.data?.isSilam) extra=`<p class="note"><b>${T('These numbers are for the CAMS-based forecast.','ตัวเลขนี้เป็นของพยากรณ์ชุด CAMS')}</b> ${T(`The ${altName(P.data.alt)||'SILAM'} forecast (this layer) is not scored yet.`,`พยากรณ์ชุด ${altName(P.data.alt)||'SILAM'} (ชั้นนี้) ยังไม่มีผลตรวจ`)}</p>`+extra;
+  if(P.data?.isSilam){ const nm=altName(P.data.alt)||'SILAM';
+    extra=(ACCD.model===P.data.alt?`<p class="note"><b>${T(`These numbers are for the ${nm} forecast (this layer)`,`ตัวเลขนี้เป็นของพยากรณ์ชุด ${nm} (ชั้นนี้)`)}</b>, ${T('scored from its own logs against the same monitors and in the same way as CAMS; it has fewer days of logs, so compare with care.','ตรวจจากบันทึกของชุดนี้เอง กับสถานีและวิธีเดียวกับ CAMS ชุดนี้มีบันทึกน้อยวันกว่า จึงควรเทียบอย่างระวัง')}</p>`
+      :P.data.alt==='cams5'?`<p class="note"><b>${T('These numbers are for CAMS.','ตัวเลขนี้เป็นของชุด CAMS')}</b> ${T('CAMS 5 days is the same forecast for days 1–3, so the same scores hold there; days 4–5 are not scored yet.','CAMS 5 วันคือพยากรณ์เดียวกันในวันที่ 1–3 ผลตรวจจึงใช้ได้เหมือนกัน ส่วนวันที่ 4–5 ยังไม่มีผลตรวจ')}</p>`
+      :`<p class="note"><b>${T('These numbers are for the CAMS-based forecast.','ตัวเลขนี้เป็นของพยากรณ์ชุด CAMS')}</b> ${T(`The ${nm} forecast (this layer) is not scored yet.`,`พยากรณ์ชุด ${nm} (ชั้นนี้) ยังไม่มีผลตรวจ`)}</p>`)+extra; }
   $('accBody').innerHTML=extra+(g&&g.nSt?`<p class="note acccap">${ACC_LEVEL==='here'?'':esc(g.label.charAt(0).toUpperCase()+g.label.slice(1))+' · '}${T(`${g.nSt} monitor${g.nSt>1?'s':''}`,`${g.nSt} สถานี`)} · ${T(`last ${accMonN()} days to`,`${accMonN()} วันล่าสุด ถึง`)} ${fmtT(ACCD.tEnd)}</p>`:'')+accTable(g)+accLcNote();
   const sel=$('accReg'); if(sel) sel.onchange=()=>{ACC_REG=sel.value; store.set('hsw.accReg',ACC_REG); renderAcc();};
 }

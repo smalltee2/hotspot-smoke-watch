@@ -165,8 +165,11 @@ jobs:
       - name: Public accuracy summary (accuracy.json; last 7 days at the hourly reference monitors, rebuilt every run)
         if: always()
         continue-on-error: true
-        timeout-minutes: 3
-        run: node scripts/accuracy.mjs
+        timeout-minutes: 5
+        run: |
+          node scripts/accuracy.mjs
+          # developer page: the same scores for the SILAM and GEOS-FP chains (their own logs), never failing the step
+          for m in silam geos; do [ -f data/$m/latest.json ] && { node scripts/accuracy.mjs $m || echo "::warning title=accuracy $m::failed"; }; done; true
 
       - name: Save working state for the next run
         if: always()

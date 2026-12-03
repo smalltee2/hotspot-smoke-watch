@@ -744,7 +744,7 @@ async function main() {
           log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=ECMWF vs radar::${m}`); } } }
     D ||= state.rainDiag || null;
     let Dai = null;   // the same diagnosis of AIFS ENS (its ensemble-mean rain of each hour = the 6-h block rate)
-    if (Mai) { Dai = rainDiag(Mai, rcache, sc.factor, now, sampleMet);
+    if (Mai) { try { Dai = rainDiag(Mai, rcache, sc.factor, now, sampleMet); } catch (e) { log(`AIFS ENS vs radar failed: ${e.message}`); }
       if (Dai) { state.rainDiagAi = Dai; log(`AIFS ENS vs radar, last ${Dai.hours} h: best timing shift ${Dai.shiftH} h (r by shift ${JSON.stringify(Dai.rByShift)}, ${Dai.nWet} wet), amount factor radar/AIFS ${Dai.meanFactor} (mean over ${Dai.nNodes} nodes)`); }
       else Dai = state.rainDiagAi || null; }
     // station log for fitting the rain blend (every 3 h): ECMWF, ECMWF shifted, ECMWF × amount factor, diurnal persistence and nowcast
@@ -837,8 +837,8 @@ async function main() {
     // and the same weather ML with its own experts (state.wxmlAi), log (wxfai-*.csv), training store (mltrain/ai/) and gates;
     // nothing of it reaches the IFS weather, the smoke model or the public page
     let rAi = null;
-    if (Mai) { rAi = downscaleT2(Mai, demV, obsT, now, { sampleMet, sampleGrid, log: m => log('AIFS ENS ' + m) });
-      if (rAi?.file) await writeJSON(path.join(DATA, 'aifs-t2corr.json'), rAi.file); }
+    if (Mai) try { rAi = downscaleT2(Mai, demV, obsT, now, { sampleMet, sampleGrid, log: m => log('AIFS ENS ' + m) });
+      if (rAi?.file) await writeJSON(path.join(DATA, 'aifs-t2corr.json'), rAi.file); } catch (e) { rAi = null; log(`AIFS ENS t2 downscaling failed: ${e.message}`); }   // never the IFS steps' failure
     if (!rAi?.file) await fs.rm(path.join(DATA, 'aifs-t2corr.json'), { force: true });
     if (!SIL) { state.wxmlAi ||= {}; for (const v of ['t2', 'pr', 'rh', 'ws']) state.wxmlAi[v] ||= {}; }
     const WXS = [{ id: 'ifs', name: '', src: 'ECMWF', st: state.wxml, met, t2r: r, prefix: 'wxf', store: path.join(DATA, 'mltrain'), field: 'wx-ml.json', rec: 'mlwx' },

@@ -1582,6 +1582,13 @@ header .status>.btn{--water-fill:.72}
 }
 @media print{.water{display:none!important}}
 /* forecast accuracy (accBox, accuracy badges) */
+.lrt{border-collapse:collapse;font-size:.74rem;width:100%;margin:6px 0}
+.lrt th,.lrt td{padding:3px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+.lrt th{font-size:.68rem;line-height:1.15}
+.lrt th{font-weight:600;text-align:right}.lrt th:first-child,.lrt td:first-child{text-align:left}
+.lrt td.num{text-align:right;font-variant-numeric:tabular-nums}
+.lrt td.lrsh{font-style:italic;outline:1px dashed rgba(0,0,0,.45);outline-offset:-2px}
+.lrt td.lrna{color:var(--muted)}
 .accbox{margin:0 0 12px;border:1px solid var(--line);border-radius:var(--radius-md);padding:10px 12px;background:var(--panel)}
 .accbox>summary{cursor:pointer}
 .accbox .acct{font-weight:600}
@@ -1831,6 +1838,10 @@ header.hdr-tighter .brand h1{display:none}
         <details class="accmore"><summary data-th="ตัวเลขเหล่านี้คืออะไร">What these numbers mean</summary>
           <p class="note" data-th="เทียบค่าเฉลี่ย PM&lt;sub&gt;2.5&lt;/sub&gt; รายวัน (00–24 น.) ที่หน้านี้พยากรณ์ไว้ กับค่าเฉลี่ยรายวันที่สถานีตรวจวัดมาตรฐานในประเทศไทยวัดได้จริง ย้อนหลัง 30 วัน คำนวณใหม่ทุกชั่วโมง&lt;br&gt;• &lt;b&gt;ความแม่นยำ&lt;/b&gt;: 100 − NRMSE (ค่าคลาดเคลื่อน RMSE เทียบกับค่าเฉลี่ยที่วัดได้) ยิ่งสูงยิ่งใกล้ค่าจริง คิดจาก 100 − NRMSE โดย NRMSE = RMSE ÷ ค่าเฉลี่ยที่วัดได้ × 100&lt;br&gt;• &lt;b&gt;คลาดเคลื่อนโดยเฉลี่ย&lt;/b&gt;: ค่าต่างเฉลี่ยระหว่างพยากรณ์กับค่าที่วัดได้ ไม่ว่าสูงหรือต่ำ&lt;br&gt;• &lt;b&gt;แนวโน้ม&lt;/b&gt;: พยากรณ์มักสูงหรือต่ำกว่าค่าจริง&lt;span class=&quot;dev-only&quot;&gt;&lt;br&gt;• &lt;b&gt;วันที่ฝุ่นเกิน 37.5&lt;/b&gt;: จากวันที่วัดได้เกิน 37.5 µg/m³ พยากรณ์เตือนไว้ได้กี่วัน และจากที่เตือนไว้ มีกี่วันที่ไม่เกินจริง&lt;/span&gt;&lt;br&gt;• &lt;b&gt;วันพรุ่งนี้&lt;/b&gt; = พยากรณ์ที่ออกล่วงหน้า 24 ชม. &lt;b&gt;ล่วงหน้า 2 วัน&lt;/b&gt; = ออกล่วงหน้า 48 ชม.&lt;br&gt;นอกประเทศไทยมีสถานีมาตรฐานน้อยเกินไปจึงไม่แสดง ไม่นับเซนเซอร์ราคาประหยัด พื้นที่ที่อยู่ห่างจากสถานีตรวจสอบได้เพียงทางอ้อม จึงอาจคลาดเคลื่อนมากกว่าตัวเลขนี้">The daily mean PM<sub>2.5</sub> (00–24 h) this page forecast, compared with the daily mean the reference monitors in Thailand measured, over the last 30 days; recomputed every hour.<br>• <b>Accuracy</b>: 100 − NRMSE (the RMSE error relative to the mean measured value); higher is closer to the measurements. Accuracy = 100 − NRMSE, where NRMSE = RMSE ÷ the mean measured value × 100.<br>• <b>Typical error</b>: the mean difference between forecast and measurement, either way.<br>• <b>Tendency</b>: whether the forecast runs high or low.<span class="dev-only"><br>• <b>Days above 37.5</b>: of the days measured above 37.5 µg/m³, how many the forecast warned of; and of its warnings, how many did not happen.</span><br>• <b>Next day</b> = forecasts made 24 h ahead; <b>two days ahead</b> = 48 h ahead.<br>Outside Thailand there are too few reference monitors, so none is shown. Low-cost sensors are not counted. Places far from a monitor are checked only indirectly and may be less accurate than these numbers.</p></details>
       </details>
+      <details id="lrBox" class="accbox dev-only" hidden>
+        <summary><span class="acct" data-th="แนวโน้มระยะไกล (ทดลอง): CAMS 5 วัน · SILAM · GEOS-FP · ECMWF ENS">Long range (test): CAMS 5 days · SILAM · GEOS-FP · ECMWF ENS</span><span id="lrHead" class="acchead"></span></summary>
+        <div id="lrBody"></div>
+      </details>
       <h3 data-th="แนวโน้ม PM&lt;sub&gt;2.5&lt;/sub&gt; รายพื้นที่">PM<sub>2.5</sub> trend by area</h3>
       <p class="note" id="areaNote"></p>
       <div id="areaTrend" class="note">–</div>
@@ -1977,7 +1988,7 @@ header.hdr-tighter .brand h1{display:none}
         <li data-th="ค่าทางการดูได้ที่ Air4Thai ของกรมควบคุมมลพิษ (air4thai.pcd.go.th)">For official readings, see the Pollution Control Department's Air4Thai (air4thai.pcd.go.th).</li>
       </ul>
       <h3 data-th="ข้อมูลนำเข้าจาก">Input data from</h3>
-      <p class="note" data-th="จุดไฟ: NASA FIRMS (ดาวเทียม VIIRS) · ฝุ่นพยากรณ์: Copernicus CAMS&lt;span class=&quot;dev-only&quot;&gt; และ SILAM ของสถาบันอุตุนิยมวิทยาฟินแลนด์ (FMI, CC BY 4.0)&lt;/span&gt; · ลมและสภาพอากาศ: ECMWF · ค่าสถานี: กรมควบคุมมลพิษ (Air4Thai รายชั่วโมง) และเครือข่ายอื่นผ่าน OpenAQ · การใช้ที่ดิน: NASA MODIS · เขตอำเภอและตำบล: กรมแผนที่ทหาร (2565) ผ่าน OCHA HDX (CC BY-IGO) · เขตแดนประเทศและจังหวัด: World Bank Official Boundaries (เขตแดน สี และชื่อบนแผนที่ไม่ได้แสดงการรับรองสถานะทางกฎหมายของดินแดนใด)">Fires: NASA FIRMS (VIIRS satellites) · PM<sub>2.5</sub> forecast: Copernicus CAMS<span class="dev-only"> and SILAM of the Finnish Meteorological Institute (FMI, CC BY 4.0)</span> · Wind and weather: ECMWF · Stations: Pollution Control Department (Air4Thai, hourly) and other networks via OpenAQ · Land cover: NASA MODIS · District and sub-district borders: Royal Thai Survey Department (2022) via OCHA HDX (CC BY-IGO) · Country and province borders: World Bank Official Boundaries (borders, colours and names on the map do not imply any judgment on the legal status of any territory).</p>
+      <p class="note" data-th="จุดไฟ: NASA FIRMS (ดาวเทียม VIIRS) · ฝุ่นพยากรณ์: Copernicus CAMS&lt;span class=&quot;dev-only&quot;&gt; และ SILAM ของสถาบันอุตุนิยมวิทยาฟินแลนด์ (FMI, CC BY 4.0) · GEOS-FP ของ NASA GMAO (ทดลอง)&lt;/span&gt; · ลมและสภาพอากาศ: ECMWF · ค่าสถานี: กรมควบคุมมลพิษ (Air4Thai รายชั่วโมง) และเครือข่ายอื่นผ่าน OpenAQ · การใช้ที่ดิน: NASA MODIS · เขตอำเภอและตำบล: กรมแผนที่ทหาร (2565) ผ่าน OCHA HDX (CC BY-IGO) · เขตแดนประเทศและจังหวัด: World Bank Official Boundaries (เขตแดน สี และชื่อบนแผนที่ไม่ได้แสดงการรับรองสถานะทางกฎหมายของดินแดนใด)">Fires: NASA FIRMS (VIIRS satellites) · PM<sub>2.5</sub> forecast: Copernicus CAMS<span class="dev-only"> and SILAM of the Finnish Meteorological Institute (FMI, CC BY 4.0) · GEOS-FP of NASA GMAO (test)</span> · Wind and weather: ECMWF · Stations: Pollution Control Department (Air4Thai, hourly) and other networks via OpenAQ · Land cover: NASA MODIS · District and sub-district borders: Royal Thai Survey Department (2022) via OCHA HDX (CC BY-IGO) · Country and province borders: World Bank Official Boundaries (borders, colours and names on the map do not imply any judgment on the legal status of any territory).</p>
       <p class="note dev-only"><a href="dev.html" data-th="หน้าสำหรับนักวิจัยและผู้พัฒนา (วิธีการคำนวณ ค่าตั้งค่า และผลตรวจสอบ) →">Page for researchers and developers (methods, settings and verification) →</a></p>
     </section>
 
@@ -2097,8 +2108,10 @@ header.hdr-tighter .brand h1{display:none}
       <div class="layerpick" role="radiogroup" aria-label="Map layer">
         <label><input type="radio" name="layer" id="lyTotal" value="total" checked> <span data-th="PM&lt;sub&gt;2.5&lt;/sub&gt; รวม พยากรณ์จาก CAMS (~3 วัน)">Total PM<sub>2.5</sub> forecast from CAMS (~3 days)</span> <button type="button" class="lyinfo" data-info="camsInfo" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/></svg><span class="vh" data-th="คำอธิบายชั้นข้อมูลนี้">About this layer</span></button></label>
         <label hidden><input type="radio" name="layer" id="lySilam" value="silam"> <span data-th="PM&lt;sub&gt;2.5&lt;/sub&gt; รวม พยากรณ์จาก SILAM (~5 วัน)">Total PM<sub>2.5</sub> forecast from SILAM (~5 days)</span> <button type="button" class="lyinfo" data-info="silamInfo" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/></svg><span class="vh" data-th="คำอธิบายชั้นข้อมูลนี้">About this layer</span></button></label>
+        <label hidden><input type="radio" name="layer" id="lyGeos" value="geos"> <span data-th="PM&lt;sub&gt;2.5&lt;/sub&gt; รวม พยากรณ์จาก GEOS-FP (~10 วัน, ทดลอง)">Total PM<sub>2.5</sub> forecast from GEOS-FP (~10 days, test)</span> <button type="button" class="lyinfo" data-info="geosInfo" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/></svg><span class="vh" data-th="คำอธิบายชั้นข้อมูลนี้">About this layer</span></button></label>
         <div id="camsInfo" hidden><div class="note" data-th="&lt;b&gt;CAMS&lt;/b&gt; (Copernicus, ECMWF) พยากรณ์ฝุ่นทั่วโลก ราว 40 กม. ล่วงหน้าราว 3–4 วัน ผ่านกระบวนการของระบบครบทุกขั้น: เติมควันจากจุดความร้อน ปรับค่าที่สถานี ปรับแก้ด้วยการเรียนรู้ของระบบ และปรับเป็นแผนที่ละเอียด 0.025° เป็นชุดหลักของหน้านี้ และการ์ดความแม่นยำตรวจจากชุดนี้"><b>CAMS</b> (Copernicus, ECMWF) global forecast, about 40 km, about 3–4 days ahead, through every step of this system: smoke added from the hotspots, correction at the monitors, the self-learning correction and the 0.025° map correction. This is the page's main data set, and the accuracy card is checked on it.</div></div>
         <div id="silamInfo" hidden><div class="note" data-th="&lt;b&gt;SILAM&lt;/b&gt; (สถาบันอุตุนิยมวิทยาฟินแลนด์ FMI) พยากรณ์ฝุ่นทั่วโลก 0.2° (ราว 22 กม.) ออกวันละรอบ ล่วงหน้าราว 4–5 วัน&lt;br&gt;ผ่าน&lt;b&gt;กระบวนการเดียวกับ CAMS&lt;/b&gt; ด้วยโปรแกรมชุดเดียวกัน ยกเว้นการเติมควันจากจุดความร้อน เพราะ SILAM คำนวณควันไฟของตัวเองอยู่แล้ว: ปรับค่าที่สถานี การเรียนรู้ของระบบ (เริ่มเรียนรู้จากวันที่เปิดใช้ จึงต้องใช้เวลาสะสมข้อมูล) และแผนที่ปรับแก้ 0.025°&lt;br&gt;เมื่อเลือกชั้นนี้ ทั้งหน้า (แผนที่ คำเตือน สรุป ค่าที่ตำแหน่งของคุณ) จะเปลี่ยนเป็นชุด SILAM ผลการปรับลดลงเมื่อพยากรณ์ไกลออกไป วันที่ 4–5 ใช้ดูแนวโน้ม ยังเป็นชุดทดลอง"><b>SILAM</b> (Finnish Meteorological Institute) global forecast at 0.2° (about 22 km), issued once a day, about 4–5 days ahead.<br>It goes through <b>the same steps as CAMS</b>, in the same program, except the smoke added from the hotspots (SILAM already has its own fire smoke): correction at the monitors, the self-learning correction (it started learning the day this was switched on, so it needs time) and the 0.025° map correction.<br>With this layer chosen the whole page (map, warnings, summary, values at your location) shows the SILAM-based forecast. The corrections fade further ahead: use days 4–5 for the trend. Still a trial.</div></div>
+        <div id="geosInfo" hidden><div class="note" data-th="&lt;b&gt;GEOS-FP&lt;/b&gt; (NASA GMAO) พยากรณ์ฝุ่นทั่วโลก ราว 25–30 กม. รอบ 00 UTC ล่วงหน้า 10 วัน ค่าเฉลี่ย 3 ชั่วโมง (PM&lt;sub&gt;2.5&lt;/sub&gt; รวมแบบแห้ง) ผ่าน&lt;b&gt;กระบวนการเดียวกับ SILAM&lt;/b&gt;: ปรับค่าที่สถานี การเรียนรู้ของระบบ (เริ่มจากศูนย์ ต้องใช้เวลาสะสม) และแผนที่ปรับแก้ 0.025°&lt;br&gt;ชุดทดลอง แสดงเฉพาะหน้านักพัฒนา ยังไม่ได้ตรวจความแม่นยำ วันที่ 6–10 ใช้ดูแนวโน้มเท่านั้น"><b>GEOS-FP</b> (NASA GMAO) global forecast, about 25–30 km, the 00 UTC run 10 days ahead, 3-hour means (total dry PM<sub>2.5</sub>), through <b>the same steps as SILAM</b>: correction at the monitors, the self-learning correction (starting from nothing, so it needs time) and the 0.025° map correction.<br>A test, on the developer page only, not checked yet; use days 6–10 for the trend only.</div></div>
         <label class="dev-only"><input type="radio" name="layer" id="lyFine" value="fine"> <span data-th="PM&lt;sub&gt;2.5&lt;/sub&gt; รวม + รายละเอียดไฟ (ทดลอง)">Total PM<sub>2.5</sub> + fire detail (experimental)</span></label>
         <label class="dev-only"><input type="radio" name="layer" id="lyFire" value="fire"> <span data-th="เฉพาะควันไฟ">Fire smoke only</span> <button type="button" class="lyinfo" data-info="legFire" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/></svg><span class="vh" data-th="คำอธิบายชั้นข้อมูลนี้">About this layer</span></button></label>
         <label class="dev-only"><input type="radio" name="layer" id="lyUnc" value="unc"> <span data-th="ความไม่แน่นอนของแผนที่ (±1σ)">Map uncertainty (±1σ)</span> <button type="button" class="lyinfo" data-info="legUnc" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/></svg><span class="vh" data-th="คำอธิบายชั้นข้อมูลนี้">About this layer</span></button></label>
@@ -3163,17 +3176,22 @@ function setTagline(){ const el=$('tagline'), H=P.data?.hours; if(!el||P.data?.i
 // ---- hourly data written by the GitHub Actions pipeline (same site)
 // data/latest.json is the CAMS chain; when the SILAM layer is chosen and the pipeline published the SILAM chain this hour
 // (latest.json `silam`), the page takes data/silam/latest.json instead: the same file layout, made by the same program from SILAM
-let SILINFO=null, STAMPGEN=null;
+// GEOS-FP (NASA GMAO, test; latest.json `geos`, data/geos/latest.json) is a third data set of the same kind, admin page only.
+// P.data.isSilam marks any data set other than CAMS; P.data.alt says which ('silam' / 'geos').
+let ALTINFO={silam:null,geos:null}, STAMPGEN=null;
+const ALT_NAME={silam:'SILAM',geos:'GEOS-FP'}, ALT_RADIO={silam:'lySilam',geos:'lyGeos'};
 async function loadPipeline(){
   let d; try{const r=await fetch('data/latest.json?ts='+Date.now(),{cache:'no-store'}); if(!r.ok) return null; d=await r.json();}catch(e){return null;}
-  SILINFO=d.silam||null; STAMPGEN=d.generated; syncSilamUI();
-  if(wantSilam()&&SILINFO){ try{ const r=await fetch(SILINFO.file+'?g='+SILINFO.generated); if(!r.ok) throw new Error('HTTP '+r.status); const s=await r.json(); s.isSilam=true; return s; }
-    catch(e){ $('lyTotal').checked=true; syncLegendToLayer(); toast(T('The SILAM forecast could not be loaded; showing CAMS.','โหลดพยากรณ์ SILAM ไม่สำเร็จ จึงแสดง CAMS'),6000); } }
+  ALTINFO={silam:d.silam||null,geos:d.geos||null}; STAMPGEN=d.generated; syncSilamUI();
+  const w=wantAlt();
+  if(w&&ALTINFO[w]){ try{ const r=await fetch(ALTINFO[w].file+'?g='+ALTINFO[w].generated); if(!r.ok) throw new Error('HTTP '+r.status); const s=await r.json(); s.isSilam=true; s.alt=w; return s; }
+    catch(e){ $('lyTotal').checked=true; syncLegendToLayer(); toast(T(`The ${ALT_NAME[w]} forecast could not be loaded; showing CAMS.`,`โหลดพยากรณ์ ${ALT_NAME[w]} ไม่สำเร็จ จึงแสดง CAMS`),6000); } }
   return d;
 }
-// the SILAM item is shown only while the pipeline has a current SILAM chain
-// SILAM is shown on the admin page (dev.html) only; the public pages keep CAMS
-function syncSilamUI(){ const el=$('lySilam'); if(!el) return; el.closest('label').hidden=!SILINFO||PUBLIC; if((!SILINFO||PUBLIC)&&el.checked){ el.checked=false; $('lyTotal').checked=true; syncLegendToLayer(); } }
+// the SILAM / GEOS-FP items are shown only while the pipeline has a current chain of that model
+// they are shown on the admin page (dev.html) only; the public pages keep CAMS
+function syncSilamUI(){ for(const [k,id] of Object.entries(ALT_RADIO)){ const el=$(id); if(!el) continue; const off=!ALTINFO[k]||PUBLIC;
+  el.closest('label').hidden=off; if(off&&el.checked){ el.checked=false; $('lyTotal').checked=true; syncLegendToLayer(); } } }
 function pipelineHotspots(d){
   return (d.hotspots?.rows||[]).map(([lat,lon,frp,t,conf,sat,igbp])=>({lat,lon,frp,t,igbp:igbp??null,sat:sat||'VIIRS',level:conf==='l'?'l':conf==='h'?'h':'n',pass:`${sat}|${Math.round(t/6e5)}`}))   // one overpass may span acquisition minutes
     .filter(h=>inBox(h.lat,h.lon,REGIONS.msea.bbox));
@@ -3201,7 +3219,7 @@ async function runAuto_(quiet){
   if(!quiet) busy(T('Loading the latest hourly data…','กำลังโหลดข้อมูลรายชั่วโมงล่าสุด…'));
   const d=await loadPipeline();
   if(d){P.data=d; setTagline(); busy(T('Loading meteorology…','กำลังโหลดข้อมูลอุตุนิยมวิทยา…')); await Promise.all([loadDEM(),loadMet(),loadEcpr(),loadMlField(),loadRkFine(),loadWxml()]); let mErr=null; try{ await runModel(pipelineHotspots(d),'live',null,quiet); }catch(e){ mErr=e; }   // the smoke model failing (no met file and Open-Meteo out of reach) must not take the accuracy, the freshness line and the map correction with it
-    showFreshness(); loadVerify(); loadAccuracy(); drawIq(); renderRK(); renderAssim(); renderML(); if(mErr) throw mErr;}
+    showFreshness(); loadVerify(); loadAccuracy(); loadLongRange(); drawIq(); renderRK(); renderAssim(); renderML(); if(mErr) throw mErr;}
   else if(!quiet){ if(PUBLIC&&P.data){ busy(null); toast(T('The latest data could not be loaded; the page keeps the data it had.','โหลดข้อมูลล่าสุดไม่สำเร็จ หน้าเว็บยังแสดงข้อมูลเดิมอยู่')); return false; }
     if(PUBLIC){ busy(null); loadFail(true); return false; }   // public: reading FIRMS from the browser needs a key and a proxy the public page does not have
     P.data=null; await runLive(); }
@@ -3494,7 +3512,7 @@ function renderRK(){
 function showFreshness(){
   if(!P.data) return; const age=(Date.now()-P.data.generated)/HR;
   const c=$('modeChip'); c.className='chip '+(age>3?'stale':'live'); c.textContent=age>3?T('Data delayed','ข้อมูลล่าช้า'):T('Live data','ข้อมูลล่าสุด'); c.title=c.textContent;   // on narrow phones the chip shows only its dot: the text stays as its tooltip
-  $('updated').textContent=T('Updated ','อัปเดต ')+hm(P.data.generated)+(P.data.isSilam?' · SILAM':'');
+  $('updated').textContent=T('Updated ','อัปเดต ')+hm(P.data.generated)+(P.data.alt?' · '+ALT_NAME[P.data.alt]:'');
 }
 async function loadVerify(){
   try{const r=await fetch('data/verify.json?ts='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const v=await r.json();
@@ -3558,6 +3576,32 @@ const PROV_REG=(()=>{const m={}; for(const [k,a] of Object.entries(REGION_PROV))
 const REG_N={north:['Northern Thailand','ภาคเหนือ'],northeast:['Northeastern Thailand','ภาคตะวันออกเฉียงเหนือ'],central:['Central Thailand','ภาคกลาง'],east:['Eastern Thailand','ภาคตะวันออก'],south:['Southern Thailand','ภาคใต้']};
 const regName=k=>T(...REG_N[k]);
 function regionAt(lat,lon){const p=provinceOf(lat,lon); return p&&p.c==='THA'?PROV_REG[p.n]||null:null;}
+// ---- long-range table (developer page only; data/longrange.json from scripts/longrange.mjs, owner 3 Dec 2026): per city and Thai
+// day, the daily mean PM2.5 of CAMS (days after its published end: the days-4–5 shadow run), SILAM and GEOS-FP (tests), each after
+// this system's corrections, beside the station climatology, and the ECMWF ensemble's share of members with a stagnant day.
+// Nothing in it is checked yet: the long leads are scored on their logs after 14–21 days.
+let LRD=null;
+async function loadLongRange(){ const box=$('lrBox'); if(!box) return; if(PUBLIC){ box.hidden=true; return; }
+  try{ const r=await fetch('data/longrange.json?ts='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error(); LRD=await r.json(); }catch(e){ LRD=null; }
+  box.hidden=!LRD?.places?.length; if(LRD) renderLongRange(); }
+function renderLongRange(){ const D=LRD, body=$('lrBody'); if(!D?.places?.length||!body) return;
+  const key=store.get('hsw.lrPlace'), P_=D.places.find(p=>p.key===key)||D.places[0], nm=p=>LANG==='th'?p.name[1]:p.name[0];
+  setDual($('lrHead'),`${D.places.length} cities · ${D.days.length} days · updated ${hm(D.generated)}`,`${D.places.length} เมือง · ${D.days.length} วัน · อัปเดต ${hm(D.generated)}`);
+  const pubEnd=D.camsPubEnd?new Date(D.camsPubEnd-HR+BKK).toISOString().slice(0,10):null;
+  const pm=(v,sh)=>{ if(v==null) return '<td class="num lrna">–</td>'; const b=pcdBand(v); return `<td class="num${sh?' lrsh':''}" style="background:var(--${b.key});color:#111">${Math.round(v)}</td>`; };
+  const ens=(E,k)=>{ const v=E?.pct?.[k]; if(v==null) return '<td class="num lrna">–</td>';
+    const tip=T(`median 10-m wind ${E.ws10[k]} m/s, rain ${E.rain[k]} mm`,`ลม 10 ม. (มัธยฐาน) ${E.ws10[k]} ม./วินาที ฝน ${E.rain[k]} มม.`);
+    return `<td class="num" title="${esc(tip)}" style="background:rgba(232,84,27,${(v/100*0.75).toFixed(2)})">${v}%</td>`; };
+  const n=k=>P_['n_'+k]!=null?`<br><span style="font-weight:400;color:var(--muted)">${T(`${P_['n_'+k]} st.`,`${P_['n_'+k]} สถ.`)}</span>`:'';
+  const cols=[['cams','CAMS'],['silam','SILAM'],['geos','GEOS']].filter(([k])=>P_[k]);
+  const day=d=>new Date(d+'T12:00:00Z').toLocaleDateString(LOC(),{weekday:'short',day:'numeric',timeZone:'UTC'});
+  const rows=D.days.map((d,k)=>`<tr><td>${esc(day(d))}</td>${cols.map(([c])=>pm(P_[c][k],c==='cams'&&pubEnd&&d>pubEnd)).join('')}${P_.clim?pm(P_.clim[k]):''}${P_.ens?ens(P_.ens,k):''}</tr>`).join('');
+  body.innerHTML=`<div class="field"><label for="lrSel">${T('City','เมือง')}</label><select id="lrSel">${D.places.map(p=>`<option value="${p.key}"${p===P_?' selected':''}>${esc(nm(p))}</option>`).join('')}</select></div>`+
+    `<div class="tablewrap"><table class="lrt"><thead><tr><th>${T('Day','วัน')}</th>${cols.map(([c,l])=>`<th>${l}${n(c)}</th>`).join('')}${P_.clim?`<th>${T('Nor-<br>mal','ค่า<br>ปกติ')}</th>`:''}${P_.ens?`<th>ENS<br>${T('stagnant','อากาศนิ่ง')}</th>`:''}</tr></thead><tbody>${rows}</tbody></table></div>`+
+    `<p class="note">${T(`Daily mean PM<sub>2.5</sub> (µg/m³, 00–24 h Thai time; GEOS = GEOS-FP) at the hourly reference monitors within ${D.placeKm} km of the city, each model after this system's corrections. CAMS days after its public horizon (dashed, italic) are the days-4–5 shadow run, not on the public page. Normal = the monitors' climatology for the date. ENS stagnant = share of the ${D.runs?.ensMembers||51} ECMWF ensemble members with a stagnant day (daily mean 10-m wind &lt; ${D.criteria?.ws10} m/s and rain &lt; ${D.criteria?.rain} mm; point at a cell for the median wind and rain), issued ${D.runs?.ens||'–'}. None of these long leads is checked yet: the logs are scored after 14–21 days.`,
+      `ค่าเฉลี่ย PM<sub>2.5</sub> รายวัน (µg/m³, 00–24 น.; GEOS = GEOS-FP) ที่สถานีตรวจวัดมาตรฐานรายชั่วโมงในรัศมี ${D.placeKm} กม. จากตัวเมือง แต่ละแบบจำลองผ่านการปรับแก้ของระบบนี้แล้ว CAMS วันที่เกินช่วงที่แสดงบนหน้าสาธารณะ (เส้นประ ตัวเอียง) คือชุดทดลองวันที่ 4–5 ไม่แสดงบนหน้าสาธารณะ ปกติ = ค่าภูมิอากาศของสถานีสำหรับวันนั้น ENS อากาศนิ่ง = สัดส่วนของสมาชิก ECMWF ensemble ${D.runs?.ensMembers||51} ชุดที่วันนั้นอากาศนิ่ง (ลม 10 ม. เฉลี่ยทั้งวัน &lt; ${D.criteria?.ws10} ม./วินาที และฝน &lt; ${D.criteria?.rain} มม.; ชี้ที่ช่องเพื่อดูลมและฝนมัธยฐาน) ออกวันที่ ${D.runs?.ens||'–'} ค่าระยะไกลเหล่านี้ยังไม่ได้ตรวจความแม่นยำ จะประเมินจากบันทึกหลัง 14–21 วัน`)}</p>`;
+  $('lrSel').onchange=e=>{ store.set('hsw.lrPlace',e.target.value); renderLongRange(); };
+}
 async function loadAccuracy(){
   try{const r=await fetch('data/accuracy.json?ts='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const d=await r.json();
     if(d.version!==1||!Array.isArray(d.stations)) return;
@@ -3662,7 +3706,7 @@ function renderAcc(){
   else if(ACC_LEVEL==='region'){ const w=accWhere(), rg=REG_N[ACC_REG]?ACC_REG:(regionAt(w.lat,w.lon)||'north'); g=accGroup('region:'+rg);
     extra=`<div class="field accreg"><label for="accReg">${T('Region','ภาค')}</label><select id="accReg">${Object.keys(REG_N).map(k=>`<option value="${k}"${k===rg?' selected':''}>${regName(k)}</option>`).join('')}</select></div>`; }
   else g=ar;
-  if(P.data?.isSilam) extra=`<p class="note"><b>${T('These numbers are for the CAMS-based forecast.','ตัวเลขนี้เป็นของพยากรณ์ชุด CAMS')}</b> ${T('The SILAM-based forecast is not scored yet.','พยากรณ์ชุด SILAM ยังไม่มีผลตรวจ')}</p>`+extra;
+  if(P.data?.isSilam) extra=`<p class="note"><b>${T('These numbers are for the CAMS-based forecast.','ตัวเลขนี้เป็นของพยากรณ์ชุด CAMS')}</b> ${T(`The ${ALT_NAME[P.data.alt]||'SILAM'}-based forecast is not scored yet.`,`พยากรณ์ชุด ${ALT_NAME[P.data.alt]||'SILAM'} ยังไม่มีผลตรวจ`)}</p>`+extra;
   $('accBody').innerHTML=extra+(g&&g.nSt?`<p class="note acccap">${ACC_LEVEL==='here'?'':esc(g.label.charAt(0).toUpperCase()+g.label.slice(1))+' · '}${T(`${g.nSt} monitor${g.nSt>1?'s':''}`,`${g.nSt} สถานี`)} · ${T(`last ${accMonN()} days to`,`${accMonN()} วันล่าสุด ถึง`)} ${fmtT(ACCD.tEnd)}</p>`:'')+accTable(g)+accLcNote();
   const sel=$('accReg'); if(sel) sel.onchange=()=>{ACC_REG=sel.value; store.set('hsw.accReg',ACC_REG); renderAcc();};
 }
@@ -3728,8 +3772,8 @@ function syncObsSrc(){ document.querySelectorAll('[data-obssrc]').forEach(b=>b.s
 document.querySelectorAll('[data-obssrc]').forEach(b=>b.addEventListener('click',()=>{ OBS_SRC=b.dataset.obssrc; store.set('hsw.obsSrc',OBS_SRC);
   if(!$('shObs').checked){ $('shObs').checked=true; store.set('hsw.shObs','1'); }
   syncObsSrc(); applyVisibility(); }));
-// the SILAM item is the same total-PM2.5 layer, drawn from the SILAM chain's data (wantSilam: which data set the page holds)
-const wantSilam=()=>!PUBLIC&&!!$('lySilam')?.checked;
+// the SILAM and GEOS-FP items are the same total-PM2.5 layer, drawn from that chain's data (wantAlt: which data set the page should hold)
+const wantAlt=()=>PUBLIC?null:$('lySilam')?.checked?'silam':$('lyGeos')?.checked?'geos':null;
 const layerMode=()=>$('lyNasa').checked?'nasa':$('lyUnc').checked?'unc':$('lyFire').checked?'fire':$('lyFine').checked?'fine':$('lyRain').checked?'rain':$('lyTemp').checked?'temp':$('lyVent').checked?'vent':'total';
 const wxMode=()=>layerMode()==='rain'||layerMode()==='temp'||layerMode()==='vent';
 const gridMode=()=>layerMode()==='total'||layerMode()==='fine';
@@ -5403,7 +5447,7 @@ function computeReceptors(){
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const DL=(en,th)=>`data-en="${esc(en)}" data-th="${esc(th)}"`;   // both languages on an element built once: applyStaticLang shows the one in use
 function nearestTown(lat,lon){let best=null,d=1e9;for(const t of TOWNS){const k=haversineKm(lat,lon,t.lat,t.lon);if(k<d){d=k;best=t;}}return {t:best,d};}
-function renderAll(){renderSummary();renderAreaTrend();renderWarnings();renderStations();renderSources();drawTowns();updateTimeLabel();renderAcc();drawAcc();drawIq();}
+function renderAll(){renderSummary();renderAreaTrend();renderWarnings();renderStations();renderSources();drawTowns();updateTimeLabel();renderAcc();renderLongRange();drawAcc();drawIq();}
 function renderSummary(){
   const hr=S.hots.filter(h=>inRegion(h.lat,h.lon)), sr=S.sources.filter(c=>inRegion(c.lat,c.lon));
   // groups are per 0.1° cell and local day; count each cell once and take its strongest day
@@ -5418,8 +5462,9 @@ function renderSummary(){
 // period (a series that already holds 24-h means is used as it is), with the lowest–highest temperature and rain total of the period
 const WIN=[[0,24],[24,48]];
 // periods of the forecast cards: one per day up to the end of the forecast, a day shown when the forecast covers at least 18 h of
-// it; CAMS 3 days (its data reach 4 days in the Bangkok morning, so it is capped to keep the cards the same all day), SILAM up to 6
-function wins(){ const H=P.data&&P.data.hours; if(!H?.length) return WIN; const max=P.data.isSilam?6:3;
+// it; CAMS 3 days (its data reach 4 days in the Bangkok morning, so it is capped to keep the cards the same all day), SILAM up to 6,
+// GEOS-FP up to 10
+function wins(){ const H=P.data&&P.data.hours; if(!H?.length) return WIN; const max=P.data.alt==='geos'?10:P.data.isSilam?6:3;
   const ahead=(H[H.length-1]-Math.floor(Date.now()/HR)*HR)/HR, out=[]; for(let a=0;a+18<=ahead&&out.length<max;a+=24) out.push([a,a+24]); return out.length>=2?out:WIN; }
 function winMax(H,ser,tNow,a,b,is24){ let best=null,tB=null;
   for(let i=0;i<H.length;i++){ const t=H[i]; if(t<=tNow+a*HR||t>tNow+b*HR) continue; let v=null;
@@ -6367,7 +6412,7 @@ function syncLegendToLayer(){ const m=layerMode();
 for(const el of document.querySelectorAll('input[name=layer]')) el.addEventListener('change',()=>{
   syncLegendToLayer(); if(layerMode()!=='nasa') nasaReset();
   // CAMS <-> SILAM: the page loads the other chain's data set (forecast, corrections, stations, warnings) and redraws everything
-  if(P.data&&wantSilam()!==!!P.data.isSilam&&(P.data.isSilam||SILINFO)){ S.keepSel=true; runAuto(false); return; }
+  { const w=wantAlt(), cur=P.data?.alt||null; if(P.data&&w!==cur&&(cur||ALTINFO[w])){ S.keepSel=true; runAuto(false); return; } }
   if(longTimeline()!==!!S.tlLong){ S.keepSel=true; setTimeline(); }   // to or from a smoke-run layer: its time bar is shorter
   redrawTime();});
 syncLegendToLayer();

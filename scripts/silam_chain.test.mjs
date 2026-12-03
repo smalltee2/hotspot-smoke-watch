@@ -26,3 +26,12 @@ test('page file: own files under data/silam/, shared parts from the CAMS run', (
   assert.equal(sil.rk.biasFine.file, 'data/rk-bias.json');   // the input is not changed
   assert.equal(pageDoc({ rk: null, ml: null }, null).rk, null);
 });
+test('GEOS-FP run: its own saved keys, never the SILAM ones; page files under data/geos/', () => {
+  const main = { stations: [1], kf: { cams: 1 }, silamState: { kf: { sil: 1 } }, geosState: { kf: { geos: 1 }, ml: { geos: 1 } } };
+  const st = stateFor(main, 'geosState');
+  assert.deepEqual(st.kf, { geos: 1 }); assert.deepEqual(st.ml, { geos: 1 });
+  assert.equal('silamState' in st, false); assert.equal('geosState' in st, false);
+  assert.equal('geosState' in stateFor(main), false); assert.deepEqual(stateFor(main).kf, { sil: 1 });   // the SILAM run never sees GEOS-FP's state either
+  const d = pageDoc({ rk: { biasFine: { file: 'data/rk-bias.json' } }, ml: { field: { file: 'data/ml-field.json' } } }, null, 'geos');
+  assert.equal(d.rk.biasFine.file, 'data/geos/rk-bias.json'); assert.equal(d.ml.field.file, 'data/geos/ml-field.json');
+});

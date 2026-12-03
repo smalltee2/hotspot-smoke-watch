@@ -488,6 +488,13 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
 .brand .mark{flex:none;width:28px;height:28px;align-self:center}
 .brand .mark .i{stroke:#33414F}.brand .mark .e{stroke:#E5560F}.brand .mark .d{fill:#E5560F}
 .brand h1 .dash{color:#E5560F}
+/* SEEN, School of Energy and Environment, University of Phayao (owner, 3 Dec 2026): its logo before the SEA-HAF mark, with a thin
+   rule between them; black text on a transparent PNG, so a white tile under it in the dark theme */
+.brand .seen{flex:none;height:34px;width:auto;align-self:center;padding:2px 10px 2px 0;border-right:1px solid var(--line,rgba(127,127,127,.35));box-sizing:content-box}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .brand .seen{background:#fff;border-radius:6px;padding:2px 6px;border-right:0;margin-right:4px}}
+:root[data-theme="dark"] .brand .seen{background:#fff;border-radius:6px;padding:2px 6px;border-right:0;margin-right:4px}
+@media (max-width:860px){.brand .seen{height:26px;padding-right:7px}}
+@media (max-width:420px){.brand .seen{height:22px}}
 .aboutlogo{display:block;width:min(100%,300px);height:auto;margin:2px 0 14px}
 .aboutlogo.dk{display:none}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .brand .mark .i{stroke:#C9D3DC}:root:not([data-theme="light"]) .brand .mark .e{stroke:#FF7A33}:root:not([data-theme="light"]) .brand .mark .d{fill:#FF7A33}:root:not([data-theme="light"]) .brand h1 .dash{color:#FF7A33}
@@ -607,6 +614,7 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
 <body>
 <header>
   <div class="brand">
+    <img class="seen" src="assets/seen-logo.png" width="262" height="99" alt="School of Energy and Environment, University of Phayao (SEEN)" title="คณะพลังงานและสิ่งแวดล้อม มหาวิทยาลัยพะเยา · School of Energy and Environment, University of Phayao">
     <svg class="mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path class="i" d="M44 20 A12 12 0 1 0 32 32" fill="none" stroke-width="9" stroke-linecap="round"/><path class="e" d="M32 32 A12 12 0 1 1 20 44" fill="none" stroke-width="9" stroke-linecap="round"/><circle class="d" cx="50.5" cy="10.5" r="4.5"/></svg>
     <h1>SEA<span class="dash">-</span>HAF</h1>
     <small class="tagline" id="tagline" data-th="พยากรณ์และเตือนภัยฝุ่น PM&lt;sub&gt;2.5&lt;/sub&gt; ความละเอียด 3 กม. รายชั่วโมง ล่วงหน้า 3 วัน">Hourly PM<sub>2.5</sub> forecast and warnings at 3 km resolution, 3 days ahead</small>

@@ -13,10 +13,12 @@ run, adjacent messages fetched in one request), cropped to 92–110 E × 5–25 
   u10, v10  ensemble mean 10-m wind (m/s)             ws10  ensemble mean of the members' 10-m wind speed (m/s)
   pr    ensemble mean rain rate over the 6 h ending at the step (mm/h)
   p1    share of members with at least 1 mm in those 6 h (%)
+  p3    share of members with at least 3 mm in those 6 h (%; the wet-block threshold of scripts/aifs_score.mjs)
   rh    ensemble mean 2-m relative humidity (%, each member's from 2t and 2d, Magnus over water; null where 2d is missing)
 and the model orography (oro, m; z of the control at step 0 / g) when the files have it, for the terrain step of the downscaling.
-Written as data/history/<YYYY-MM>/aifsens-<YYYYMMDD>00.json (the history branch keeps 35 days) and copied to data/aifs-ens.json
-(the page file; not a run older than MAX_AGE_H):
+Written as data/history/<YYYY-MM>/aifsens-<YYYYMMDD>00.json (the history branch keeps 35 days) and copied to AIFS_OUT (default
+data/aifs-ens.json; not a run older than MAX_AGE_H). The workflow runs this after the forecast step with AIFS_OUT elsewhere: update.mjs
+writes data/aifs-ens.json from the run it used, so the page file and latest.json always describe the same run:
   { run, source, lon0, lat0, step, nx, ny, members, times: [valid ms], enc: 'deflate-int16', scale: {...}, oro: b64|null,
     fields: { t2: [b64 per step], ... } }   rows south to north; pr and p1 are null at step 0; -32768 = missing
 Never fails the job.
@@ -30,7 +32,7 @@ import ecmwf_pr as E   # noqa: E402  (mirrors, byte-range GET, crop to the box, 
 
 STEPS = list(range(0, 121, 6))
 PARAMS = ['2t', '10u', '10v', 'tp', '2d']
-SCALE = {'t2': 10, 't2sd': 10, 'u10': 10, 'v10': 10, 'ws10': 10, 'pr': 100, 'p1': 1, 'rh': 10}
+SCALE = {'t2': 10, 't2sd': 10, 'u10': 10, 'v10': 10, 'ws10': 10, 'pr': 100, 'p1': 1, 'p3': 1, 'rh': 10}
 MAX_AGE_H = 36
 HIST = os.environ.get('AIFS_HIST') or E.HIST
 OUT = os.environ.get('AIFS_OUT') or os.path.join(E.ROOT, 'data', 'aifs-ens.json')
@@ -125,13 +127,13 @@ def extract(day):
             F['rh'].append(None)
         tp = g.get('tp', {})
         if s == 0:
-            F['pr'].append(None); F['p1'].append(None)
+            F['pr'].append(None); F['p1'].append(None); F['p3'].append(None)
         else:   # tp is accumulated from the run start (kg m-2 = mm): the 6 h ending at s are tp(s) - tp(s - 6), tp(0) = 0
             both = [m for m in sorted(tp) if s == STEPS[1] or m in prev_tp]
             if len(both) < 20:
                 raise RuntimeError(f'step {s}: rain of only {len(both)} members')
             D = np.stack([np.clip(tp[m] - (prev_tp[m] if s != STEPS[1] else 0), 0, None) for m in both])
-            F['pr'].append(pack(D.mean(0) / 6, SCALE['pr'])); F['p1'].append(pack((D >= 1).mean(0) * 100, SCALE['p1']))
+            F['pr'].append(pack(D.mean(0) / 6, SCALE['pr'])); F['p1'].append(pack((D >= 1).mean(0) * 100, SCALE['p1'])); F['p3'].append(pack((D >= 3).mean(0) * 100, SCALE['p3']))
         prev_tp = tp
     ny, nx = steps[0]['2t'][0].shape
     return {'run': int(base.timestamp() * 1000), 'model': 'aifs-ens',

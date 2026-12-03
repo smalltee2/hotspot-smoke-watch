@@ -41,7 +41,7 @@ test('met-like object: hourly, the newest run first, the orography as node heigh
 
 test('score: same station-hours for both, rain on 6-h totals', () => {
   const V = Date.UTC(2026, 11, 3, 6), iso = t => new Date(t).toISOString().slice(0, 13) + ':00Z';
-  const row = (id, ec, ai, pe, pa, p1) => ({ lead_h: '6', valid_utc: iso(V), run_utc: iso(T0), station_id: id, t2_ec_down: ec, t2_ai_down: ai, t2_ai_raw: ai, t2_ai_terrain: ai, ws10_ec: '2', ws10_ai: '3', pr6_ec: pe, pr6_ai: pa, p1_ai: p1 });
+  const row = (id, ec, ai, pe, pa, p1) => ({ lead_h: '6', valid_utc: iso(V), run_utc: iso(T0), station_id: id, t2_ec_down: ec, t2_ai_down: ai, t2_ai_raw: ai, t2_ai_terrain: ai, ws10_ec: '2', ws10_ai: '3', pr6_ec: pe, pr6_ai: pa, p3_ai: p1 });
   const T = new Map([[`a|${V}`, 20], [`b|${V}`, 20]]), W = new Map([[`a|${V}`, 1]]), R = new Map();
   for (let h = 0; h < 6; h++) { R.set(`a|${V - h * H}`, 1); R.set(`b|${V - h * H}`, 0); }   // a: 6 mm (wet), b: dry
   const S = score([row('a', '21', '19', '0.1', '1', '90'), row('b', '22', '', '1', '0', '10')], T, W, R)[0];
@@ -51,6 +51,8 @@ test('score: same station-hours for both, rain on 6-h totals', () => {
   assert.equal(S.rain6.ec.caught, 0); assert.equal(S.rain6.ec.falseAlarmPct, 100);   // 0.6 mm missed at a, 6 mm forecast at dry b
   assert.equal(S.rain6.ai.caught, 1); assert.equal(S.rain6.ai.falseAlarmPct, 0);
   assert.equal(S.rain6.aiP50.caught, 1);
+  const old = { ...row('a', '21', '19', '0.1', '1', '90'), issued_utc: iso(T0 + 22 * H) };   // written 22 h after the AIFS run: not compared
+  assert.equal(score([old], T, W, R).length, 0);
 });
 
 test('met-like object for the IFS code paths: rain as the 6-h block rate, missing fields stay missing', async () => {

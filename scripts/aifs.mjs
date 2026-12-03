@@ -80,4 +80,4 @@ export function aifsMet(runs, from, to, vars = ['t2', 'pr', 'rh', 'u10', 'v10', 
   return { times, vars, grids: [{ lon0: R0.lon0, lat0: R0.lat0, step: R0.step, nx: R0.nx, ny: R0.ny, elev: Array.from(R0.oro, v => (Number.isFinite(v) ? v : 0)), data }] };
 }
 
-export const CMP_HEADER = 'issued_utc,run_utc,valid_utc,lead_h,station_id,elev_m,t2_ec_down,t2_ec_terrain,t2_ai_raw,t2_ai_terrain,t2_ai_down,t2_ai_sd,pr6_ec,pr6_ai,p1_ai,ws10_ec,ws10_ai';
+export const CMP_HEADER = 'issued_utc,run_utc,valid_utc,lead_h,station_id,elev_m,t2_ec_down,t2_ec_terrain,t2_ai_raw,t2_ai_terrain,t2_ai_down,t2_ai_sd,pr6_ec,pr6_ai,p1_ai,ws10_ec,ws10_ai,p3_ai';

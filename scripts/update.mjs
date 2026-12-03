@@ -941,6 +941,11 @@ async function main() {
     // Once per AIFS run both forecasts are logged at the Air4Thai stations (aifscmp-*.csv), and once a day both are scored (scripts/aifs_score.mjs).
     if (!SIL) try {
       const R = aiRuns[0];
+      // the page file is the run this run used (aifs_ens.py runs after this step and writes only the history file)
+      const aiPage = path.join(DATA, 'aifs-ens.json');
+      if (R && R.run > now - AIFS.maxAgeH * HOUR) { const iso = new Date(R.run).toISOString();
+        await fs.copyFile(path.join(DATA, 'history', iso.slice(0, 7), `aifsens-${iso.slice(0, 13).replace(/[-T]/g, '')}.json`), aiPage);
+      } else await fs.rm(aiPage, { force: true });
       if (R && R.run > now - AIFS.maxAgeH * HOUR) {
         state.aifs ||= {};
         if (state.aifs.logged !== R.run) {
@@ -955,7 +960,7 @@ async function main() {
               const pa = aifsBlockAt(R, 'pr', s.lat, s.lon, V), m = V <= met1 ? sampleMet(met, s.lat, s.lon, V) : null;
               rows.push([iso(tI), iso(R.run), iso(V), (V - tI) / HOUR, s.id, Math.round(sampleGrid(demV, s.lat, s.lon) ?? 0), f2(ec?.down), f2(ec?.terrain), f2(aifsAt(R, 't2', s.lat, s.lon, tm)),
                 f2(ai?.terrain), f2(ai?.down), f2(aifsAt(R, 't2sd', s.lat, s.lon, tm)), ne === 6 ? f2(pe / 6) : '', pa == null ? '' : f2(pa > 0 ? pa * await rainFactor(DATA, s.lat, s.lon, V) : 0),
-                f2(aifsBlockAt(R, 'p1', s.lat, s.lon, V)), m ? f2(Math.hypot(m.u10, m.v10)) : '', f2(aifsAt(R, 'ws10', s.lat, s.lon, V))]); } }
+                f2(aifsBlockAt(R, 'p1', s.lat, s.lon, V)), m ? f2(Math.hypot(m.u10, m.v10)) : '', f2(aifsAt(R, 'ws10', s.lat, s.lon, V)), R.f.p3 ? f2(aifsBlockAt(R, 'p3', s.lat, s.lon, V)) : '']); } }
           const cf = path.join(DATA, 'history', new Date(R.run).toISOString().slice(0, 7), `aifscmp-${new Date(R.run).toISOString().slice(0, 13).replace(/[-T]/g, '')}.csv`);
           if (rows.length && await fs.access(cf).then(() => false, () => true)) { await appendCSV(cf, AIFS_CMP_HEADER, rows); log(`AIFS ENS comparison log ${path.basename(cf)}: ${rows.length} rows`); }
           state.aifs.logged = R.run;

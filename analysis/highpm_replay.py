@@ -14,8 +14,8 @@ Writes highpm_report.md, highpm_by_lead.csv, highpm_replay.csv, highpm_replay_by
 import sys, os, glob, numpy as np, pandas as pd
 src = sys.argv[1] if len(sys.argv) > 1 else '.'; out = sys.argv[2] if len(sys.argv) > 2 else '.'; os.makedirs(out, exist_ok=True)
 THR, LEADS = 37.5, [1, 3, 6, 12, 24]
-# the SILAM chain's logs (a silam/ folder beside the YYYY-MM/ ones, same file names) are another forecast: left out unless that folder itself is given
-find = lambda pat: sorted(f for f in set(glob.glob(os.path.join(src, '**', pat), recursive=True)) if 'silam' not in os.path.relpath(f, src).split(os.sep))
+# the SILAM and GEOS-FP chains' logs (silam/, geos/ folders beside the YYYY-MM/ ones, same file names) are other forecasts: left out unless that folder itself is given
+find = lambda pat: sorted(f for f in set(glob.glob(os.path.join(src, '**', pat), recursive=True)) if not {'silam', 'geos'} & set(os.path.relpath(f, src).split(os.sep)))
 def read(files, cols):
     fr = []
     for f in files:
@@ -34,7 +34,7 @@ fc = fc.dropna(subset=['tv', 'ti', 'cams_raw']).drop_duplicates(['station_id', '
 # station type from the rows that carry it (older files have no obs_basis / monitor column)
 basis = fc.dropna(subset=['obs_basis']).groupby('station_id').obs_basis.agg(lambda s: s.astype(str).mode().iat[0]); mon = fc.dropna(subset=['monitor']).groupby('station_id').monitor.max()
 fc['basis'] = fc.station_id.map(basis); fc['mon'] = fc.station_id.map(mon)
-ob = read(obf, {'time_utc', 'station_id', 'obs_pm25'}); ob['station_id'] = ob.station_id.astype(str); ob['t'] = pd.to_datetime(ob.time_utc, utc=True, errors='coerce').dt.floor('h')
+ob = read(obf, {'time_utc', 'station_id', 'obs_pm25'}); ob['station_id'] = ob.station_id.astype(str); ob['t'] = pd.to_datetime(ob.time_utc, utc=True, errors='coerce').dt.round('h')   # rounded, as the JS scripts do
 a4 = read(a4f, {'hour_end_utc', 'station_id', 'pm25'}); a4['station_id'] = a4.station_id.astype(str)
 a4['t'] = pd.to_datetime(a4.hour_end_utc.astype(str).str.replace(r'Z$', ':00Z', regex=True), utc=True, errors='coerce'); a4 = a4.rename(columns={'pm25': 'obs_pm25'})
 O = pd.concat([a4[['station_id', 't', 'obs_pm25']], ob[['station_id', 't', 'obs_pm25']]]); O['obs_pm25'] = pd.to_numeric(O.obs_pm25, errors='coerce')

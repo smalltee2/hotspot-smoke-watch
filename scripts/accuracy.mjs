@@ -156,14 +156,20 @@ async function main() {
   dropSpikesHourKeys(obs);   // instrument spikes kept in the logs (scripts/obsqc.mjs)
   for (const k of obs.keys()) { const t = Date.parse(k.split('|')[1] + ':00Z'); if (t > tEnd) tEnd = t; }
   if (!tEnd) { console.log('accuracy: no measurements in the logs'); return; }
-  const isMon = id => meta.get(id)?.monitor !== false, out = new Map(), fc1 = new Map(), outLc = new Map();
-  for (const f of fcFiles.filter(f => /fcst-\d{8}T\d{2}\.csv$/.test(f) && fileT(f) >= tEnd - (ACC.month.days * 24 + 49) * H)) {
+  const isMon = id => meta.get(id)?.monitor !== false, out = new Map(), fc1 = new Map(), outLc = new Map(), outCams = new Map();
+  // a second model is scored on the station-hours CAMS has too (the same issue hour, station, lead), and CAMS is scored on the
+  // model's station-hours beside it (camsSame), so the two are compared on the same sample whatever the length of their logs
+  const fcSel = f => /fcst-\d{8}T\d{2}\.csv$/.test(f) && fileT(f) >= tEnd - (ACC.month.days * 24 + 49) * H, rk = r => `${r.station_id}|${r.valid_utc}|${r.lead_h}`;
+  const camsRows = new Map(); if (MODEL) for (const f of files.filter(fcSel)) camsRows.set(path.basename(f), parse(await fs.readFile(f, 'utf8')));
+  for (const f of fcFiles.filter(fcSel)) {
     const recent = fileT(f) >= tEnd - (ACC.days * 24 + 49) * H, t17 = /T17\.csv$/.test(f); if (!recent && !t17) continue;   // older: only the 17 UTC runs (day means)
-    const rows = parse(await fs.readFile(f, 'utf8'));
+    let rows = parse(await fs.readFile(f, 'utf8'));
+    if (MODEL) { const C = camsRows.get(path.basename(f)) || [], ck = new Set(C.map(rk)), mk = new Set(rows.map(rk)); rows = rows.filter(r => ck.has(rk(r)));
+      const Cs = C.filter(r => mk.has(rk(r))); if (t17) scoreDays(Cs, obs, tEnd, isMon, outCams); if (recent) scoreRows(Cs, obs, tEnd, isMon, outCams); }
     if (t17) { scoreDays(rows, obs, tEnd, isMon, out); scoreDays(rows, obs, tEnd, isMon, outLc, false); }
     if (!recent) continue;
     scoreRows(rows, obs, tEnd, isMon, out); scoreRows(rows, obs, tEnd, isMon, outLc, false);
-    for (const r of rows) if (r.lead_h === '1') { const v = first(r.correctedNC, r.correctedML, r.correctedA, r.corrected); if (v != null) fc1.set(`${r.station_id}|${r.valid_utc.slice(0, 13)}`, v); } }
+    for (const r of rows) if (r.lead_h === '1') { const v = first(r.correctedML, r.correctedA, r.corrected);   /* the published series (correctedML holds the nowcast whenever it is published) */ if (v != null) fc1.set(`${r.station_id}|${r.valid_utc.slice(0, 13)}`, v); } }
   const iqRows = []; for (const f of files.filter(f => /iqair-\d{8}T\d{2}\.csv$/.test(f))) iqRows.push(...parse(await fs.readFile(f, 'utf8')));
   const points = (latest.stations || []).filter(s => s.lat != null).map(s => ({ id: String(s.id), lat: s.lat, lon: s.lon, mon: s.monitor !== false, ok: s.monitor !== false || ['pass', 'isolated'].includes(s.qc) }));
   const iqCities = scoreIqair(iqRows, fc1, points, tEnd - ACC.days * 24 * H, tEnd, obs);
@@ -181,6 +187,8 @@ async function main() {
   const doc = { version: 1, generated: Date.now(), tEnd, days: ACC.days, horizons: ACC.horizons, daily: ACC.daily, month: ACC.month, bands: ACC.bands, thr: ACC.thr,
     iqair: iqCities.map(c => ({ ...c, sea: r1i(c.sea), ref: r1i(c.ref), seaObs: r1i(c.seaObs) })), lowcost,
     mapeMin: ACC.mapeMin, cols: COLS, stations };
+  if (MODEL) { const sum = k => { const a = NEW(); for (const [id, s] of outCams) { const m = meta.get(id); if (m && m.lat != null) s[k].forEach((v, i) => a[i] += v); } return scores(a); };
+    doc.camsSame = Object.fromEntries(['s', 'l', 'd2', 'y1', 'y2', 'm1', 'm2'].map(k => [k, sum(k)])); }
   if (MODEL && !stations.length) { console.log(`accuracy (${MODEL}): no scored monitors yet`); return; }
   await fs.writeFile(path.join(OUTD, 'accuracy.json'), JSON.stringify(doc));
   const part = (k, list = stations) => { const a = NEW(); for (const s of list) s[k].forEach((v, i) => a[i] += v); const S = scores(a);

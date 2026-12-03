@@ -82,6 +82,7 @@ html[data-mode=public] .dev-only{display:none!important}
 html:not([data-mode=public]) .public-only{display:none!important}
 .btn-ico{display:inline-flex;align-items:center;justify-content:center;padding:5px 8px;opacity:.7}
 .btn-ico:hover,.btn-ico:focus-visible{opacity:1}
+@media (max-width:760px){.status #lnkGuide{display:none}}   /* the user guide: on phones it is reached from the About tab */
 html:not([data-mode=public]) .pub-only{display:none!important}
 html[data-mode=public] .summary{grid-template-columns:repeat(2,1fr)}
 .about p,.about li{line-height:1.55}.about .lvl{display:grid;grid-template-columns:14px 1fr;gap:4px 10px;align-items:start;margin:6px 0}.about .lvl i{width:14px;height:14px;border-radius:3px;margin-top:3px}
@@ -626,6 +627,7 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
     <span id="modeChip" class="chip">No data</span>
     <span id="updated" class="note"></span><div id="toast" role="status" aria-live="polite"></div>
     <a class="btn dev-only" href="perf.html" title="Live model performance: scores, charts and maps, updated every 3 hours"><span class="lbl-long" data-th="ผลการประเมินแบบจำลอง">Model performance</span><span class="lbl-short" data-th="ผลประเมิน">Scores</span></a>
+    <a id="lnkGuide" class="btn btn-ico" href="guide.html" title="User guide · คู่มือการใช้งาน" aria-label="User guide · คู่มือการใช้งาน"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4.1"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/></svg></a>
     <a class="btn btn-ico public-only" href="dev.html" title="Developer page (sign-in) · หน้าสำหรับผู้พัฒนา (ต้องเข้าสู่ระบบ)" aria-label="Developer page"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a>
     <button id="btnLang" class="btn" type="button" lang="th" title="ภาษาไทย / English">ไทย</button>
     <button id="btnRun" class="btn primary" type="button" title="Reload the latest data"><span class="lbl-long" data-th="โหลดข้อมูลล่าสุด">Load live data</span><span class="lbl-short" data-th="รีเฟรช">Refresh</span></button>
@@ -790,6 +792,7 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
       <img class="aboutlogo dk" src="assets/sea-haf-logo-dark.svg" alt="SEA-HAF · Southeast Asia Hybrid Air Quality Forecast" width="242" height="64">
       <p class="aboutname" data-th="&lt;b&gt;พยากรณ์และเตือนภัยฝุ่น PM&lt;sub&gt;2.5&lt;/sub&gt; ความละเอียด 3 กม. รายชั่วโมง ล่วงหน้า 3 วัน&lt;/b&gt;"><b>Hourly PM<sub>2.5</sub> forecast and warnings at 3 km resolution, 3 days ahead</b></p>
       <h3 data-th="วิธีใช้">How to use it</h3>
+      <p><a id="aboutGuide" class="btn" href="guide.html" data-th="📖 คู่มือการใช้งานฉบับเต็ม (คอมพิวเตอร์และมือถือ) · ดาวน์โหลด PDF ได้">📖 Full user guide (computer and phone) · PDF download</a></p>
       <ul class="note">
         <li data-th="กดปุ่มเป้าเล็งบนแผนที่ เพื่อดูค่าฝุ่นและไฟใกล้ตำแหน่งของคุณ">Tap the target button on the map to see PM<sub>2.5</sub> and nearby fires where you are.</li>
         <li data-th="ในกล่อง &quot;ตำแหน่งของฉัน&quot; กด 🔔 เพื่อให้โทรศัพท์แจ้งเตือนล่วงหน้าเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณถึงระดับสีส้ม (37.5 µg/m³) และแจ้งอีกครั้งเมื่อถึงเวลานั้น บน iPhone ต้องเพิ่มเว็บไปยังหน้าจอโฮมแล้วเปิดจากไอคอนก่อน (iOS 16.4 ขึ้นไป)">In the “My location” box, press 🔔 to have your phone alert you ahead of time when the forecast for the next 6 hours where you are reaches orange (37.5 µg/m³), and again when it gets there. On an iPhone, first add the site to the Home Screen and open it from the icon (iOS 16.4 or newer).</li>

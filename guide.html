@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="th" data-lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>คู่มือการใช้งาน · SEA-HAF</title>
+<meta name="description" content="คู่มือการใช้งานเบื้องต้นของ SEA-HAF บนคอมพิวเตอร์และมือถือ · SEA-HAF user guide for desktop and mobile">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&display=swap">
+<style>
+/* User guide (guide.html): a static page published beside the map. Thai and English share the screenshots;
+   the language follows the map's choice (localStorage hsw.lang). */
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --fg:#1d2530; --muted:#5b6673; --line:#dde2e8; --soft:#f1f4f7;
+  --ember:#ea580c; --ember-ink:#c2410c; --ember-soft:rgba(234,88,12,.08); --blue:#2563eb; --blue-soft:rgba(37,99,235,.07);
+  --head:'Anuphan',var(--body); --body:'IBM Plex Sans Thai Looped',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f141a; --panel:#171e26; --fg:#e6ebf0; --muted:#9aa6b2; --line:#2a3440; --soft:#1d2630;
+    --ember:#fb923c; --ember-ink:#fdba74; --ember-soft:rgba(251,146,60,.12); --blue:#60a5fa; --blue-soft:rgba(96,165,250,.10);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f141a; --panel:#171e26; --fg:#e6ebf0; --muted:#9aa6b2; --line:#2a3440; --soft:#1d2630;
+  --ember:#fb923c; --ember-ink:#fdba74; --ember-soft:rgba(251,146,60,.12); --blue:#60a5fa; --blue-soft:rgba(96,165,250,.10);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 var(--body);-webkit-text-size-adjust:100%}
+a{color:var(--ember-ink)}
+img{max-width:100%}
+h1,h2,h3{font-family:var(--head);line-height:1.3;margin:0}
+html[data-lang="th"] [lang="en"]:not(html),html[data-lang="en"] [lang="th"]:not(html){display:none!important}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top .in{max-width:1180px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px}
+.logos{display:flex;align-items:center;gap:12px;text-decoration:none;min-width:0}
+.logos .seen{height:32px;width:auto;background:#fff;border-radius:6px;padding:2px}
+.logos .sh{height:32px;width:auto}
+.logos .rule{width:1px;height:26px;background:var(--line)}
+.sh.dk{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sh.lt{display:none}:root:not([data-theme="light"]) .sh.dk{display:block}}
+:root[data-theme="dark"] .sh.lt{display:none}:root[data-theme="dark"] .sh.dk{display:block}
+.top .sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:999px;padding:7px 14px;font:500 15px/1.2 var(--body);text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--ember)}
+.btn.primary{background:var(--ember);border-color:var(--ember);color:#fff}
+:root[data-theme="dark"] .btn.primary{color:#1d2530}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.primary{color:#1d2530}}
+.btn svg{flex:none}
+
+/* hero */
+.hero{max-width:1180px;margin:0 auto;padding:34px 16px 10px}
+.hero h1{font-size:clamp(28px,4.4vw,42px);color:var(--fg)}
+.hero p.sub{color:var(--muted);margin:6px 0 18px;font-size:17px}
+.hero .acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.dl{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-top:18px;max-width:620px}
+.dl .ic{flex:none;width:44px;height:44px;border-radius:10px;background:var(--ember-soft);color:var(--ember-ink);display:grid;place-items:center}
+.dl b{display:block}
+.dl small{color:var(--muted)}
+.dl .btn{margin-left:auto}
+
+/* layout */
+.wrap{max-width:1180px;margin:0 auto;padding:10px 16px 60px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px;align-items:start}
+nav.toc{position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto;font-size:14.5px;padding:4px 0}
+nav.toc b{display:block;font-family:var(--head);margin:0 0 6px;color:var(--muted);font-size:13px;letter-spacing:.04em}
+nav.toc a{display:block;padding:5px 10px;border-left:2px solid var(--line);color:var(--fg);text-decoration:none}
+nav.toc a:hover,nav.toc a.on{border-left-color:var(--ember);color:var(--ember-ink);background:var(--ember-soft)}
+details.mtoc{display:none}
+main{min-width:0}
+section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin:0 0 18px}
+section h2{font-size:22px;padding-bottom:8px;margin-bottom:12px;border-bottom:2px solid var(--ember)}
+section h2 .no{color:var(--ember-ink);margin-right:6px}
+section h3{font-size:17px;margin:18px 0 6px}
+p{margin:6px 0 10px}
+ul,ol{margin:6px 0 10px;padding-left:24px}li{margin:3px 0}
+.kbd{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 9px;background:var(--soft);font-weight:600;font-size:.92em;white-space:nowrap}
+.box{background:var(--soft);border-left:4px solid var(--ember);border-radius:8px;padding:10px 14px;margin:12px 0}
+.box.blue{border-left-color:var(--blue);background:var(--blue-soft)}
+.note{color:var(--muted);font-size:14px}
+
+
+/* screenshots with numbered markers */
+.shot{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;margin:10px 0 6px}
+.shot img{display:block;width:100%;height:auto}
+.shot.phone{max-width:340px;border-radius:22px;border-width:6px;border-color:#1f2933}
+.n{position:absolute;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:50%;background:var(--ember);color:#fff;font:700 13px/24px var(--body);text-align:center;box-shadow:0 0 0 2px #fff,0 1px 5px rgba(0,0,0,.45);cursor:pointer;border:0;padding:0}
+.n:hover,.n.on{background:#1d4ed8;transform:translate(-50%,-50%) scale(1.15)}
+.cap{color:var(--muted);font-size:13.5px;margin:2px 0 12px}
+ol.keys{list-style:none;padding:0;margin:8px 0;columns:2;column-gap:24px}
+ol.keys li{break-inside:avoid;position:relative;padding:3px 6px 3px 34px;border-radius:8px}
+ol.keys li .k{position:absolute;left:4px;top:5px;width:22px;height:22px;border-radius:50%;background:var(--ember);color:#fff;font:700 12.5px/22px var(--body);text-align:center}
+ol.keys li.on{background:var(--ember-soft)}
+.duo{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:22px;align-items:start}
+.duo ol.keys{columns:1}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+/* colour levels */
+table.lv{border-collapse:collapse;width:100%;margin:8px 0}
+table.lv td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
+table.lv td.c{width:18px;padding:8px 0}
+table.lv i{display:block;width:16px;height:34px;border-radius:4px}
+table.faq td:first-child{width:36%;font-weight:600}
+.ref{font-size:15px}
+footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;color:var(--muted);font-size:13.5px}
+
+@media (max-width:900px){
+  .wrap{grid-template-columns:1fr;gap:0}
+  nav.toc{display:none}
+  details.mtoc{display:block;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 16px;margin:0 0 14px}
+  details.mtoc summary{font-family:var(--head);font-weight:600;cursor:pointer}
+  details.mtoc a{display:block;padding:6px 0;color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
+  details.mtoc a:last-child{border-bottom:0}
+}
+@media (max-width:700px){
+  body{font-size:15.5px}
+  .top .in{gap:8px}
+  .logos .seen,.logos .sh{height:26px}
+  .logos .rule{display:none}
+  .top .back .t{display:none}
+  .hero{padding-top:22px}
+  section{padding:16px;border-radius:14px}
+  section h2{font-size:19px}
+  ol.keys{columns:1}
+  .duo,.pair{grid-template-columns:1fr}
+  .shot.phone{margin-left:auto;margin-right:auto}
+  .dl{flex-wrap:wrap}.dl .btn{margin-left:0}
+  table.faq td{display:block;width:auto!important;border:0;padding:4px 0}
+  table.faq tr{display:block;border-bottom:1px solid var(--line);padding:6px 0}
+  .n{width:18px;height:18px;font-size:10.5px;line-height:18px}
+}
+@media (max-width:380px){.logos .seen{display:none}}
+@media print{.top,nav.toc,details.mtoc,.dl{display:none!important}section{break-inside:avoid}}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="in">
+  <a class="logos" href="./" aria-label="SEA-HAF">
+    <img class="seen" src="assets/seen-logo.png" alt="School of Energy and Environment, University of Phayao" height="32">
+    <span class="rule"></span>
+    <img class="sh lt" src="assets/sea-haf-logo-light.svg" alt="SEA-HAF" height="32">
+    <img class="sh dk" src="assets/sea-haf-logo-dark.svg" alt="SEA-HAF" height="32">
+  </a>
+  <span class="sp"></span>
+  <button class="btn" id="gLang" type="button" title="ภาษาไทย / English">EN</button>
+  <a class="btn primary back" href="./"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span class="t"><span lang="th">กลับไปที่แผนที่</span><span lang="en">Back to the map</span></span></a>
+</div></header>
+
+<div class="hero">
+  <h1><span lang="th">คู่มือการใช้งานเบื้องต้น</span><span lang="en">User guide</span></h1>
+  <p class="sub"><span lang="th">SEA-HAF · พยากรณ์และเตือนภัยฝุ่น PM<sub>2.5</sub> ความละเอียด 3 กม. รายชั่วโมง ล่วงหน้า 3 วัน สำหรับคอมพิวเตอร์และโทรศัพท์มือถือ</span><span lang="en">SEA-HAF · hourly PM<sub>2.5</sub> forecast and warnings at 3 km, 3 days ahead, on a computer and on a phone</span></p>
+  <div class="dl">
+    <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15l3 3 3-3"/></svg></span>
+    <span><b><span lang="th">ดาวน์โหลดคู่มือฉบับ PDF</span><span lang="en">Download the guide (PDF)</span></b><small><span lang="th">ภาษาไทย · 14 หน้า · ราว 4 MB · Version 1.0 (ธันวาคม 2569)</span><span lang="en">In Thai · 14 pages · about 4 MB · Version 1.0 (December 2026)</span></small></span>
+    <a class="btn primary" href="guide/SEA-HAF-guide-th.pdf" download="SEA-HAF-คู่มือการใช้งาน.pdf"><span lang="th">ดาวน์โหลด</span><span lang="en">Download</span></a>
+  </div>
+</div>
+
+<div class="wrap">
+  <nav class="toc" id="toc" aria-label="Contents"></nav>
+  <main id="main">
+    <details class="mtoc" id="mtoc"><summary><span lang="th">สารบัญ</span><span lang="en">Contents</span></summary></details>
+
+    <!-- 1 -->
+    <section id="about">
+      <h2><span class="no">1.</span><span lang="th">SEA-HAF คืออะไร</span><span lang="en">What SEA-HAF is</span></h2>
+      <div lang="th">
+        <p>SEA-HAF (Southeast Asia Hybrid Air-quality Forecast) เป็นเว็บพยากรณ์ฝุ่น PM<sub>2.5</sub> และควันไฟสำหรับประเทศไทยและภูมิภาคเอเชียตะวันออกเฉียงใต้ตอนบน แสดงค่าฝุ่นรายชั่วโมงบนแผนที่ความละเอียดราว 3 กม. ทั้งค่าปัจจุบันและพยากรณ์ล่วงหน้า 3 วัน ข้อมูลอัปเดตทุกชั่วโมง</p>
+        <p>แผนที่ได้จากแบบจำลองคุณภาพอากาศระดับโลก ปรับแก้ด้วยค่าที่สถานีตรวจวัดวัดได้จริง ร่วมกับจุดความร้อนจากดาวเทียม ข้อมูลลม และฝน</p>
+        <div class="box blue"><b>ที่มาทางวิชาการ</b>: วิธีปรับแก้ค่าพยากรณ์ PM<sub>2.5</sub> ของ SEA-HAF (ผู้เชี่ยวชาญแบบเรียนรู้ของเครื่องที่เรียนรู้ต่อเนื่อง ร่วมกับการปรับแก้ความเอนเอียงเชิงสถิติ) อยู่ระหว่างการพิจารณาตีพิมพ์ในวารสารวิชาการ <i>Atmospheric Environment</i> ดู<a href="#ref">หัวข้อ 17</a></div>
+        <h3>ใช้ทำอะไรได้บ้าง</h3>
+        <ul>
+          <li>ดูว่าฝุ่นที่ตำแหน่งของคุณตอนนี้อยู่ระดับไหน และอีกไม่กี่ชั่วโมงหรือวันข้างหน้าจะเป็นอย่างไร</li>
+          <li>วางแผนกิจกรรมกลางแจ้ง เช่น ออกกำลังกาย หรือพาเด็กออกนอกบ้าน</li>
+          <li>รับการแจ้งเตือนบนมือถือเมื่อฝุ่นที่ตำแหน่งของคุณ หรือที่จุดที่บันทึกไว้ (เช่น บ้าน ที่ทำงาน) กำลังจะสูง</li>
+          <li>ดูจุดความร้อน (ไฟ) ใกล้พื้นที่ของคุณ</li>
+        </ul>
+      </div>
+      <div lang="en">
+        <p>SEA-HAF (Southeast Asia Hybrid Air-quality Forecast) is a PM<sub>2.5</sub> and fire-smoke forecast site for Thailand and mainland Southeast Asia. It maps hourly PM<sub>2.5</sub> at about 3 km, for now and for the next 3 days, and updates every hour.</p>
+        <p>The map starts from a global air-quality model and is corrected with what the monitoring stations actually measure, together with satellite fire hotspots, wind and rain.</p>
+        <div class="box blue"><b>Scientific basis</b>: the SEA-HAF method for correcting PM<sub>2.5</sub> forecasts (online machine-learning experts with statistical bias correction) is under review in the journal <i>Atmospheric Environment</i>; see <a href="#ref">section 17</a>.</div>
+        <h3>What you can use it for</h3>
+        <ul>
+          <li>See how much PM<sub>2.5</sub> there is where you are now, and what the next hours and days look like.</li>
+          <li>Plan outdoor activities, such as exercise or taking children out.</li>
+          <li>Get a phone alert when PM<sub>2.5</sub> where you are, or at places you saved (home, work), is about to get high.</li>
+          <li>See fire hotspots near you.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 2 -->
+    <section id="start">
+      <h2><span class="no">2.</span><span lang="th">เริ่มใช้งาน และติดตั้งบนมือถือ</span><span lang="en">Getting started, and installing on a phone</span></h2>
+      <div lang="th">
+        <h3>บนคอมพิวเตอร์</h3>
+        <p>เปิดเบราว์เซอร์ (Chrome, Edge, Firefox หรือ Safari) แล้วไปที่ <a href="./"><b>sea-haf.pages.dev</b></a> ไม่ต้องสมัครสมาชิกหรือเข้าสู่ระบบ</p>
+        <h3>บนมือถือ: เพิ่มไว้ที่หน้าจอโฮม (แนะนำ)</h3>
+        <p>เพิ่มเว็บไว้ที่หน้าจอโฮม แล้วเปิดได้จากไอคอนเหมือนแอป ไม่ต้องดาวน์โหลดจาก App Store หรือ Play Store และ <b>จำเป็นสำหรับการแจ้งเตือนบน iPhone</b></p>
+        <div class="pair">
+          <div class="box blue"><b>iPhone / iPad (Safari)</b>
+            <ol><li>เปิด <b>sea-haf.pages.dev</b> ใน Safari</li><li>แตะปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรชี้ขึ้น)</li><li>เลือก <b>เพิ่มไปยังหน้าจอโฮม</b> แล้วแตะ <b>เพิ่ม</b></li><li>เปิด SEA-HAF จากไอคอนบนหน้าจอโฮม</li></ol>
+            <p class="note">การแจ้งเตือนบน iPhone ต้องใช้ iOS 16.4 ขึ้นไป และต้องเปิดจากไอคอนนี้</p></div>
+          <div class="box blue"><b>Android (Chrome)</b>
+            <ol><li>เปิด <b>sea-haf.pages.dev</b> ใน Chrome</li><li>แตะเมนู <b>⋮</b> มุมขวาบน</li><li>เลือก <b>เพิ่มลงในหน้าจอหลัก</b> หรือ <b>ติดตั้งแอป</b></li><li>เปิด SEA-HAF จากไอคอนบนหน้าจอหลัก</li></ol></div>
+        </div>
+        <div class="box">เมื่อเปิดครั้งแรก เว็บจะขออนุญาตใช้ <b>ตำแหน่ง</b> ให้กด <b>อนุญาต</b> เพื่อดูค่าฝุ่น ณ ที่ที่คุณอยู่ ตำแหน่งของคุณเก็บอยู่ในเครื่องเท่านั้น (ยกเว้นเมื่อเปิดการแจ้งเตือน ดู<a href="#push">หัวข้อ 11</a>)</div>
+      </div>
+      <div lang="en">
+        <h3>On a computer</h3>
+        <p>Open a browser (Chrome, Edge, Firefox or Safari) and go to <a href="./"><b>sea-haf.pages.dev</b></a>. There is no sign-up or log-in.</p>
+        <h3>On a phone: add it to the Home Screen (recommended)</h3>
+        <p>Add the site to your Home Screen and open it from the icon like an app. Nothing to download from the App Store or Play Store, and it is <b>needed for alerts on an iPhone</b>.</p>
+        <div class="pair">
+          <div class="box blue"><b>iPhone / iPad (Safari)</b>
+            <ol><li>Open <b>sea-haf.pages.dev</b> in Safari</li><li>Tap <b>Share</b> (the square with an arrow up)</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b></li><li>Open SEA-HAF from the Home Screen icon</li></ol>
+            <p class="note">Alerts on an iPhone need iOS 16.4 or newer, and the site must be opened from this icon.</p></div>
+          <div class="box blue"><b>Android (Chrome)</b>
+            <ol><li>Open <b>sea-haf.pages.dev</b> in Chrome</li><li>Tap the <b>⋮</b> menu at the top right</li><li>Choose <b>Add to Home screen</b> or <b>Install app</b></li><li>Open SEA-HAF from the Home screen icon</li></ol></div>
+        </div>
+        <div class="box">The first time, the site asks to use your <b>location</b>. Press <b>Allow</b> to see PM<sub>2.5</sub> where you are. Your location stays on your device (except when you turn on alerts, see <a href="#push">section 11</a>).</div>
+      </div>
+    </section>
+
+    <!-- 3 / 4 screen tour -->
+    <section id="desk">
+      <h2><span class="no">3.</span><span lang="th">หน้าจอบนคอมพิวเตอร์</span><span lang="en">The screen on a computer</span></h2>
+      <p class="note"><span lang="th">แตะหรือคลิกตัวเลขบนภาพเพื่อดูคำอธิบาย</span><span lang="en">Tap or click a number on the picture to find its description.</span></p>
+      <div>
+        <div class="shot" data-keys="kDesk"><img src="guide/desk-01-overview.webp" width="1600" height="1000" alt="" loading="lazy">
+          <button class="n" style="left:5%;top:3%">1</button><button class="n" style="left:30.6%;top:3%">2</button><button class="n" style="left:44.2%;top:3%">3</button><button class="n" style="left:52%;top:3%">4</button>
+          <button class="n" style="left:73.8%;top:3%">5</button><button class="n" style="left:91.6%;top:3%">6</button><button class="n" style="left:96.2%;top:3%">7</button>
+          <button class="n" style="left:14%;top:17.8%">8</button><button class="n" style="left:14%;top:24.2%">9</button><button class="n" style="left:14%;top:33%">10</button>
+          <button class="n" style="left:31.8%;top:11.1%">11</button><button class="n" style="left:31.8%;top:17.6%">12</button><button class="n" style="left:31.8%;top:22.6%">13</button><button class="n" style="left:42%;top:9.8%">14</button>
+          <button class="n" style="left:98%;top:10%">15</button><button class="n" style="left:40.6%;top:94.2%">16</button><button class="n" style="left:62%;top:91%">17</button><button class="n" style="left:93.6%;top:94%">18</button></div>
+        <ol class="keys" id="kDesk" lang="th">
+          <li><span class="k">1</span>โลโก้คณะพลังงานและสิ่งแวดล้อม และ SEA-HAF</li>
+          <li><span class="k">2</span><b>ค่าฝุ่นที่ตำแหน่งของฉัน</b>: ดูค่าฝุ่น ณ ที่ที่คุณอยู่ (<a href="#here">หัวข้อ 6</a>)</li>
+          <li><span class="k">3</span><b>คำเตือน</b>: จำนวนพื้นที่ที่มีคำเตือน กดเพื่อดูรายการ (<a href="#warn">หัวข้อ 9</a>)</li>
+          <li><span class="k">4</span><b>สรุปพยากรณ์</b>: สรุปเป็นข้อความวันนี้ พรุ่งนี้ และวันถัดไป (<a href="#fcst">หัวข้อ 8</a>)</li>
+          <li><span class="k">5</span>สถานะข้อมูล (สีเขียว “ข้อมูลล่าสุด”) และเวลาที่อัปเดต</li>
+          <li><span class="k">6</span>สลับภาษา ไทย / English</li>
+          <li><span class="k">7</span><b>รีเฟรช</b>: โหลดข้อมูลล่าสุด (เว็บตรวจข้อมูลใหม่เองทุก 3 นาที)</li>
+          <li><span class="k">8</span>เลือกพื้นที่ที่แสดง: ประเทศ ภาค หรือจังหวัด</li>
+          <li><span class="k">9</span>แท็บ <b>คำเตือน · จุดความร้อน · จุดของฉัน · เกี่ยวกับ</b></li>
+          <li><span class="k">10</span>กราฟแนวโน้มฝุ่นของพื้นที่ที่เลือก และพยากรณ์รายจังหวัด</li>
+          <li><span class="k">11</span>ซูมเข้า / ซูมออก</li>
+          <li><span class="k">12</span>ปุ่มเป้าเล็ง: ไปที่ตำแหน่งของคุณ</li>
+          <li><span class="k">13</span>ปุ่มกล้อง: บันทึกภาพแผนที่</li>
+          <li><span class="k">14</span>เลือกแผนที่พื้นหลัง (สีอ่อน ถนน ภูมิประเทศ ดาวเทียม เส้นขอบ)</li>
+          <li><span class="k">15</span><b>ชั้นข้อมูลและคำอธิบาย</b>: เลือกสิ่งที่แสดงบนแผนที่ และดูความหมายของสี (<a href="#layers">หัวข้อ 12</a>)</li>
+          <li><span class="k">16</span>ปุ่ม ▶ เล่นภาพพยากรณ์ต่อเนื่อง</li>
+          <li><span class="k">17</span>แถบเวลา: เลื่อนเพื่อดูชั่วโมงหรือวันอื่น</li>
+          <li><span class="k">18</span><b>ถาม SEA-HAF</b>: ผู้ช่วยตอบคำถามเรื่องฝุ่น (<a href="#chat">หัวข้อ 13</a>)</li>
+        </ol>
+        <ol class="keys" lang="en">
+          <li><span class="k">1</span>School of Energy and Environment and SEA-HAF logos</li>
+          <li><span class="k">2</span><b>PM<sub>2.5</sub> at my location</b>: the value where you are (<a href="#here">section 6</a>)</li>
+          <li><span class="k">3</span><b>Warnings</b>: how many areas have a warning; press it for the list (<a href="#warn">section 9</a>)</li>
+          <li><span class="k">4</span><b>Forecast summary</b>: today, tomorrow and the next days in words (<a href="#fcst">section 8</a>)</li>
+          <li><span class="k">5</span>Data status (green “Latest data”) and the update time</li>
+          <li><span class="k">6</span>Language: Thai / English</li>
+          <li><span class="k">7</span><b>Refresh</b>: load the latest data (the page also checks every 3 minutes)</li>
+          <li><span class="k">8</span>Area shown: country, region or province</li>
+          <li><span class="k">9</span>Tabs: <b>Warnings · Hotspots · My places · About</b></li>
+          <li><span class="k">10</span>PM<sub>2.5</sub> trend for the chosen area, and the forecast by province</li>
+          <li><span class="k">11</span>Zoom in / out</li>
+          <li><span class="k">12</span>Target button: go to your location</li>
+          <li><span class="k">13</span>Camera button: save a picture of the map</li>
+          <li><span class="k">14</span>Base map (light, streets, terrain, satellite, outlines)</li>
+          <li><span class="k">15</span><b>Layers and legend</b>: what the map shows and what the colours mean (<a href="#layers">section 12</a>)</li>
+          <li><span class="k">16</span>▶ plays the forecast as an animation</li>
+          <li><span class="k">17</span>Time bar: move it to see other hours or days</li>
+          <li><span class="k">18</span><b>Ask SEA-HAF</b>: an assistant that answers questions about PM<sub>2.5</sub> (<a href="#chat">section 13</a>)</li>
+        </ol>
+        <div class="box"><span lang="th">บนแผนที่ <b>สี่เหลี่ยม</b> คือสถานีตรวจวัด (สีตามค่าที่วัดได้) <b>จุดสีส้ม</b> คือจุดความร้อนจากดาวเทียม และ <b>พื้นสี</b> คือค่าฝุ่นจากแผนที่พยากรณ์ในชั่วโมงที่เลือก</span><span lang="en">On the map, <b>squares</b> are monitoring stations (coloured by what they measure), <b>orange dots</b> are satellite fire hotspots, and the <b>coloured background</b> is the forecast PM<sub>2.5</sub> for the chosen hour.</span></div>
+      </div>
+      <p class="cap"><span lang="th">หน้าจอหลักบนคอมพิวเตอร์ (ภาพประกอบจากข้อมูลวันที่ 1 ต.ค. 2569)</span><span lang="en">The main screen on a computer (picture made with the data of 1 October 2026)</span></p>
+    </section>
+
+    <section id="mob">
+      <h2><span class="no">4.</span><span lang="th">หน้าจอบนมือถือ</span><span lang="en">The screen on a phone</span></h2>
+      <div>
+        <div class="duo">
+          <div class="shot phone" data-keys="kMob"><img src="guide/mob-01b-overview.webp" width="780" height="1328" alt="" loading="lazy">
+            <button class="n" style="left:3%;top:10.5%">1</button><button class="n" style="left:26.2%;top:10.5%">2</button><button class="n" style="left:52.3%;top:10.5%">3</button>
+            <button class="n" style="left:71.6%;top:3.5%">4</button><button class="n" style="left:83%;top:3.5%">5</button>
+            <button class="n" style="left:7%;top:17.8%">6</button><button class="n" style="left:14.5%;top:17.8%">7</button><button class="n" style="left:92.7%;top:18.3%">8</button>
+            <button class="n" style="left:7%;top:32.9%">9</button><button class="n" style="left:9.7%;top:70.4%">10</button><button class="n" style="left:17%;top:72.5%">11</button>
+            <button class="n" style="left:4.2%;top:84.6%">12</button><button class="n" style="left:90.4%;top:83.6%">13</button><button class="n" style="left:50%;top:91.2%">14</button></div>
+          <div>
+            <ol class="keys" id="kMob" lang="th">
+              <li><span class="k">1</span><b>ฝุ่นที่ฉัน</b>: ค่าฝุ่น ณ ตำแหน่งของคุณ</li>
+              <li><span class="k">2</span><b>คำเตือน</b>: จำนวนพื้นที่ที่มีคำเตือน</li>
+              <li><span class="k">3</span><b>สรุป</b>: สรุปพยากรณ์เป็นข้อความ</li>
+              <li><span class="k">4</span>สลับภาษา ไทย / English</li>
+              <li><span class="k">5</span><b>รีเฟรช</b> ข้อมูล</li>
+              <li><span class="k">6</span>ปุ่มเป้าเล็ง: ไปที่ตำแหน่งของคุณ</li>
+              <li><span class="k">7</span>เลือกแผนที่พื้นหลัง</li>
+              <li><span class="k">8</span>เปิดกล่อง <b>ชั้นข้อมูลและคำอธิบาย</b></li>
+              <li><span class="k">9</span>บันทึกภาพแผนที่</li>
+              <li><span class="k">10</span>ปุ่ม ▶ เล่นภาพพยากรณ์</li>
+              <li><span class="k">11</span>แถบเวลา: แตะวันที่ 1–5 หรือเลื่อนเพื่อดูชั่วโมงอื่น</li>
+              <li><span class="k">12</span><b>ค่าฝุ่นที่ตำแหน่งของฉัน</b> (ปุ่มใหญ่ในแผงล่าง)</li>
+              <li><span class="k">13</span><b>ถาม SEA-HAF</b></li>
+              <li><span class="k">14</span>แถบเมนูล่าง: <b>แผนที่ · คำเตือน · จุดความร้อน · จุดของฉัน · เกี่ยวกับ</b></li>
+            </ol>
+            <ol class="keys" lang="en">
+              <li><span class="k">1</span><b>PM at me</b>: PM<sub>2.5</sub> where you are</li>
+              <li><span class="k">2</span><b>Warnings</b>: how many areas have a warning</li>
+              <li><span class="k">3</span><b>Summary</b>: the forecast in words</li>
+              <li><span class="k">4</span>Language: Thai / English</li>
+              <li><span class="k">5</span><b>Refresh</b> the data</li>
+              <li><span class="k">6</span>Target button: go to your location</li>
+              <li><span class="k">7</span>Base map</li>
+              <li><span class="k">8</span>Open <b>Layers and legend</b></li>
+              <li><span class="k">9</span>Save a picture of the map</li>
+              <li><span class="k">10</span>▶ plays the forecast</li>
+              <li><span class="k">11</span>Time bar: tap day 1–5, or slide to another hour</li>
+              <li><span class="k">12</span><b>PM<sub>2.5</sub> at my location</b> (the large button in the bottom panel)</li>
+              <li><span class="k">13</span><b>Ask SEA-HAF</b></li>
+              <li><span class="k">14</span>Bottom bar: <b>Map · Warnings · Hotspots · My places · About</b></li>
+            </ol>
+            <div class="box"><span lang="th">แผงด้านล่างดึงขึ้นหรือลงได้ด้วยนิ้ว (จับที่ขีดเล็กด้านบนของแผง) เพื่อให้เห็นแผนที่มากขึ้น หรือดูรายละเอียดมากขึ้น</span><span lang="en">Drag the bottom panel up or down by the small bar at its top, for more map or more detail.</span></div>
+            <div class="box"><span lang="th">ใช้สองนิ้วถ่างหรือหุบเพื่อซูมแผนที่ และลากนิ้วเดียวเพื่อเลื่อนแผนที่</span><span lang="en">Pinch with two fingers to zoom, drag with one finger to move the map.</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 -->
+    <section id="colors">
+      <h2><span class="no">5.</span><span lang="th">อ่านสีบนแผนที่</span><span lang="en">Reading the colours</span></h2>
+      <p><span lang="th">สีของฝุ่น PM<sub>2.5</sub> แบ่งตามเกณฑ์กรมควบคุมมลพิษ (ค่าเฉลี่ย 24 ชม., หน่วย µg/m³) คำแนะนำเป็นแนวทางทั่วไป</span><span lang="en">PM<sub>2.5</sub> colours follow the Pollution Control Department's bands (24-hour mean, µg/m³). The advice is general guidance.</span></p>
+      <table class="lv">
+        <tr><td class="c"><i style="background:#0ea5e9"></i></td><td><b lang="th">ดีมาก</b><b lang="en">Very good</b> 0–15</td><td><span lang="th">ทำกิจกรรมกลางแจ้งได้ตามปกติ</span><span lang="en">Outdoor activities as usual.</span></td></tr>
+        <tr><td class="c"><i style="background:#10b981"></i></td><td><b lang="th">ดี</b><b lang="en">Good</b> 15.1–25</td><td><span lang="th">ทำกิจกรรมกลางแจ้งได้ตามปกติ</span><span lang="en">Outdoor activities as usual.</span></td></tr>
+        <tr><td class="c"><i style="background:#f59e0b"></i></td><td><b lang="th">ปานกลาง</b><b lang="en">Moderate</b> 25.1–37.5</td><td><span lang="th">เด็ก ผู้สูงอายุ หญิงตั้งครรภ์ และผู้มีโรคหัวใจหรือปอด ควรลดกิจกรรมกลางแจ้งที่ใช้แรงนาน ๆ</span><span lang="en">Children, older people, pregnant women and people with heart or lung disease should cut down long, strenuous outdoor activity.</span></td></tr>
+        <tr><td class="c"><i style="background:#f97316"></i></td><td><b lang="th">เริ่มมีผลกระทบต่อสุขภาพ</b><b lang="en">Starting to affect health</b> 37.6–75</td><td><span lang="th">ทุกคนควรลดเวลาอยู่กลางแจ้ง กลุ่มเสี่ยงควรอยู่ในอาคารหรือใส่หน้ากากกันฝุ่น หากมีอาการ เช่น ไอ แน่นหน้าอก ควรพบแพทย์</span><span lang="en">Everyone should spend less time outdoors; sensitive groups should stay indoors or wear a dust mask. See a doctor if you cough or feel tightness in the chest.</span></td></tr>
+        <tr><td class="c"><i style="background:#ef4444"></i></td><td><b lang="th">มีผลกระทบต่อสุขภาพ</b><b lang="en">Affects health</b> <span lang="th">มากกว่า</span><span lang="en">above</span> 75</td><td><span lang="th">ทุกคนควรงดกิจกรรมกลางแจ้ง ใส่หน้ากาก N95 เมื่อออกนอกอาคาร และอยู่ในห้องที่มีเครื่องฟอกอากาศถ้าทำได้</span><span lang="en">Everyone should avoid outdoor activity, wear an N95 mask outside, and stay in a room with an air purifier if possible.</span></td></tr>
+      </table>
+      <p class="note"><span lang="th">ในกล่องชั้นข้อมูลเลือก “แสดงเป็น” ได้ว่าจะดูเป็นค่า µg/m³ รายชั่วโมง ค่าเฉลี่ย 24 ชม. AQI ไทย หรือ AQI สหรัฐฯ</span><span lang="en">In the layers box, “Show as” switches between hourly µg/m³, the 24-hour mean, the Thai AQI and the US AQI.</span></p>
+    </section>
+
+    <!-- 6 -->
+    <section id="here">
+      <h2><span class="no">6.</span><span lang="th">ค่าฝุ่นที่ตำแหน่งของฉัน</span><span lang="en">PM<sub>2.5</sub> at my location</span></h2>
+      <div class="duo">
+        <div class="shot phone"><img src="guide/mob-02-here.webp" width="780" height="1328" alt="" loading="lazy"></div>
+        <div>
+          <div lang="th">
+            <p>กดปุ่ม <span class="kbd">ค่าฝุ่นที่ตำแหน่งของฉัน</span> (หรือ <span class="kbd">ฝุ่นที่ฉัน</span> บนมือถือ) หรือปุ่มเป้าเล็งบนแผนที่ เว็บจะหาตำแหน่งของคุณแล้วเปิดกล่อง <b>ตำแหน่งของฉัน</b> ซึ่งเปิดเองทุกครั้งที่เปิดเว็บด้วย</p>
+            <p><b>สิ่งที่อยู่ในกล่อง</b></p>
+            <ul>
+              <li><b>ขณะนี้</b>: ค่า PM<sub>2.5</sub> และระดับสี จากสถานีตรวจวัดที่ใกล้ที่สุด (ถ้าอยู่ใกล้) หรือจากแผนที่พยากรณ์ พร้อมสภาพอากาศ</li>
+              <li>อุณหภูมิ ฝนชั่วโมงที่ผ่านมา ลม และความชื้น</li>
+              <li><b>พยากรณ์ทุก 3 ชั่วโมง</b> และกราฟแนวโน้มฝุ่นช่วงไม่กี่วันข้างหน้า</li>
+              <li>การ์ดสรุปรายวัน: ค่าฝุ่นเฉลี่ยและสภาพอากาศของแต่ละวัน</li>
+            </ul>
+            <p>ด้านล่างของกล่องมีปุ่ม <span class="kbd">ดูบนแผนที่</span> และ <span class="kbd">ปิด</span> ถ้าไม่ต้องการให้กล่องนี้เปิดเองทุกครั้ง ให้เอาเครื่องหมายถูกที่ “แสดงหน้าต่างนี้เมื่อเปิดหน้าเว็บ” ออก</p>
+          </div>
+          <div lang="en">
+            <p>Press <span class="kbd">PM<sub>2.5</sub> at my location</span> (<span class="kbd">PM at me</span> on a phone) or the target button on the map. The site finds where you are and opens the <b>My location</b> box, which also opens by itself each time you open the site.</p>
+            <p><b>What the box shows</b></p>
+            <ul>
+              <li><b>Now</b>: PM<sub>2.5</sub> and its colour band, from the nearest station (when one is close) or from the forecast map, with the weather</li>
+              <li>Temperature, rain in the last hour, wind and humidity</li>
+              <li><b>Forecast every 3 hours</b> and a PM<sub>2.5</sub> trend chart for the next few days</li>
+              <li>Day cards: each day's mean PM<sub>2.5</sub> and weather</li>
+            </ul>
+            <p>At the bottom are <span class="kbd">Show on map</span> and <span class="kbd">Close</span>. To stop the box opening by itself, untick “Show this window when the page opens”.</p>
+          </div>
+          <div class="shot" style="max-width:300px"><img src="guide/mob-10-herebtm-box.webp" width="748" height="676" alt="" loading="lazy"></div>
+          <p class="cap"><span lang="th">กด “ดูบนแผนที่” แล้วเลื่อนลงล่างสุด จะพบปุ่มเพิ่มเป็นจุดของฉัน และปุ่มเปิดการแจ้งเตือน (<a href="#push">หัวข้อ 11</a>)</span><span lang="en">Press “Show on map” and scroll to the bottom for the buttons to add a place and to turn on alerts (<a href="#push">section 11</a>).</span></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7 -->
+    <section id="click">
+      <h2><span class="no">7.</span><span lang="th">ดูข้อมูลจุดใดก็ได้บนแผนที่</span><span lang="en">Any point on the map</span></h2>
+      <div class="duo">
+        <div class="shot phone"><img src="guide/mob-03-click.webp" width="780" height="1328" alt="" loading="lazy"></div>
+        <div>
+          <div lang="th">
+            <p>แตะหรือคลิกที่ใดก็ได้บนแผนที่ จะขึ้นการ์ดของจุดนั้น บอกชื่อพื้นที่ ค่า PM<sub>2.5</sub> สภาพอากาศ ลม และการระบายอากาศ</p>
+            <ul>
+              <li><span class="kbd">รายละเอียด</span>: ดูข้อมูลเต็มของจุดนั้น เช่น กราฟฝุ่นรายชั่วโมง</li>
+              <li><span class="kbd">เพิ่มเป็นจุดของฉัน</span>: บันทึกจุดนี้ไว้ เช่น บ้าน โรงเรียน ที่ทำงาน (<a href="#places">หัวข้อ 10</a>)</li>
+              <li>แตะชื่อสถานีตรวจวัด (สี่เหลี่ยม) เพื่อดูค่าที่สถานีวัดได้</li>
+              <li>บนคอมพิวเตอร์ ซูมเข้าใกล้จะเห็นเส้นและชื่ออำเภอหรือตำบล</li>
+            </ul>
+            <div class="box">ค่าพยากรณ์แม่นที่สุดในบริเวณใกล้สถานีตรวจวัด พื้นที่ห่างไกลสถานีจะคลาดเคลื่อนได้มากกว่า</div>
+          </div>
+          <div lang="en">
+            <p>Tap or click anywhere on the map for a card about that point: the area's name, PM<sub>2.5</sub>, weather, wind and ventilation.</p>
+            <ul>
+              <li><span class="kbd">Details</span>: the full information for the point, such as an hourly PM<sub>2.5</sub> chart</li>
+              <li><span class="kbd">Add to my places</span>: save the point, such as home, school or work (<a href="#places">section 10</a>)</li>
+              <li>Tap a station (square) to see what it measured</li>
+              <li>On a computer, zoom in to see district and subdistrict boundaries and names</li>
+            </ul>
+            <div class="box">The forecast is most accurate near monitoring stations; far from stations it can be further off.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8 -->
+    <section id="fcst">
+      <h2><span class="no">8.</span><span lang="th">ดูพยากรณ์ล่วงหน้าและสรุปพยากรณ์</span><span lang="en">The forecast and the forecast summary</span></h2>
+      <div lang="th">
+        <h3>แถบเวลา</h3>
+        <p>แถบเวลาใต้แผนที่บอกเวลาที่แผนที่กำลังแสดง (“ขณะนี้” คือชั่วโมงปัจจุบัน) เลื่อนไปทางขวาเพื่อดูพยากรณ์ชั่วโมงหรือวันถัดไป แตะชื่อวันเพื่อกระโดดไปวันนั้น หรือกด ▶ เพื่อเล่นภาพต่อเนื่อง วันที่ 3–5 ควรใช้ดูแนวโน้มมากกว่าตัวเลข</p>
+        <h3>สรุปพยากรณ์</h3>
+        <p>กด <span class="kbd">สรุปพยากรณ์</span> (มือถือ: <span class="kbd">สรุป</span>) จะได้ข้อความสรุปของพรุ่งนี้และวันถัดไป บอกพื้นที่ที่ค่าสูงสุดและสภาพอากาศ กด <span class="kbd">คัดลอกข้อความ</span> เพื่อนำไปแชร์ต่อได้</p>
+      </div>
+      <div lang="en">
+        <h3>Time bar</h3>
+        <p>The time bar under the map shows the hour on the map (“Now” is the current hour). Slide right for the coming hours and days, tap a day's name to jump to it, or press ▶ to play. Use days 3–5 for the trend rather than the exact numbers.</p>
+        <h3>Forecast summary</h3>
+        <p>Press <span class="kbd">Forecast summary</span> (phone: <span class="kbd">Summary</span>) for a short text on tomorrow and the following days: where PM<sub>2.5</sub> is highest, and the weather. <span class="kbd">Copy text</span> lets you share it.</p>
+      </div>
+      <div class="shot"><img src="guide/desk-04-sum.webp" width="1600" height="1000" alt="" loading="lazy"></div>
+      <p class="cap"><span lang="th">หน้าต่างสรุปพยากรณ์บนคอมพิวเตอร์</span><span lang="en">The forecast summary on a computer</span></p>
+    </section>
+
+    <!-- 9 -->
+    <section id="warn">
+      <h2><span class="no">9.</span><span lang="th">คำเตือนและจุดความร้อน</span><span lang="en">Warnings and hotspots</span></h2>
+      <div class="duo">
+        <div class="shot phone"><img src="guide/mob-05-warn.webp" width="780" height="1328" alt="" loading="lazy"></div>
+        <div>
+          <div lang="th">
+            <h3 style="margin-top:0">แท็บคำเตือน</h3>
+            <p>แสดงกราฟแนวโน้มฝุ่นของพื้นที่ที่เลือก และรายการจังหวัดเรียงจากค่าสูงสุด จังหวัดที่มีคำเตือนจะมีสัญลักษณ์ 🔔</p>
+            <ul>
+              <li><b>วัดได้เกินมาตรฐานแล้ว</b>: สถานีวัดค่าได้เกินเกณฑ์</li>
+              <li><b>พยากรณ์ว่าจะเกิน</b>: ทั้งพื้นที่หรือบางจุด</li>
+              <li>เกณฑ์: ค่าเฉลี่ย 24 ชม. เกิน 37.5 µg/m³ หรือรายชั่วโมงเกิน 75 µg/m³</li>
+            </ul>
+            <p>แตะชื่อจังหวัดเพื่อไปดูจังหวัดนั้นบนแผนที่ เปลี่ยนพื้นที่ได้จากเมนู “พื้นที่ที่แสดงผล” และ “ภาคหรือจังหวัด”</p>
+            <h3>แท็บจุดความร้อน</h3>
+            <p>นับจุดความร้อน (ไฟ) จากดาวเทียมรายพื้นที่ เลือก <span class="kbd">ใกล้เมือง</span> เพื่อดูไฟในรัศมีที่กำหนดรอบเมือง หรือ <span class="kbd">รายจังหวัด</span> ดาวเทียมเห็นไฟเพียงวันละประมาณ 2 ครั้ง ไฟใต้เมฆหรือระหว่างรอบอาจไม่ถูกนับ</p>
+          </div>
+          <div lang="en">
+            <h3 style="margin-top:0">Warnings tab</h3>
+            <p>A PM<sub>2.5</sub> trend chart for the chosen area and the provinces from highest down. Provinces with a warning carry 🔔.</p>
+            <ul>
+              <li><b>Measured above the standard</b>: a station has measured above the threshold</li>
+              <li><b>Forecast to exceed</b>: the whole area or parts of it</li>
+              <li>Thresholds: 24-hour mean above 37.5 µg/m³, or an hour above 75 µg/m³</li>
+            </ul>
+            <p>Tap a province to see it on the map. Change the area with “Area shown” and “Region or province”.</p>
+            <h3>Hotspots tab</h3>
+            <p>Counts satellite fire hotspots by area. Choose <span class="kbd">Near towns</span> for fires within a set distance of each town, or <span class="kbd">By province</span>. Satellites see fires only about twice a day; fires under cloud or between passes may be missed.</p>
+          </div>
+        </div>
+      </div>
+      <div class="shot"><img src="guide/desk-05-hot.webp" width="1600" height="1000" alt="" loading="lazy"></div>
+      <p class="cap"><span lang="th">แท็บจุดความร้อนบนคอมพิวเตอร์</span><span lang="en">The hotspots tab on a computer</span></p>
+    </section>
+
+    <!-- 10 -->
+    <section id="places">
+      <h2><span class="no">10.</span><span lang="th">จุดของฉัน</span><span lang="en">My places</span></h2>
+      <div class="duo">
+        <div class="shot phone"><img src="guide/mob-06-set.webp" width="780" height="1328" alt="" loading="lazy"></div>
+        <div>
+          <div lang="th">
+            <p>บันทึกสถานที่ที่สนใจ เช่น บ้าน โรงเรียน ที่ทำงาน หรือบ้านพ่อแม่ เพื่อติดตามค่าฝุ่นได้เร็ว และรับการแจ้งเตือนของจุดเหล่านี้</p>
+            <h3>เพิ่มจุด ทำได้ 3 วิธี</h3>
+            <ol>
+              <li>แท็บ <b>จุดของฉัน</b> → <span class="kbd">+ เพิ่มตำแหน่งปัจจุบันของฉัน</span></li>
+              <li>พิมพ์ชื่อ ตำบล อำเภอ จังหวัด หรือเมือง ในช่องค้นหา เช่น “แม่ริม เชียงใหม่” แล้วเลือกจากผลค้นหา</li>
+              <li>แตะจุดบนแผนที่ แล้วกด <span class="kbd">เพิ่มเป็นจุดของฉัน</span></li>
+            </ol>
+            <h3>จัดการจุด</h3>
+            <ul>
+              <li>แตะชื่อจุดเพื่อไปที่จุดนั้นบนแผนที่</li>
+              <li><span class="kbd">แก้ชื่อ</span> ตั้งชื่อให้จำง่าย เช่น “บ้าน” ชื่อนี้จะขึ้นในข้อความแจ้งเตือนด้วย</li>
+              <li><span class="kbd">ลบ</span> ลบทีละจุด หรือ <span class="kbd">ลบจุดของฉันทั้งหมด</span></li>
+            </ul>
+            <div class="box">จุดของฉันเก็บไว้ในเบราว์เซอร์ของเครื่องนั้น ถ้าใช้หลายเครื่องต้องเพิ่มในแต่ละเครื่อง และถ้าล้างข้อมูลเบราว์เซอร์ จุดจะหายไป</div>
+          </div>
+          <div lang="en">
+            <p>Save places you care about, such as home, school, work or your parents' home, to check them quickly and get alerts for them.</p>
+            <h3>Three ways to add a place</h3>
+            <ol>
+              <li><b>My places</b> tab → <span class="kbd">+ Add my current location</span></li>
+              <li>Type a subdistrict, district, province or town in the search box, such as “Mae Rim Chiang Mai”, and pick a result</li>
+              <li>Tap a point on the map and press <span class="kbd">Add to my places</span></li>
+            </ol>
+            <h3>Managing places</h3>
+            <ul>
+              <li>Tap a place's name to go to it on the map</li>
+              <li><span class="kbd">Rename</span>: give it an easy name, such as “Home”; the name also appears in alerts</li>
+              <li><span class="kbd">Delete</span> one place, or <span class="kbd">Delete all my places</span></li>
+            </ul>
+            <div class="box">My places are kept in the browser of that device. On several devices, add them on each one; clearing the browser's data removes them.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11 -->
+    <section id="push">
+      <h2><span class="no">11.</span><span lang="th">การแจ้งเตือนบนมือถือ</span><span lang="en">Phone alerts</span></h2>
+      <div lang="th">
+        <p>ให้มือถือเด้งเตือนเมื่อฝุ่นที่ตำแหน่งของคุณ หรือที่จุดของฉัน กำลังจะถึงระดับสีส้ม (37.5 µg/m³ เริ่มมีผลกระทบต่อสุขภาพ) โดยไม่ต้องเปิดเว็บ</p>
+        <h3>เปิดการแจ้งเตือน</h3>
+        <ol>
+          <li><b>iPhone:</b> ต้องเพิ่มเว็บไปยังหน้าจอโฮมและเปิดจากไอคอนก่อน (<a href="#start">หัวข้อ 2</a>) <b>Android:</b> ใช้ใน Chrome หรือจากไอคอนก็ได้</li>
+          <li>เปิดกล่องตำแหน่งของฉัน แล้วกด <span class="kbd">ดูบนแผนที่</span> เลื่อนลงล่างสุดของกล่อง</li>
+          <li>กด <span class="kbd">🔔 แจ้งเตือนเมื่อฝุ่นที่นี่เริ่มสูง</span> แล้วกด <b>อนุญาต</b> เมื่อมือถือถามเรื่องการแจ้งเตือน</li>
+          <li>ปุ่มจะเปลี่ยนเป็น <span class="kbd">🔔 เปิดแจ้งเตือนอยู่ · ปิด</span> และมีปุ่ม <span class="kbd">ทดลองส่งแจ้งเตือน</span> กดเพื่อทดสอบได้ ภายในราว 1 นาทีควรมีข้อความ “SEA-HAF: ทดสอบการแจ้งเตือน” เด้งขึ้น (ทดลองได้วันละ 5 ครั้ง)</li>
+        </ol>
+        <h3>จะได้รับการแจ้งเตือนเมื่อไร</h3>
+        <ul>
+          <li><b>แจ้งล่วงหน้า</b>: เมื่อพยากรณ์ 6 ชม. ข้างหน้าถึง 37.5 µg/m³ ขณะที่ตอนนี้ยังต่ำกว่า</li>
+          <li><b>แจ้งเมื่อถึงเวลาจริง</b>: เมื่อค่าในชั่วโมงนี้ถึง 37.5 µg/m³</li>
+          <li>แต่ละแบบแจ้งครั้งเดียว และจะแจ้งรอบใหม่หลังค่าลดลงต่ำกว่าเกณฑ์ก่อน (ห่างกันอย่างน้อย 6 ชม.)</li>
+          <li>แตะที่ข้อความแจ้งเตือนเพื่อเปิดแผนที่</li>
+        </ul>
+        <h3>แจ้งเตือนหลายที่</h3>
+        <p>เมื่อเปิดการแจ้งเตือนแล้ว ทุกจุดใน <b>จุดของฉัน</b> (สูงสุด 10 จุด) จะได้รับการแจ้งเตือนแบบเดียวกันโดยอัตโนมัติ ข้อความจะบอกชื่อจุด เช่น “ฝุ่น PM2.5 จะสูงขึ้นที่ บ้าน” เพิ่ม ลบ หรือแก้ชื่อจุดเมื่อไร ระบบจะอัปเดตเอง</p>
+        <h3>ตำแหน่งปัจจุบันเปลี่ยนเมื่อไร</h3>
+        <p>ตำแหน่งที่ใช้แจ้งเตือนจะอัปเดตทุกครั้งที่ <b>เปิดเว็บหรือแอป</b> หรือกดปุ่มเป้าเล็ง ระหว่างที่ไม่ได้เปิด เว็บอ่านตำแหน่งไม่ได้ จึงใช้ตำแหน่งล่าสุดที่พบ ถ้าเดินทางไปที่อื่น ให้เปิดแอปสักครั้งเมื่อถึงที่หมาย</p>
+        <div class="box"><b>ความเป็นส่วนตัว</b>: เพื่อส่งการแจ้งเตือน ระบบเก็บเฉพาะช่องพื้นที่ราว 5 กม. รอบตำแหน่งของคุณ (ไม่ใช่พิกัดจริง) และช่องพื้นที่กับชื่อของจุดของฉัน ข้อมูลทั้งหมดถูกลบเมื่อกด <b>ปิด</b> การแจ้งเตือน</div>
+        <h3>ปิดการแจ้งเตือน</h3>
+        <p>กด <span class="kbd">🔔 เปิดแจ้งเตือนอยู่ · ปิด</span> ในกล่องตำแหน่งของฉัน หรือปิดการแจ้งเตือนของ SEA-HAF ในการตั้งค่าของมือถือ</p>
+      </div>
+      <div lang="en">
+        <p>Have your phone alert you when PM<sub>2.5</sub> where you are, or at my places, is about to reach orange (37.5 µg/m³, starting to affect health), without opening the site.</p>
+        <h3>Turning alerts on</h3>
+        <ol>
+          <li><b>iPhone:</b> first add the site to the Home Screen and open it from the icon (<a href="#start">section 2</a>). <b>Android:</b> Chrome or the icon both work.</li>
+          <li>Open the My location box, press <span class="kbd">Show on map</span> and scroll to the bottom of the box.</li>
+          <li>Press <span class="kbd">🔔 Alert me when PM<sub>2.5</sub> here gets high</span> and <b>Allow</b> notifications when the phone asks.</li>
+          <li>The button turns into <span class="kbd">🔔 Alerts on · Turn off</span>, with a <span class="kbd">Send a test alert</span> button. Within about a minute “SEA-HAF: test alert” should pop up (5 tests a day).</li>
+        </ol>
+        <h3>When alerts come</h3>
+        <ul>
+          <li><b>Ahead</b>: when the forecast for the next 6 hours reaches 37.5 µg/m³ while it is still below now</li>
+          <li><b>Now</b>: when this hour's value reaches 37.5 µg/m³</li>
+          <li>Each kind comes once, and again only after the value has dropped below the threshold (at least 6 hours apart)</li>
+          <li>Tap the alert to open the map</li>
+        </ul>
+        <h3>Alerts for several places</h3>
+        <p>With alerts on, every place in <b>My places</b> (up to 10) gets the same alerts automatically, with its name, such as “PM2.5 is high at Home now”. Adding, deleting or renaming a place updates them by itself.</p>
+        <h3>When your location changes</h3>
+        <p>The location used for alerts is updated each time you <b>open the site or app</b> or press the target button. While it is closed the site cannot read your location, so it keeps the last one. When you travel, open the app once you arrive.</p>
+        <div class="box"><b>Privacy</b>: to send alerts the system keeps only a cell of about 5 km around you (not your exact position), and the cell and name of each of my places. All of it is deleted when you turn alerts <b>off</b>.</div>
+        <h3>Turning alerts off</h3>
+        <p>Press <span class="kbd">🔔 Alerts on · Turn off</span> in the My location box, or turn off SEA-HAF notifications in the phone's settings.</p>
+      </div>
+    </section>
+
+    <!-- 12 -->
+    <section id="layers">
+      <h2><span class="no">12.</span><span lang="th">ชั้นข้อมูลอื่น ๆ</span><span lang="en">Other layers</span></h2>
+      <div class="duo">
+        <div class="shot phone"><img src="guide/mob-07-layers.webp" width="780" height="1328" alt="" loading="lazy"></div>
+        <div>
+          <div lang="th">
+            <p>เปิดกล่อง <b>ชั้นข้อมูลและคำอธิบาย</b> (คอมพิวเตอร์อยู่ด้านขวาของแผนที่ มือถือกดปุ่มรูปแผ่นซ้อนมุมขวาบน)</p>
+            <ul>
+              <li><b>PM<sub>2.5</sub> รวม</b>: แผนที่ฝุ่น พยากรณ์ราว 3 วัน (ค่าเริ่มต้น)</li>
+              <li><b>ฝน (มม./ชม.)</b>: ฝนที่ตรวจวัดได้และพยากรณ์</li>
+              <li><b>อุณหภูมิ (°C)</b></li>
+              <li><b>ภาพดาวเทียมรายวัน NASA</b>: เห็นกลุ่มควันเป็นสีเทาน้ำตาล</li>
+              <li><b>แสดงเป็น</b>: µg/m³ รายชั่วโมง ค่าเฉลี่ย 24 ชม. AQI ไทย หรือ AQI สหรัฐฯ</li>
+              <li><b>แสดงบนแผนที่</b>: ลม (อนุภาคเคลื่อนที่ตามลม) เขตอำเภอหรือตำบล ค่าตรวจวัดที่สถานี และอื่น ๆ</li>
+              <li>ปุ่ม ⓘ ข้างแต่ละชั้นข้อมูล อธิบายว่าชั้นนั้นคืออะไร</li>
+            </ul>
+          </div>
+          <div lang="en">
+            <p>Open <b>Layers and legend</b> (on a computer, at the right of the map; on a phone, the stacked-sheets button at the top right).</p>
+            <ul>
+              <li><b>Total PM<sub>2.5</sub></b>: the PM<sub>2.5</sub> map, about 3 days ahead (the default)</li>
+              <li><b>Rain (mm/h)</b>: observed and forecast rain</li>
+              <li><b>Temperature (°C)</b></li>
+              <li><b>NASA daily satellite image</b>: smoke shows as grey-brown haze</li>
+              <li><b>Show as</b>: hourly µg/m³, 24-hour mean, Thai AQI or US AQI</li>
+              <li><b>On the map</b>: wind (particles moving with the wind), district or subdistrict boundaries, station readings and more</li>
+              <li>The ⓘ button next to each layer explains it</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 13 -->
+    <section id="chat">
+      <h2><span class="no">13.</span><span lang="th">ถาม SEA-HAF</span><span lang="en">Ask SEA-HAF</span></h2>
+      <div class="duo">
+        <div class="shot phone"><img src="guide/mob-08-chat.webp" width="780" height="1328" alt="" loading="lazy"></div>
+        <div>
+          <div lang="th">
+            <p>กดปุ่มวงกลมรูปตัว S มุมขวาล่าง เพื่อพิมพ์ถามเรื่องฝุ่นเป็นภาษาไทยหรืออังกฤษ เช่น</p>
+            <ul><li>“ฝุ่นตรงนี้ตอนนี้”</li><li>“พรุ่งนี้เชียงใหม่เป็นยังไง”</li><li>“จังหวัดไหนฝุ่นสูงสุดวันนี้”</li><li>“ต้องใส่หน้ากากไหม”</li></ul>
+            <p>หรือแตะคำถามสำเร็จรูปด้านล่าง ผู้ช่วยตอบจากข้อมูลพยากรณ์ในระบบเท่านั้น</p>
+          </div>
+          <div lang="en">
+            <p>Press the round S button at the bottom right and type a question about PM<sub>2.5</sub> in Thai or English, such as</p>
+            <ul><li>“PM2.5 here now”</li><li>“How is Chiang Mai tomorrow?”</li><li>“Which province is highest today?”</li><li>“Do I need a mask?”</li></ul>
+            <p>or tap one of the ready-made questions. The assistant answers only from the forecast data on the site.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 14 -->
+    <section id="misc">
+      <h2><span class="no">14.</span><span lang="th">ภาษา รีเฟรช และบันทึกภาพ</span><span lang="en">Language, refresh and saving a picture</span></h2>
+      <ul lang="th">
+        <li><b>ภาษา</b>: กดปุ่ม <span class="kbd">EN</span> / <span class="kbd">ไทย</span> มุมขวาบน</li>
+        <li><b>รีเฟรช</b>: กด <span class="kbd">รีเฟรช</span> เพื่อโหลดข้อมูลล่าสุดทันที ปกติเว็บตรวจข้อมูลใหม่เองทุก 3 นาที</li>
+        <li><b>บันทึกภาพแผนที่</b>: กดปุ่มกล้องบนแผนที่ จะได้ไฟล์ภาพของแผนที่ที่แสดงอยู่ พร้อมชื่อชั้นข้อมูล เวลา และพื้นที่ นำไปใช้หรือแชร์ต่อได้</li>
+        <li><b>ธีมสว่าง / มืด</b>: เว็บเปลี่ยนตามการตั้งค่าของเครื่อง</li>
+      </ul>
+      <ul lang="en">
+        <li><b>Language</b>: press <span class="kbd">EN</span> / <span class="kbd">ไทย</span> at the top right</li>
+        <li><b>Refresh</b>: press <span class="kbd">Refresh</span> to load the latest data now; the site also checks every 3 minutes</li>
+        <li><b>Save a picture of the map</b>: press the camera button on the map for an image of what the map shows, with the layer, time and area, ready to use or share</li>
+        <li><b>Light / dark theme</b>: follows your device's setting</li>
+      </ul>
+    </section>
+
+    <!-- 15 -->
+    <section id="faq">
+      <h2><span class="no">15.</span><span lang="th">ปัญหาที่พบบ่อย</span><span lang="en">Common problems</span></h2>
+      <table class="lv faq" lang="th">
+        <tr><td>ไม่เห็นค่าที่ตำแหน่งของฉัน</td><td>ตรวจว่าอนุญาตให้เว็บใช้ตำแหน่ง (การตั้งค่าเบราว์เซอร์หรือมือถือ) และเปิด GPS แล้ว จากนั้นกดปุ่มเป้าเล็งอีกครั้ง</td></tr>
+        <tr><td>ขึ้น “โหลดข้อมูลพยากรณ์ไม่สำเร็จ”</td><td>ตรวจการเชื่อมต่ออินเทอร์เน็ต แล้วกด “ลองอีกครั้ง” หรือรีเฟรช ข้อมูลรายชั่วโมงอาจมาช้า ลองใหม่ในไม่กี่นาที</td></tr>
+        <tr><td>สถานะขึ้น “ข้อมูลล่าช้า”</td><td>ข้อมูลรอบล่าสุดยังไม่มา ค่าที่แสดงเป็นรอบก่อนหน้า ลองรีเฟรชภายหลัง</td></tr>
+        <tr><td>เว็บมีการปรับปรุงแต่ยังเห็นแบบเดิม</td><td>ปิดแอปให้หมด (รวมถึงในรายการแอปที่เปิดล่าสุด) แล้วเปิดใหม่ หรือรีเฟรชเบราว์เซอร์</td></tr>
+        <tr><td>กดเปิดแจ้งเตือนไม่ได้บน iPhone</td><td>ต้องเพิ่มไปยังหน้าจอโฮมและเปิดจากไอคอน (iOS 16.4 ขึ้นไป) ไม่สามารถเปิดการแจ้งเตือนจาก Safari โดยตรง</td></tr>
+        <tr><td>ไม่ได้รับแจ้งเตือนทดสอบ</td><td>ตรวจว่าอนุญาตการแจ้งเตือนของ SEA-HAF ในการตั้งค่ามือถือ และไม่ได้เปิดโหมดห้ามรบกวน ถ้าขึ้นว่าไม่พบการสมัคร ให้ปิดแล้วเปิดการแจ้งเตือนใหม่</td></tr>
+        <tr><td>จุดของฉันหายไป</td><td>จุดเก็บในเบราว์เซอร์ของเครื่อง หายเมื่อล้างข้อมูลเบราว์เซอร์หรือใช้โหมดส่วนตัว ให้เพิ่มใหม่</td></tr>
+      </table>
+      <table class="lv faq" lang="en">
+        <tr><td>No value at my location</td><td>Check that the site may use your location (browser or phone settings) and that GPS is on, then press the target button again.</td></tr>
+        <tr><td>“Could not load the forecast”</td><td>Check the internet connection, then press “Try again” or refresh. Hourly data can arrive late; try again in a few minutes.</td></tr>
+        <tr><td>The status says “Data delayed”</td><td>The newest run has not arrived yet; the values are from the run before. Refresh later.</td></tr>
+        <tr><td>The site was updated but I still see the old one</td><td>Close the app completely (also from the recent-apps list) and open it again, or refresh the browser.</td></tr>
+        <tr><td>Alerts cannot be turned on on an iPhone</td><td>Add the site to the Home Screen and open it from the icon (iOS 16.4 or newer); Safari itself cannot turn alerts on.</td></tr>
+        <tr><td>No test alert arrives</td><td>Check that SEA-HAF notifications are allowed in the phone's settings and Do Not Disturb is off. If it says no subscription was found, turn alerts off and on again.</td></tr>
+        <tr><td>My places are gone</td><td>They are kept in the device's browser and go when the browser's data is cleared or in a private window. Add them again.</td></tr>
+      </table>
+    </section>
+
+    <!-- 16 -->
+    <section id="notes">
+      <h2><span class="no">16.</span><span lang="th">ข้อควรทราบ</span><span lang="en">Good to know</span></h2>
+      <ul lang="th">
+        <li>นี่คือ <b>การพยากรณ์</b> ไม่ใช่ประกาศทางการ ค่าจริงอาจต่างไปได้ โดยเฉพาะเมื่อพยากรณ์ล่วงหน้านาน วันที่ 3–5 ควรใช้ดูแนวโน้มมากกว่าตัวเลข</li>
+        <li>แผนที่ PM<sub>2.5</sub> คำนวณที่ความละเอียด 3 กม. แม่นที่สุดใกล้สถานีตรวจวัด พื้นที่ห่างจากสถานีจะใกล้เคียงค่าพยากรณ์ระดับโลกที่หยาบกว่า</li>
+        <li>ดาวเทียมเห็นไฟเพียงวันละประมาณ 2 ครั้ง ไฟที่เกิดระหว่างนั้นหรือใต้เมฆอาจไม่ถูกนับ</li>
+        <li>ค่าทางการดูได้ที่ Air4Thai ของกรมควบคุมมลพิษ (<a href="https://air4thai.pcd.go.th" rel="noopener">air4thai.pcd.go.th</a>)</li>
+      </ul>
+      <ul lang="en">
+        <li>This is a <b>forecast</b>, not an official announcement. Real values can differ, more so further ahead; use days 3–5 for the trend rather than the numbers.</li>
+        <li>The PM<sub>2.5</sub> map is computed at 3 km. It is most accurate near stations; far from them it is close to the coarser global forecast.</li>
+        <li>Satellites see fires only about twice a day; fires between passes or under cloud may be missed.</li>
+        <li>Official values: Air4Thai of the Pollution Control Department (<a href="https://air4thai.pcd.go.th" rel="noopener">air4thai.pcd.go.th</a>)</li>
+      </ul>
+    </section>
+
+    <!-- 17 -->
+    <section id="ref">
+      <h2><span class="no">17.</span><span lang="th">อ้างอิงทางวิชาการ</span><span lang="en">Scientific reference</span></h2>
+      <div class="box blue ref">Amnuaylojaroen, T., et al. (2026). Online machine-learning experts and statistical bias correction of CAMS PM<sub>2.5</sub> forecasts in the burning season of mainland Southeast Asia: a real-time replay of three seasons. <i>Atmospheric Environment</i> (under review).</div>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <p><span lang="th">ภาพประกอบในคู่มือนี้จับจากหน้าเว็บโดยใช้ข้อมูลจริงของวันที่ 1 ต.ค. 2569 ค่าที่เห็นในภาพจึงไม่ใช่ค่าปัจจุบัน และแผนที่พื้นหลังในบางภาพแสดงเฉพาะเส้นขอบ</span><span lang="en">The pictures in this guide were taken from the site with the real data of 1 October 2026, so the values shown are not current, and some background maps show only outlines.</span></p>
+  <p><span lang="th">ธีรชัย อำนวยล้อเจริญ และคณะ · คณะพลังงานและสิ่งแวดล้อม มหาวิทยาลัยพะเยา · Version 1.0 · ธันวาคม 2569</span><span lang="en">Teerachai Amnuaylojaroen and team · School of Energy and Environment, University of Phayao · Version 1.0 · December 2026</span></p>
+</footer>
+
+<script>
+(function(){
+  var H=document.documentElement, st={get:function(k){try{return localStorage.getItem(k);}catch(e){return null;}},set:function(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
+  // language: the same choice as the map (hsw.lang); ?lang=en|th overrides
+  var q=(location.search.match(/[?&]lang=(en|th)\b/)||[])[1];
+  var lang=q||st.get('hsw.lang')||'th';
+  function setLang(l){ lang=l; H.dataset.lang=l; H.lang=l; document.getElementById('gLang').textContent=l==='th'?'EN':'ไทย';
+    document.title=l==='th'?'คู่มือการใช้งาน · SEA-HAF':'User guide · SEA-HAF'; buildToc(); }
+  document.getElementById('gLang').onclick=function(){ setLang(lang==='th'?'en':'th'); st.set('hsw.lang',lang); };
+  // contents, built from the section headings of the language shown
+  function buildToc(){
+    var toc=document.getElementById('toc'), m=document.getElementById('mtoc'), sum=m.querySelector('summary');
+    var html='<b>'+(lang==='th'?'สารบัญ':'CONTENTS')+'</b>';
+    m.innerHTML=''; m.appendChild(sum);
+    document.querySelectorAll('main section').forEach(function(s){
+      var h=s.querySelector('h2'), no=h.querySelector('.no').textContent, t=h.querySelector('[lang="'+lang+'"]').textContent;
+      var a='<a href="#'+s.id+'">'+no+' '+t+'</a>'; html+=a; m.insertAdjacentHTML('beforeend',a);
+    });
+    toc.innerHTML=html;
+    m.querySelectorAll('a').forEach(function(a){ a.addEventListener('click',function(){ m.open=false; }); });
+  }
+  // highlight the section in view
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ document.querySelectorAll('nav.toc a').forEach(function(a){ a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id); }); } }); },{rootMargin:'-30% 0px -60% 0px'});
+    document.querySelectorAll('main section').forEach(function(s){ io.observe(s); });
+  }
+  // numbered markers: tap one to find its line in the list (both languages share the numbers)
+  document.querySelectorAll('.shot[data-keys]').forEach(function(shot){
+    var lists=[document.getElementById(shot.dataset.keys)]; var nx=lists[0].nextElementSibling; if(nx&&nx.matches('ol.keys')) lists.push(nx);
+    shot.querySelectorAll('.n').forEach(function(n){
+      n.type='button'; n.setAttribute('aria-label','#'+n.textContent);
+      n.onclick=function(){
+        var i=+n.textContent-1;
+        shot.querySelectorAll('.n').forEach(function(x){ x.classList.toggle('on',x===n); });
+        lists.forEach(function(ol){ ol.querySelectorAll('li').forEach(function(li,j){ li.classList.toggle('on',j===i); }); });
+        var li=lists.filter(function(ol){ return ol.getAttribute('lang')===lang; })[0].children[i];
+        if(li) li.scrollIntoView({behavior:'smooth',block:'nearest'});
+      };
+    });
+  });
+  setLang(lang);
+})();
+</script>
+</body>
+</html>

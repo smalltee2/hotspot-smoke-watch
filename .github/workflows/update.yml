@@ -236,6 +236,8 @@ jobs:
           mkdir -p _site/assets && cp assets/*.svg assets/*.png assets/site.webmanifest _site/assets/
           # Ask SEA-HAF: the learned question classifier and the feedback form settings (chat/, read by the page)
           mkdir -p _site/chat && cp chat/model.json chat/config.json _site/chat/
+          # the user guide (guide.html, linked from the ? button and the About tab) with its pictures and the PDF edition
+          cp guide.html _site/guide.html && mkdir -p _site/guide && cp guide/*.webp guide/*.pdf _site/guide/
           # page version = hash of the page sources, so only a change to a page itself counts as a new version
           BUILD=$(cat index.html index_modern.html glass/nav.mjs glass/water.mjs glass/boot.mjs | sha1sum | cut -c1-12)
           sed -i "s/<meta name=\"build\" content=\"dev\">/<meta name=\"build\" content=\"${BUILD}\">/" _site/index.html _site/index_modern.html _site/classic.html _site/dev.html

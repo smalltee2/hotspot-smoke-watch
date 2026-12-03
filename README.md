@@ -70,6 +70,7 @@ Hourly PM2.5 forecast and warnings at 3 km resolution, 3 days ahead, for Thailan
 | `scripts/accuracy.mjs` | same job | accuracy per monitor for the public page (7-day hourly scores, 30-day daily-mean scores) → `data/accuracy.json` |
 | deploy | same job | `_site` to GitHub Pages first, then the same files to Cloudflare Pages (https://sea-haf.pages.dev; skipped without its secrets, and its failure never stops the GitHub deploy) |
 | `index.html` + `index_modern.html` | GitHub Pages (deployed by the workflow) | the site's default page (`/`) is the redesign (`index_modern.html` layout with the page code of `index.html`, built by `scripts/build_modern.mjs`); the original layout stays at `/classic.html`. Both read `data/*.json` and run the fire-smoke model in the browser |
+| `guide.html` + `guide/` | GitHub Pages and Cloudflare (copied by the workflow) | the user guide for visitors (Thai and English, desktop and phone screens, linked from the ? button in the header and the About tab), with its pictures (`guide/*.webp`) and the PDF edition to download (`guide/SEA-HAF-guide-th.pdf`) |
 
 Large, changing files (`latest.json`, `met.json`, `state.json`) are not committed: they are carried between runs in the Actions cache, and `latest.json` is published with the site (the meteorology as its compact copy `met-web.json`; `state.json` is not published). The hourly logs (`data/history/YYYY-MM/`, last 35 days; since 29 Nov 2026 an hour's `obs`, `fcst`, `map`, `iqair` and `climfc` files are written only by the first run that starts at minute 28 or later (40 until 2 Dec 2026), and the measurements an earlier or a second run used go into the next obs file) live on the branch `history` and the ML training store (`data/mltrain/`, 2 years) on the branch `mltrain`; `main` keeps only the static files in `data/static/`.
 
@@ -84,7 +85,7 @@ No dependencies; Node 22 in the workflows. Python is used where files must be de
    - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (Cloudflare Pages deploy and `cloudflare-setup.yml`);
    - `CHAT_EXPORT_TOKEN` (the weekly chat training's read of `/api/export`, `chat-train.yml`; `cloudflare-setup.yml` stores it as the Pages secret `EXPORT_TOKEN`).
 2. **Workflow permissions** (Settings → Actions → General): *Read and write permissions*.
-3. **Pages** (Settings → Pages): Source **GitHub Actions**. The hourly workflow publishes `_site` as a Pages artifact: the redesign at `/`, the original layout at `/classic.html`, the encrypted `/dev.html` and `/perf.html`, and the data files.
+3. **Pages** (Settings → Pages): Source **GitHub Actions**. The hourly workflow publishes `_site` as a Pages artifact: the redesign at `/`, the original layout at `/classic.html`, the user guide at `/guide.html`, the encrypted `/dev.html` and `/perf.html`, and the data files.
 4. Actions → *Hourly update* → *Run workflow* for the first run. The hourly runs are started by an external cron (`workflow_dispatch`); the workflow's own schedule (every 3 h) is only a backup.
 
 Tunable settings are in the `CFG` block at the top of `scripts/update.mjs` (area, grid step, Kalman Q/R, regression-kriging settings `rk`, bias fade with lead time, persistence blend by lead); the rain and climatology blend weights (`rainBlend`, `climBlend`) are set only from their fit scripts.

@@ -14,7 +14,10 @@ the MSE fit alone kept the 3-48 h leads while they caught a third fewer rain hou
 --base ecpr: b = ln(ECMWF open data x CHELSA + 0.2), from the column ecpr_mmh (the 0.25° open-data rain the page uses as its base,
 read as the page's ecprAt does; logged since Nov 2026), instead of the Open-Meteo ECMWF of ecmwf_mmh; rows without ecpr_mmh (older
 files, or hours where the page falls back to the met rain) are skipped. Everything else (members, left-out weeks, keep rule) is the same.
-usage: python3 fit_rain_blend.py [<history dir>] [--base ecmwf|ecpr]   (the folder holding the YYYY-MM/ subfolders; default base ecmwf)
+--base aifs: the same blend for AIFS ENS (developer page, TEST): b from aifs_mmh (the AIFS ensemble-mean rain of the hour: its 6-h
+block rate), the timing and amount members from aifs_shift_mmh / aifs_amount_mmh (AIFS's own rainDiag against the radar), persistence
+and nowcast as for ECMWF; logged from 4 Dec 2026; prints CFG.rainBlendAifs.
+usage: python3 fit_rain_blend.py [<history dir>] [--base ecmwf|ecpr|aifs]   (the folder holding the YYYY-MM/ subfolders; default base ecmwf)
 """
 import argparse, csv, glob, math, os
 from datetime import datetime, timedelta
@@ -22,8 +25,9 @@ import numpy as np
 
 ap = argparse.ArgumentParser(description='Fit CFG.rainBlend from rainfc/rainobs logs')
 ap.add_argument('hist', nargs='?', default='data/history')
-ap.add_argument('--base', choices=['ecmwf', 'ecpr'], default='ecmwf', help='ecmwf: Open-Meteo ECMWF (ecmwf_mmh, default); ecpr: ECMWF open data (ecpr_mmh, the page base)')
+ap.add_argument('--base', choices=['ecmwf', 'ecpr', 'aifs'], default='ecmwf', help='ecmwf: Open-Meteo ECMWF (ecmwf_mmh, default); ecpr: ECMWF open data (ecpr_mmh, the page base); aifs: AIFS ENS (aifs_*_mmh)')
 A = ap.parse_args(); hist, BASE = A.hist, A.base + '_mmh'
+MPFX = 'aifs' if A.base == 'aifs' else 'ecmwf'   # the timing and amount members of that model
 EPS, MEMBERS = 0.2, ['shift', 'amount', 'persist', 'nowcast']
 BINS = [1, 2, 3, 6, 9, 12, 18, 24, 30, 36, 42, 48]
 truth = {}
@@ -51,7 +55,7 @@ for f in sorted(glob.glob(os.path.join(hist, '*', 'rainfc-*.csv'))):
             e = num(r.get(BASE))
             if e is None: nobase += 1; continue
             b = ln(e * ch)
-            xs = {'shift': num(r['ecmwf_shift_mmh']), 'amount': num(r['ecmwf_amount_mmh']), 'persist': num(r['persist_mmh']), 'nowcast': num(r['nowcast_mmh'])}
+            xs = {'shift': num(r.get(MPFX + '_shift_mmh')), 'amount': num(r.get(MPFX + '_amount_mmh')), 'persist': num(r['persist_mmh']), 'nowcast': num(r['nowcast_mmh'])}
             d = [(ln(xs[m] * (ch if m in ('shift', 'amount') else 1.0)) - b) if xs[m] is not None else 0.0 for m in MEMBERS]
             rows.append((int(float(r['lead_h'])), r['issued_utc'][:10], ln(y) - b, d, y >= 0.5, b))
 print(f'{len(rows)} station-leads with a radar observation ({sum(r[4] for r in rows)} wet >= 0.5 mm); {dup} rows of repeated issue hours dropped'
@@ -86,6 +90,6 @@ for L in BINS:
     why = ', '.join(t for t, ok in (('MSE', ok_mse), ('fewer rain hours caught', ok_hit), ('more false alarms', ok_fa)) if not ok)
     print(f'lead {L:2d} h: n {len(R)}, wet {sum(r[4] for r in R)}, weights ' + ', '.join(f'{m} {v:.2f}' for m, v in zip(MEMBERS, w)) + msg + ('' if keep else f' -> NOT kept ({why}; weights 0)'))
     for m, v in zip(MEMBERS, w): out[m].append([L, round(float(v), 2) if keep else 0])
-print('\nPaste into CFG.rainBlend in scripts/update.mjs:')
+print(f'\nPaste into CFG.{"rainBlendAifs" if A.base == "aifs" else "rainBlend"} in scripts/update.mjs:')
 nc = [p for p in out['nowcast'] if p[0] <= 3]
-print('  rainBlend: { ' + ', '.join(f'{m}: {out[m]}' for m in ['shift', 'amount', 'persist']) + f', nowcast: {nc} }},')
+print(f'  {"rainBlendAifs" if A.base == "aifs" else "rainBlend"}: {{ ' + ', '.join(f'{m}: {out[m]}' for m in ['shift', 'amount', 'persist']) + f', nowcast: {nc} }},')

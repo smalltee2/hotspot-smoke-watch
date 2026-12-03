@@ -90,9 +90,13 @@ See `README.md` for the method and data sources.
   (candidates since 4 Dec 2026: learned and logged as `rh_ml` / `ws_ml` in `wxf-*.csv`, checked daily by `wxCandCheck`, not on the page).
   Don't show the humidity or wind corrections or loosen their check by hand; once the check passes, ask the owner.
 - AIFS ENS (ECMWF machine-learning ensemble, owner 3 Dec 2026) is a weather test on the developer page only: `scripts/aifs_ens.py` reads
-  all members of the 00 UTC run once a day, `scripts/aifs.mjs` downscales it as the current weather (no weather ML, no rain blend: they
-  are fitted on IFS), `aifscmp-*.csv` logs both at the stations and `scripts/aifs_score.mjs` scores them. It stays off the pipeline's
-  weather (smoke model, fits, gates) and the public page until the logged scores show it is at least as good; any switch goes to the owner.
+  all members of the 00 UTC run once a day, `scripts/aifs.mjs` makes it a met-like object read by the same code as the IFS weather (owner,
+  3 Dec 2026: "the same methods, only the input differs"): downscaling, observed hours, the radar diagnosis and rain blend (`CFG.rainBlendAifs`,
+  rainfc `aifs_*` columns, `fit_rain_blend.py --base aifs`), the weather ML with its own experts (`state.wxmlAi`, `wxfai-*.csv`,
+  `data/mltrain/ai/`, the same gates, `wx-ml-aifs.json`) and the nowcast. Don't write AIFS-only copies of these steps; its weights follow
+  the same rules (zero until fitted). `aifscmp-*.csv` logs both at the stations and `scripts/aifs_score.mjs` scores them. It stays off the
+  pipeline's IFS weather (smoke model, IFS fits and gates) and the public page until the logged scores show it is at least as good; any
+  switch goes to the owner.
 - "CAMS 5 days" (developer page, test; owner 3 Dec 2026): the CAMS run writes `data/cams5/latest.json` (the main data set continued over
   `state.cams.ext`, corrected with the same filters) and a `cams5` entry in latest.json; the page treats it as one more data set
   (`ALTINFO`, `wantAlt`). The public page keeps the 4-day horizon (`CFG.camsPubDays`) until the days-4–5 shadow test is judged.

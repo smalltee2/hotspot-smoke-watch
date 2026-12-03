@@ -2,17 +2,18 @@
 """ECMWF AIFS ENS (the machine-learning ensemble, Set X of ECMWF open data) over the map box, TEST (owner, 3 Dec 2026).
 
 Developer page only: the weather layers of AIFS ENS are drawn beside the current ones (ECMWF IFS, scripts/met.mjs and
-scripts/ecmwf_pr.py) and downscaled the same way, and scripts/update.mjs logs both at the Air4Thai stations (aifscmp-*.csv) so the two
-can be compared on the measurements (scripts/aifs_score.mjs). Nothing of the forecast system uses it.
+scripts/ecmwf_pr.py) and go through the same downscaling, corrections and rain blend (with AIFS's own fits), and scripts/update.mjs logs both at the Air4Thai stations (aifscmp-*.csv) so the two
+can be compared on the measurements (scripts/aifs_score.mjs). Nothing of the IFS forecast system uses it.
 
 AIFS ENS runs 4 times a day, 51 members (control + 50), 6-hourly steps to 360 h, on a 0.25° grid (interpolated from its N320 grid).
 ECMWF open data has no ensemble mean or spread for most fields, so every member is read: for the 00 UTC run only, steps 0–120 h,
-the fields 2t, 10u, 10v and tp of the control (cf) and perturbed (pf) files, as byte ranges from the .index files (about 2.3 GB per
+the fields 2t, 2d, 10u, 10v and tp of the control (cf) and perturbed (pf) files, as byte ranges from the .index files (about 2.6 GB per
 run, adjacent messages fetched in one request), cropped to 92–110 E × 5–25 N and reduced to:
   t2    ensemble mean 2-m temperature (°C)            t2sd  its spread (standard deviation over the members, °C)
   u10, v10  ensemble mean 10-m wind (m/s)             ws10  ensemble mean of the members' 10-m wind speed (m/s)
   pr    ensemble mean rain rate over the 6 h ending at the step (mm/h)
   p1    share of members with at least 1 mm in those 6 h (%)
+  rh    ensemble mean 2-m relative humidity (%, each member's from 2t and 2d, Magnus over water; null where 2d is missing)
 and the model orography (oro, m; z of the control at step 0 / g) when the files have it, for the terrain step of the downscaling.
 Written as data/history/<YYYY-MM>/aifsens-<YYYYMMDD>00.json (the history branch keeps 35 days) and copied to data/aifs-ens.json
 (the page file; not a run older than MAX_AGE_H):
@@ -28,8 +29,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ecmwf_pr as E   # noqa: E402  (mirrors, byte-range GET, crop to the box, pygrib set-up)
 
 STEPS = list(range(0, 121, 6))
-PARAMS = ['2t', '10u', '10v', 'tp']
-SCALE = {'t2': 10, 't2sd': 10, 'u10': 10, 'v10': 10, 'ws10': 10, 'pr': 100, 'p1': 1}
+PARAMS = ['2t', '10u', '10v', 'tp', '2d']
+SCALE = {'t2': 10, 't2sd': 10, 'u10': 10, 'v10': 10, 'ws10': 10, 'pr': 100, 'p1': 1, 'rh': 10}
 MAX_AGE_H = 36
 HIST = os.environ.get('AIFS_HIST') or E.HIST
 OUT = os.environ.get('AIFS_OUT') or os.path.join(E.ROOT, 'data', 'aifs-ens.json')
@@ -115,6 +116,13 @@ def extract(day):
         F['t2'].append(pack(T.mean(0), SCALE['t2'])); F['t2sd'].append(pack(T.std(0, ddof=1), SCALE['t2sd']))
         F['u10'].append(pack(U.mean(0), SCALE['u10'])); F['v10'].append(pack(V.mean(0), SCALE['v10']))
         F['ws10'].append(pack(np.hypot(U, V).mean(0), SCALE['ws10']))
+        md = [m for m in mem if m in g.get('2d', {})]
+        if len(md) >= 20:   # relative humidity of each member (Magnus, over water), then the mean
+            es = lambda c: np.exp(17.62 * c / (243.12 + c))
+            Td = np.stack([g['2d'][m] for m in md]) - 273.15; Tm = np.stack([g['2t'][m] for m in md]) - 273.15
+            F['rh'].append(pack(np.clip(100 * es(Td) / es(Tm), 1, 100).mean(0), SCALE['rh']))
+        else:
+            F['rh'].append(None)
         tp = g.get('tp', {})
         if s == 0:
             F['pr'].append(None); F['p1'].append(None)
@@ -127,7 +135,7 @@ def extract(day):
         prev_tp = tp
     ny, nx = steps[0]['2t'][0].shape
     return {'run': int(base.timestamp() * 1000), 'model': 'aifs-ens',
-            'source': 'ECMWF AIFS ENS (Set X), ECMWF open data, CC BY 4.0: 2t, 10u, 10v, tp of all members at 0.25°, 00 UTC run, 6-hourly steps to 120 h',
+            'source': 'ECMWF AIFS ENS (Set X), ECMWF open data, CC BY 4.0: 2t, 2d, 10u, 10v, tp of all members at 0.25°, 00 UTC run, 6-hourly steps to 120 h',
             'lon0': E.BOX[0], 'lat0': E.BOX[1], 'step': 0.25, 'nx': int(nx), 'ny': int(ny), 'members': members,
             'times': [int((base + dt.timedelta(hours=s)).timestamp() * 1000) for s in STEPS], 'prBlockH': 6,
             'enc': 'deflate-int16', 'scale': SCALE, 'oro': pack(oro, 1) if oro is not None else None, 'fields': F}

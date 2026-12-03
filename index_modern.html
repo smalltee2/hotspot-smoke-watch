@@ -2120,6 +2120,8 @@ header.hdr-tighter .brand h1{display:none}
         <label><input type="radio" name="layer" id="lyRain" value="rain"> <span data-th="ฝน (มม./ชม.)">Rain, mm/h</span> <button type="button" class="lyinfo" data-info="legRain" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/></svg><span class="vh" data-th="คำอธิบายชั้นข้อมูลนี้">About this layer</span></button></label>
         <label><input type="radio" name="layer" id="lyTemp" value="temp"> <span data-th="อุณหภูมิ (°C)">Temperature, °C</span> <button type="button" class="lyinfo" data-info="legTemp" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/></svg><span class="vh" data-th="คำอธิบายชั้นข้อมูลนี้">About this layer</span></button></label>
         <label class="dev-only"><input type="radio" name="layer" id="lyVent" value="vent"> <span data-th="การระบายอากาศ (ม.²/วินาที)">Ventilation, m²/s</span> <button type="button" class="lyinfo" data-info="legVent" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/></svg><span class="vh" data-th="คำอธิบายชั้นข้อมูลนี้">About this layer</span></button></label>
+        <label class="dev-only" style="font-size:.78rem"><span data-th="ฝนและอุณหภูมิจาก">Rain and temperature from</span> <select id="wxSrc"><option value="ifs" data-th="ECMWF IFS (ปัจจุบัน)">ECMWF IFS (current)</option><option value="aifs" data-th="ECMWF AIFS ENS ค่าเฉลี่ยสมาชิก (ทดลอง)">ECMWF AIFS ENS, member mean (test)</option></select> <button type="button" class="lyinfo" data-info="aifsInfo" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/></svg><span class="vh" data-th="คำอธิบายชั้นข้อมูลนี้">About this layer</span></button></label>
+        <div id="aifsInfo" hidden><div class="note" id="aifsNote"></div></div>
         <label><input type="radio" name="layer" id="lyNasa" value="nasa"> <span data-th="ภาพดาวเทียมรายวัน NASA (เห็นควัน)">NASA daily satellite image (shows smoke)</span></label>
         <div id="assimNote" class="note dev-only" style="font-size:var(--fs-xs);color:var(--focus)" hidden></div>
       </div>
@@ -3297,6 +3299,62 @@ function t2At(lat,lon,t){
   v+=wxmlAt('t2',lat,lon,t);
   return v;
 }
+// AIFS ENS (ECMWF's machine-learning ensemble, Set X of its open data; developer page, TEST, owner 3 Dec 2026): rain and temperature
+// from the mean of its 51 members (scripts/aifs_ens.py, data/aifs-ens.json, 0.25°, 6-hourly to 120 h), downscaled as the current
+// weather is: temperature to sea level with the AIFS orography and down to the 0.025° DEM (6.5 °C/km) + the stations' kriged
+// residuals of AIFS itself (data/aifs-t2corr.json); rain = the mean rate of the 6-h block × the month's CHELSA pattern. No weather
+// ML and no rain blend (fitted on ECMWF IFS), no observed rain. Scored against the current weather by scripts/aifs_score.mjs.
+let AIFSD=null;
+const wxAifs=()=>!PUBLIC&&$('wxSrc')?.value==='aifs'&&!!P.data?.aifs;
+async function loadAifs(){ const I=P.data?.aifs; if(!I){AIFSD=null;return;} const key=I.run+'|'+P.data.generated; if(AIFSD&&AIFSD.key===key) return;
+  try{ const r=await fetch(I.file+'?r='+I.run); if(!r.ok){AIFSD=null;return;} const o=await r.json(); o.f={};
+    for(const [k,a] of Object.entries(o.fields)) o.f[k]=await Promise.all(a.map(b=>b?inflateB64(b):null)); delete o.fields; o.oroA=o.oro?await inflateB64(o.oro):null;
+    let corr=null; if(I.corr){ try{ const c=await (await fetch(I.corr+'?g='+P.data.generated)).json(); c.meanDay=undx(c,'meanDay'); c.meanNight=undx(c,'meanNight'); c.anom=undx(c,'anom'); corr=c; }catch(e){corr=null;} }
+    o.corr=corr; o.key=key; AIFSD=o; }catch(e){AIFSD=null;} }
+function ensureAifs(after){ const I=P.data?.aifs; if(!I) return; const key=I.run+'|'+P.data.generated; if(AIFSD&&AIFSD.key===key) return;
+  const Q=(loadAifs.cbs||=new Set()); if(after) Q.add(after); if(loadAifs.busy||loadAifs.tried===key) return; loadAifs.busy=1; loadAifs.tried=key;
+  loadAifs().then(()=>{loadAifs.busy=0; const cb=[...Q]; Q.clear(); if(AIFSD) cb.forEach(f=>f());}); }
+function aiBil(A,a,sc,lat,lon){ if(!a) return null; const fx=(lon-A.lon0)/A.step, fy=(lat-A.lat0)/A.step; if(fx<0||fy<0||fx>A.nx-1||fy>A.ny-1) return null;
+  const x0=Math.min(A.nx-2,Math.floor(fx)), y0=Math.min(A.ny-2,Math.floor(fy)), ax=fx-x0, ay=fy-y0, i=y0*A.nx+x0, q=[a[i],a[i+1],a[i+A.nx],a[i+A.nx+1]];
+  if(q.includes(-32768)) return null; return ((1-ax)*(1-ay)*q[0]+ax*(1-ay)*q[1]+(1-ax)*ay*q[2]+ax*ay*q[3])/sc; }
+// temperature at (lat,lon,t): sea-level-equivalent ensemble mean (t2 + Γ·orography), linear between the 6-hourly steps, back down to the DEM, + AIFS's station residuals
+function aiT2At(lat,lon,t){ const A=AIFSD; if(!A) return null; const T_=A.times; if(t<T_[0]||t>T_[T_.length-1]) return null; const G=P.data.aifs.lapse||0.0065, sc=A.scale.t2;
+  const sl=k=>{ const v=aiBil(A,A.f.t2[k],sc,lat,lon); if(v==null) return null; const z=A.oroA?aiBil(A,A.oroA,1,lat,lon):0; return v+G*(z||0); };
+  let k=T_.findIndex(x=>x>=t), v; if(T_[k]===t) v=sl(k); else { const a=(t-T_[k-1])/(T_[k]-T_[k-1]), v0=sl(k-1), v1=sl(k); if(v0==null||v1==null) return null; v=(1-a)*v0+a*v1; }
+  if(v==null) return null; if(A.oroA&&T2D?.dem) v-=G*(gridAt(T2D.dem,T2D.dem.values,lat,lon)||0); else if(A.oroA) v-=G*(aiBil(A,A.oroA,1,lat,lon)||0);
+  const C=A.corr; if(C&&C.use){ const day=(h=>h>=7&&h<19)(new Date(t+7*3600e3).getUTCHours()); if(C.use[day?'day':'night']) v+=gridAt(C,day?C.meanDay:C.meanNight,lat,lon); if(C.use.anom) v+=Math.exp(-Math.abs(t-C.tA)/3600e3/C.efoldH)*gridAt(C,C.anom,lat,lon); }
+  return v; }
+// rain (mm/h) for the hour ending t: the ensemble-mean rate of the 6-h block holding the middle of the hour × the CHELSA factor
+function aiBlock(k,lat,lon,t){ const A=AIFSD; if(!A) return null; const m=t-1800e3, T_=A.times, i=T_.findIndex((x,j)=>j>0&&m>T_[j-1]&&m<=x); return i<0?null:aiBil(A,A.f[k][i],A.scale[k],lat,lon); }
+function aiRainAt(lat,lon,t){ const v=aiBlock('pr',lat,lon,t); return v==null?null:v>0?v*rainFactorAt(lat,lon,t):0; }
+// the explanation under the switch (classic page) / behind its (i) button (redesign), with the scores so far
+function aifsNoteText(){ const I=P.data?.aifs; if(!I) return T('AIFS ENS: no run extracted yet.','AIFS ENS: ยังไม่มีรอบที่ดึงข้อมูลได้');
+  const run=new Date(I.run).toISOString().slice(0,13).replace('T',' ')+' UTC', f=(o)=>o&&o.rmse!=null?`${o.rmse}/${o.bias>0?'+':''}${o.bias}`:'–';
+  let s=T(`<b>ECMWF AIFS ENS</b> (test): ECMWF's machine-learning ensemble, run ${run}, mean of ${I.members} members, 0.25°, 6-hourly to 120 h (ECMWF open data, CC BY 4.0). Downscaled the same way as the current weather: temperature brought to the 0.025° terrain (6.5 °C/km) with the Air4Thai stations' corrections of AIFS's own errors${I.corr?'':' (not used this run: they did not lower the left-out error)'}; rain = the 6-h mean rate × the CHELSA rain pattern, so short showers are spread over 6 h. No weather-ML correction, no rain blend and no observed rain (those belong to the current ECMWF IFS weather). Wind, the smoke model and all PM<sub>2.5</sub> stay on ECMWF IFS.`,
+    `<b>ECMWF AIFS ENS</b> (ทดลอง): แบบจำลอง AI แบบหลายสมาชิกของ ECMWF รอบ ${run} ค่าเฉลี่ย ${I.members} สมาชิก 0.25° ทุก 6 ชั่วโมง ถึง 120 ชม. (ข้อมูลเปิด ECMWF, CC BY 4.0) ย่อส่วนแบบเดียวกับข้อมูลอากาศปัจจุบัน: อุณหภูมิปรับตามภูมิประเทศ 0.025° (6.5 °C/กม.) และปรับด้วยค่าคลาดเคลื่อนของ AIFS เองที่สถานี Air4Thai${I.corr?'':' (รอบนี้ไม่ใช้ เพราะไม่ช่วยลดความคลาดเคลื่อนแบบเว้นสถานี)'} ฝน = อัตราเฉลี่ย 6 ชม. × รูปแบบฝน CHELSA ฝนสั้น ๆ จึงถูกเกลี่ยไปทั้ง 6 ชม. ไม่มีการปรับด้วยการเรียนรู้ของเครื่อง ไม่มีการผสมเรดาร์ และไม่มีฝนตรวจวัด (ส่วนนั้นเป็นของข้อมูล ECMWF IFS ปัจจุบัน) ลม แบบจำลองควัน และ PM<sub>2.5</sub> ทั้งหมดยังใช้ ECMWF IFS`);
+  const sc=I.score;
+  if(sc&&sc.length&&sc.some(d=>d.t2.n)){ s+='<br>'+T('Scored on the measurements so far (current vs AIFS ENS), by forecast day: temperature RMSE/bias °C; rain blocks of 6 h ≥ 3 mm caught and false alarms:','ผลเทียบกับค่าตรวจวัดจนถึงตอนนี้ (ปัจจุบัน เทียบ AIFS ENS) แยกตามวันพยากรณ์: อุณหภูมิ RMSE/ความเอนเอียง °C; ช่วงฝน 6 ชม. ≥ 3 มม. ที่จับได้ และสัดส่วนเตือนผิด:');
+    for(const d of sc) if(d.t2.n||d.rain6.n) s+=`<br>${T('day','วันที่')} ${d.day}: ${T('temp.','อุณหภูมิ')} ${f(d.t2.ec)} → ${f(d.t2.ai)} (n ${d.t2.n}); ${T('rain','ฝน')} ${d.rain6.ec.caught}/${d.rain6.wet} → ${d.rain6.ai.caught}/${d.rain6.wet}, ${T('false alarms','เตือนผิด')} ${d.rain6.ec.falseAlarmPct??'–'}% → ${d.rain6.ai.falseAlarmPct??'–'}%`; }
+  else s+='<br>'+T('Not scored yet: the comparison log (aifscmp-*.csv) needs a few days of measurements; judge after 14–21 days.','ยังไม่มีผลเทียบ: ต้องมีบันทึกเปรียบเทียบ (aifscmp-*.csv) กับค่าตรวจวัดหลายวันก่อน ควรตัดสินหลัง 14–21 วัน');
+  return s; }
+function syncAifsNote(){ const n=$('aifsNote'), box=$('aifsInfo'); if(!n||!box) return; n.innerHTML=aifsNoteText(); box.hidden=!(wxAifs()&&!document.querySelector('.lyinfo')); }
+function drawAifsWx(mode){
+  ensureAifs(redrawIfLayer(mode)); if(mode==='temp') ensureT2(redrawIfLayer(mode));
+  const t=curT(), A=AIFSD; syncAifsNote();
+  if(!A){S.fieldInfo=T('AIFS ENS: loading…','AIFS ENS: กำลังโหลด…'); return;}
+  if(t==null||t<=A.times[0]&&mode==='rain'||t<A.times[0]||t>A.times[A.times.length-1]){S.fieldInfo=T('AIFS ENS has no forecast for this hour (its run covers ','AIFS ENS ไม่มีพยากรณ์สำหรับชั่วโมงนี้ (รอบนี้ครอบคลุม ')+fmtT(A.times[0])+' – '+fmtT(A.times[A.times.length-1])+')'; return;}
+  const R=regionShape(), B=REGIONS.msea.bbox; let so=B[1], w=B[0], n=B[3], e=B[2];
+  if(R){so=Math.max(so,R.bbox[1]-.2); w=Math.max(w,R.bbox[0]-.2); n=Math.min(n,R.bbox[3]+.2); e=Math.min(e,R.bbox[2]+.2);}
+  const facKey=String(new Date(t+7*3600e3).getUTCMonth()+1).padStart(2,'0'); if(mode==='rain'&&!RFAC[facKey]) ensureRainFac(redrawIfLayer('rain'),[facKey]);
+  const fine=mode==='rain'?!!RFAC[facKey]:!!T2D?.dem; let cell=fine?0.025:0.1; while(((e-w)/cell)*((n-so)/cell)>(fine?650000:60000)) cell*=1.25;
+  const fx=Math.ceil((e-w)/cell), fy=Math.ceil((n-so)/cell), F=new Float32Array(fx*fy);
+  for(let y=0;y<fy;y++) for(let x=0;x<fx;x++){ const la=so+(y+.5)*cell, lo=w+(x+.5)*cell, v=mode==='rain'?aiRainAt(la,lo,t):aiT2At(la,lo,t); F[y*fx+x]=v==null?NaN:v; }
+  S.fine={F,w,so,nx:fx,ny:fy,cell,fc:null};
+  S.fieldInfo=mode==='rain'?T(`AIFS ENS rain (test): mean of ${A.members} members over the 6 h holding this hour, mm/h, × the CHELSA rain pattern, drawn at ${cell.toFixed(3)}°.`,`ฝน AIFS ENS (ทดลอง): ค่าเฉลี่ย ${A.members} สมาชิกในช่วง 6 ชม. ที่มีชั่วโมงนี้ มม./ชม. × รูปแบบฝน CHELSA แสดงที่ ${cell.toFixed(3)}°`)
+    :T(`AIFS ENS temperature at 2 m (test): mean of ${A.members} members, brought to the 0.025° terrain${A.corr?' with its own station corrections':''}, drawn at ${cell.toFixed(3)}°.`,`อุณหภูมิ 2 ม. AIFS ENS (ทดลอง): ค่าเฉลี่ย ${A.members} สมาชิก ปรับตามภูมิประเทศ 0.025°${A.corr?' และค่าปรับจากสถานีของ AIFS เอง':''} แสดงที่ ${cell.toFixed(3)}°`);
+  gridLayer=L.layerGroup().addTo(map);
+  showField(v=>{ if(mode==='temp'){const rgb=tempRGB(v); return [rgb[0],rgb[1],rgb[2],150];} const c=wxColor(mode,v); if(!c) return null; const rgb=hexRGB(c); return [rgb[0],rgb[1],rgb[2],150];},[so,w,n,e]);
+}
 // observed rain (0.1°, hourly; scripts/pardig.mjs obsRain: Google DeepMind PARDIG where it has the hour, JAXA GSMaP for the newest
 // hours and as the fallback; src per hour 'pardig' | 'nrt' | 'now'): the last 24 h, drawn instead of the ECMWF forecast
 // for hours already observed; loaded only for the rain layer
@@ -3946,6 +4004,7 @@ const compass=d=>{const n=LANG==='th'?['เหนือ','ตะวันออ�
 function wxText(w){ if(!w) return ''; const sp=Math.hypot(w.u10,w.v10);
   return `${T('Temp.','อุณหภูมิ')} ${w.t2!=null?w.t2.toFixed(1):'–'} °C${w.rh!=null?` · ${T('RH','ความชื้น')} ${Math.round(w.rh)}%`:''} · ${T('wind','ลม')} ${sp.toFixed(1)} m/s ${T('from','จาก')} ${compass(windFrom(w.u10,w.v10))} · ${T('rain','ฝน')} ${w.pr>=0.05?w.pr.toFixed(1)+' mm/h':T('none','ไม่มี')}`; }
 function drawWx(){
+  if(wxAifs()&&(layerMode()==='rain'||layerMode()==='temp')) return drawAifsWx(layerMode());
   const mode=layerMode(); if(!MET){S.fieldInfo=T('Weather data not loaded.','ยังไม่ได้โหลดข้อมูลอากาศ'); return;}
   const t=curT(); if(t==null||t<MET.times[0]||t>MET.times[MET.times.length-1]){S.fieldInfo=T('No weather forecast for this hour.','ไม่มีพยากรณ์อากาศสำหรับชั่วโมงนี้'); return;}
   const R=regionShape(), B=REGIONS.msea.bbox; let so=B[1], w=B[0], n=B[3], e=B[2];
@@ -6423,6 +6482,7 @@ for(const el of document.querySelectorAll('input[name=layer]')) el.addEventListe
   if(longTimeline()!==!!S.tlLong){ S.keepSel=true; setTimeline(); }   // to or from a smoke-run layer: its time bar is shorter
   redrawTime();});
 syncLegendToLayer();
+$('wxSrc')?.addEventListener('change',()=>{ syncAifsNote(); redrawTime(); });   // AIFS ENS (test) for the rain and temperature layers
 // redesigned page: the long explanation of a layer behind an (i) button beside its name (.lyinfo, data-info = the legend block
 // whose .note holds the text, kept hidden there so the language switch still updates it). Hover or focus shows it on computers,
 // a tap toggles it on phones; Escape, a tap elsewhere or scrolling the panel closes it. No buttons (classic page): nothing happens.

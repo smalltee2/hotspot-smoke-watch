@@ -86,6 +86,10 @@ See `README.md` for the method and data sources.
   true for both other models, `MODEL`/`MNAME` say which). State `geosState`, logs `data/history/geos/`, page files `data/geos/`. Like
   SILAM, it stays off the public page until its logged scores are at least as good as CAMS. The developer page's long-range table
   (`scripts/longrange.mjs`) shows CAMS days 1–5, SILAM, GEOS-FP and the ensemble outlook side by side; none of it is checked yet.
+- AIFS ENS (ECMWF machine-learning ensemble, owner 3 Dec 2026) is a weather test on the developer page only: `scripts/aifs_ens.py` reads
+  all members of the 00 UTC run once a day, `scripts/aifs.mjs` downscales it as the current weather (no weather ML, no rain blend: they
+  are fitted on IFS), `aifscmp-*.csv` logs both at the stations and `scripts/aifs_score.mjs` scores them. It stays off the pipeline's
+  weather (smoke model, fits, gates) and the public page until the logged scores show it is at least as good; any switch goes to the owner.
 - "CAMS 5 days" (developer page, test; owner 3 Dec 2026): the CAMS run writes `data/cams5/latest.json` (the main data set continued over
   `state.cams.ext`, corrected with the same filters) and a `cams5` entry in latest.json; the page treats it as one more data set
   (`ALTINFO`, `wantAlt`). The public page keeps the 4-day horizon (`CFG.camsPubDays`) until the days-4–5 shadow test is judged.

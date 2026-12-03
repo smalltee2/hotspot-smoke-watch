@@ -32,6 +32,8 @@ import { downscaleT2, packDEM, T2CFG, t2SeaLevel, t2Bin, t2Down } from './t2down
 import { buildLandcover, landcoverAt, packLandcover, unpackLandcover } from './landcover.mjs';
 import { loadModel } from './model.mjs';
 import { loadEcpr, ecprAt, logCols } from './ecpr.mjs';
+import { AIFS, loadAifsRuns, aifsMet, aifsAt, aifsBlockAt, CMP_HEADER as AIFS_CMP_HEADER } from './aifs.mjs';
+import { scoreAifs } from './aifs_score.mjs';
 import { assimilateFires, assimSummary } from './assim.mjs';
 import { LOWCOST, scaleLowcost, updateDaily, lowcostQC } from './lowcost.mjs';
 import { loadDataset, dailyLearn, mlCorrection, mlActive, FEAT_COLS, storeDay, loadSeasonRows, MLCFG, setHindcastModel } from './ml.mjs';
@@ -773,7 +775,7 @@ async function main() {
   globalThis.TIMER('t2+wxml');
   // 3b'. 2-m temperature downscaled to 0.025° (live forecast only; scripts/t2down.mjs): terrain lapse-rate correction on a 0.025° DEM
   //      plus the Air4Thai stations' residuals kriged (24-h mean kept, latest anomaly faded with lead). The page assembles the field.
-  let t2Info = null;
+  let t2Info = null, aifsInfo = null;
   if (met && !late('t2 downscaling and weather ML')) try {
     let dem25 = await readJSON(path.join(DATA, 'static', 'elev025.json'), null);
     const key25 = `${CFG.bbox.join(',')}|${T2CFG.demStep}`;
@@ -886,6 +888,41 @@ async function main() {
       }
       if (!wxmlInfo) wxmlInfo = { file: null, active: { t2: onT, pr: onP }, weights: { t2: state.wxml.t2.weights || null, pr: state.wxml.pr.weights || null } };
     } catch (e) { log(`weather forecast log / ML failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=weather ML::${e.message}`); }
+    // AIFS ENS beside the current weather (developer page, TEST, owner 3 Dec 2026; scripts/aifs.mjs, extracts of scripts/aifs_ens.py):
+    // the same downscaling (terrain on the DEM + its own station residuals; rain × CHELSA), no weather ML, no rain blend. Once per AIFS
+    // run both forecasts are logged at the Air4Thai stations (aifscmp-*.csv), and once a day both are scored (scripts/aifs_score.mjs).
+    if (!SIL) try {
+      const runs = await loadAifsRuns(path.join(DATA, 'history'), now), R = runs[0];
+      if (R && R.run > now - AIFS.maxAgeH * HOUR) {
+        const Mai = aifsMet(runs, now - (T2CFG.windowH + 2) * HOUR, R.times[R.times.length - 1]);
+        const rAi = Mai ? downscaleT2(Mai, demV, obsT, now, { sampleMet, sampleGrid, log: m => log('AIFS ENS ' + m) }) : null;
+        if (rAi?.file) await writeJSON(path.join(DATA, 'aifs-t2corr.json'), rAi.file); else await fs.rm(path.join(DATA, 'aifs-t2corr.json'), { force: true });
+        state.aifs ||= {};
+        if (state.aifs.logged !== R.run) {
+          const ECPR = await loadEcpr(path.join(DATA, 'ecmwf-pr.json')), tI = Math.floor(now / HOUR) * HOUR, rows = [], met1 = met.times[met.times.length - 1];
+          const iso = t => new Date(t).toISOString().slice(0, 13) + ':00Z', f2 = v => (v == null || !Number.isFinite(v) ? '' : +v.toFixed(2));
+          for (const V of R.times) { if (V <= tI || V > tI + AIFS.maxLeadH * HOUR) continue; const tm = V - T2CFG.obsOffsetMs;
+            for (const s of a4tSt) {
+              const ec = tm <= met1 ? t2Down(met, demV, r?.file || null, s.lat, s.lon, tm, sampleGrid, V) : null, ai = Mai ? t2Down(Mai, demV, rAi?.file || null, s.lat, s.lon, tm, sampleGrid, V) : null;
+              let pe = 0, ne = 0;   // the page's rain of the 6 h ending V (ECMWF open data, else the met rain; × CHELSA)
+              for (let h = 0; h < 6; h++) { const t = V - h * HOUR, e = ecprAt(ECPR, s.lat, s.lon, t), v = e !== undefined ? e : t <= met1 ? sampleMet(met, s.lat, s.lon, t)?.pr : null;
+                if (v != null && Number.isFinite(v)) { pe += v > 0 ? v * await rainFactor(DATA, s.lat, s.lon, t) : 0; ne++; } }
+              const pa = aifsBlockAt(R, 'pr', s.lat, s.lon, V), m = V <= met1 ? sampleMet(met, s.lat, s.lon, V) : null;
+              rows.push([iso(tI), iso(R.run), iso(V), (V - tI) / HOUR, s.id, Math.round(sampleGrid(demV, s.lat, s.lon) ?? 0), f2(ec?.down), f2(ec?.terrain), f2(aifsAt(R, 't2', s.lat, s.lon, tm)),
+                f2(ai?.terrain), f2(ai?.down), f2(aifsAt(R, 't2sd', s.lat, s.lon, tm)), ne === 6 ? f2(pe / 6) : '', pa == null ? '' : f2(pa > 0 ? pa * await rainFactor(DATA, s.lat, s.lon, V) : 0),
+                f2(aifsBlockAt(R, 'p1', s.lat, s.lon, V)), m ? f2(Math.hypot(m.u10, m.v10)) : '', f2(aifsAt(R, 'ws10', s.lat, s.lon, V))]); } }
+          const cf = path.join(DATA, 'history', new Date(R.run).toISOString().slice(0, 7), `aifscmp-${new Date(R.run).toISOString().slice(0, 13).replace(/[-T]/g, '')}.csv`);
+          if (rows.length && await fs.access(cf).then(() => false, () => true)) { await appendCSV(cf, AIFS_CMP_HEADER, rows); log(`AIFS ENS comparison log ${path.basename(cf)}: ${rows.length} rows`); }
+          state.aifs.logged = R.run;
+        }
+        if (state.aifs.scored !== thaiDate(now)) { const S = await scoreAifs(path.join(DATA, 'history'), { now }); await writeJSON(path.join(DATA, 'aifs-score.json'), S); state.aifs.scored = thaiDate(now);
+          state.aifs.score = S.byDay.slice(0, 5); log(`AIFS ENS vs current weather scored: ${S.runs} runs, ${S.byDay.reduce((a, d) => a + d.t2.n, 0)} temperature pairs`); }
+        aifsInfo = { file: 'data/aifs-ens.json', run: R.run, members: R.members, t1: R.times[R.times.length - 1], oro: !!R.oro, lapse: T2CFG.lapse, efoldH: T2CFG.efoldH,
+          corr: rAi?.file ? 'data/aifs-t2corr.json' : null, tA: rAi?.file?.tA ?? null, cv: rAi?.cv ? { ecmwf: rAi.cv.ecmwf, terrain: rAi.cv.terrain, stations: rAi.cv.stations, n: rAi.cv.n } : null,
+          cvCurrent: r?.cv ? { ecmwf: r.cv.ecmwf, terrain: r.cv.terrain, stations: r.cv.stations, n: r.cv.n } : null, score: state.aifs.score || null };
+        log(`AIFS ENS (developer page): run ${new Date(R.run).toISOString().slice(0, 13)}Z, ${R.members} members, orography ${R.oro ? 'yes' : 'no'}, station correction ${rAi?.file ? 'on' : 'off'}`);
+      }
+    } catch (e) { log(`AIFS ENS (developer page) failed: ${e.message}`); }
     t2Info = { wxml: wxmlInfo, dem: 'data/static/elev025.json', demKey: key25, lapse: T2CFG.lapse, efoldH: T2CFG.efoldH, corr: r?.file ? 'data/t2-corr.json' : null, tA: r?.file?.tA ?? null, cv: r?.cv ?? null, score24: (state.t2score || []).slice(-14) };
   } catch (e) { log(`t2 downscaling failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=t2 downscaling::${e.message}`); }
 
@@ -1373,6 +1410,7 @@ async function main() {
     rk, rkA, assim: assimSummary(assim), ml: state.ml ? { active: mlOn, weights: state.ml.weights, lastDay: state.ml.lastDay, experts: Object.keys(state.ml.models || {}).concat(season ? ['season'] : []), last: mlRec, field: mlField,
       v2: state.ml2?.weights ? { published: use2, weights: state.ml2.weights, check: state.ml2.check || null } : null } : null, dem: dem ? { file: 'data/static/elev.json', step: dem.step, source: dem.source } : null,
     t2down: t2Info,
+    aifs: aifsInfo,
     rainObs: rainInfo,
     met: met ? { file: 'data/met-web.json', model: met.model, fetched: met.fetched, grids: met.grids.map(g => ({ step: g.step, bbox: [g.lon0, g.lat0, g.lon0 + (g.nx - 1) * g.step, g.lat0 + (g.ny - 1) * g.step] })) } : null,
     metTraj: met && met.grids.every(g => g.up) ? { file: 'data/met-traj.json', fetched: met.fetched } : null,

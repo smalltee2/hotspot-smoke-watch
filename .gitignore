@@ -16,3 +16,6 @@ data/longrange.json
 data/silam/
 data/geos/
 data/cams5/
+data/aifs-ens.json
+data/aifs-t2corr.json
+data/aifs-score.json

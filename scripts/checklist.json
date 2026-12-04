@@ -1,0 +1,440 @@
+{
+ "about": "The parts of the system (owner, 4 Dec 2026). scripts/health.mjs checks them at the end of every hourly run; the daily check reads this list, and scripts/checklist.test.mjs fails when a script or a workflow step is in no part. A new part is not finished until it has its line here. Fields: step = part of the name of its step in update.yml; file + maxAgeH = a file the run must have written within that many hours; runlog = a line the CAMS run must have logged (data/runlog.json); known = an outage already reported (shown, not warned every hour).",
+ "parts": [
+  {
+   "id": "state",
+   "what": "working state restored from the last run and saved for the next",
+   "code": [],
+   "step": "Restore working state from the last run"
+  },
+  {
+   "id": "state-save",
+   "what": "working state saved",
+   "code": [],
+   "step": "Save working state for the next run"
+  },
+  {
+   "id": "history-restore",
+   "what": "forecast history and ML training store restored",
+   "code": [],
+   "step": "Restore forecast history"
+  },
+  {
+   "id": "stations",
+   "what": "station list and measurements: OpenAQ, Air4Thai (hourly, Bangkok, live feed)",
+   "code": [
+    "scripts/update.mjs",
+    "scripts/stationlist.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "file": "data/latest.json",
+   "maxAgeH": 2,
+   "runlog": "^OpenAQ latest.*: [1-9]\\d* stations"
+  },
+  {
+   "id": "a4t",
+   "what": "Air4Thai hourly measurements",
+   "code": [
+    "scripts/update.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^Air4Thai hourly: [1-9]\\d*/\\d+ stations"
+  },
+  {
+   "id": "obsqc",
+   "what": "measurement checks: spikes, neighbours, stuck sensors, low-cost sensors",
+   "code": [
+    "scripts/obsqc.mjs",
+    "scripts/lowcost.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^neighbour spike check:"
+  },
+  {
+   "id": "met",
+   "what": "weather: ECMWF IFS (Open-Meteo), page copies met-web and met-traj",
+   "code": [
+    "scripts/met.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "file": "data/met-web.json",
+   "maxAgeH": 2,
+   "runlog": "^met-web: \\d+ h"
+  },
+  {
+   "id": "radar",
+   "what": "rain radar frames, scoring against gauges, nowcast",
+   "code": [
+    "scripts/radar.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^radar: \\d+ frames listed"
+  },
+  {
+   "id": "gauges",
+   "what": "ThaiWater rain gauges",
+   "code": [
+    "scripts/thaiwater.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^ThaiWater rain: [1-9]\\d* stations listed"
+  },
+  {
+   "id": "gsmap-key",
+   "what": "GSMaP server access",
+   "code": [],
+   "step": "GSMaP server access"
+  },
+  {
+   "id": "gsmap",
+   "what": "observed satellite rain: JAXA GSMaP",
+   "code": [
+    "scripts/gsmap.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^GSMaP: (?!0 NRT \\+ 0 NOW)\\d+ NRT",
+   "known": "JAXA server refuses connections since 18 Nov 2026 (JAXA incident); the page runs on PARDIG"
+  },
+  {
+   "id": "pardig",
+   "what": "observed satellite rain: PARDIG, and the daily comparison with GSMaP",
+   "code": [
+    "scripts/pardig.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "file": "data/rain-obs.json",
+   "maxAgeH": 2,
+   "runlog": "^PARDIG: \\d+ frames read"
+  },
+  {
+   "id": "t2",
+   "what": "temperature downscaling",
+   "code": [
+    "scripts/t2down.mjs",
+    "scripts/dem.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "file": "data/t2-corr.json",
+   "maxAgeH": 2,
+   "runlog": "^t2 downscaling: [1-9]\\d* stations"
+  },
+  {
+   "id": "wxml",
+   "what": "weather ML: temperature, rain, humidity and wind candidates",
+   "code": [
+    "scripts/mlwx.mjs",
+    "scripts/mlcore.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^weather ML field:"
+  },
+  {
+   "id": "aifs",
+   "what": "AIFS ENS weather (test): extraction, the same chain as IFS, scores",
+   "code": [
+    "scripts/aifs_ens.py",
+    "scripts/aifs.mjs",
+    "scripts/aifs_score.mjs"
+   ],
+   "step": "ECMWF AIFS ENS, test",
+   "file": "data/aifs-ens.json",
+   "maxAgeH": 2,
+   "runlog": "^AIFS ENS \\(developer page\\): run"
+  },
+  {
+   "id": "fires",
+   "what": "FIRMS hotspots and land cover",
+   "code": [
+    "scripts/landcover.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^FIRMS VIIRS_NOAA2[01]_NRT: \\d+"
+  },
+  {
+   "id": "assim",
+   "what": "fire smoke model and fire-emission assimilation (CAMS run)",
+   "code": [
+    "scripts/assim.mjs",
+    "scripts/model.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^(fire assimilation:|fire model at the monitors)"
+  },
+  {
+   "id": "kalman",
+   "what": "Kalman bias filters and station forecasts",
+   "code": [
+    "scripts/update.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^Kalman updated at \\d+ stations"
+  },
+  {
+   "id": "ml",
+   "what": "PM2.5 corrections v1 and v2, hindcast expert, station climatology inputs",
+   "code": [
+    "scripts/ml.mjs",
+    "scripts/ml2.mjs",
+    "scripts/hindcast.mjs",
+    "scripts/climatology.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "file": "data/ml-field.json",
+   "maxAgeH": 2,
+   "runlog": "^ML correction applied at [1-9]\\d* hourly stations"
+  },
+  {
+   "id": "pmnow",
+   "what": "PM2.5 nowcast, diurnal shape correction, climatology blend",
+   "code": [
+    "scripts/pmnow.mjs",
+    "scripts/diurnal.mjs",
+    "scripts/climblend.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^PM2.5 nowcast \\(1.6 h\\):"
+  },
+  {
+   "id": "rk",
+   "what": "map correction (residual kriging)",
+   "code": [
+    "scripts/rk.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^RK: [1-9]\\d* inputs"
+  },
+  {
+   "id": "pmmean",
+   "what": "daily, weekly and monthly mean maps",
+   "code": [
+    "scripts/pmmean.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^daily / weekly / monthly mean maps:"
+  },
+  {
+   "id": "iqair",
+   "what": "IQAir city comparison",
+   "code": [
+    "scripts/iqair.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^IQAir: [1-9]\\d* of \\d+ cities read"
+  },
+  {
+   "id": "cams5",
+   "what": "CAMS 5 days (test)",
+   "code": [
+    "scripts/update.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "file": "data/cams5/latest.json",
+   "maxAgeH": 2
+  },
+  {
+   "id": "verify",
+   "what": "verification of past forecasts",
+   "code": [
+    "scripts/verify.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "file": "data/verify.json",
+   "maxAgeH": 2
+  },
+  {
+   "id": "done",
+   "what": "the CAMS run finished",
+   "code": [
+    "scripts/update.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "file": "data/runlog.json",
+   "maxAgeH": 1,
+   "runlog": "^done: [1-9]\\d* stations"
+  },
+  {
+   "id": "silam",
+   "what": "SILAM: extraction and the same chain",
+   "code": [
+    "scripts/silam.py",
+    "scripts/silam.mjs",
+    "scripts/silam_chain.mjs"
+   ],
+   "step": "SILAM forecast (FMI open data",
+   "file": "data/silam/latest.json",
+   "maxAgeH": 2
+  },
+  {
+   "id": "silam-chain",
+   "what": "SILAM chain step",
+   "code": [
+    "scripts/silam_chain.mjs"
+   ],
+   "step": "SILAM through the same chain"
+  },
+  {
+   "id": "geos",
+   "what": "GEOS-FP (test): extraction and the same chain",
+   "code": [
+    "scripts/geosfp.mjs",
+    "scripts/silam_chain.mjs"
+   ],
+   "step": "GEOS-FP forecast, test",
+   "file": "data/geos/latest.json",
+   "maxAgeH": 2
+  },
+  {
+   "id": "geos-chain",
+   "what": "GEOS-FP chain step",
+   "code": [
+    "scripts/silam_chain.mjs"
+   ],
+   "step": "GEOS-FP through the same chain"
+  },
+  {
+   "id": "ecpr",
+   "what": "ECMWF open-data rain of the page",
+   "code": [
+    "scripts/ecmwf_pr.py",
+    "scripts/ecpr.mjs"
+   ],
+   "step": "ECMWF rain at 0.25",
+   "file": "data/ecmwf-pr.json",
+   "maxAgeH": 2
+  },
+  {
+   "id": "longlead",
+   "what": "long-lead correction, shadow test",
+   "code": [
+    "scripts/longlead.mjs"
+   ],
+   "step": "Long-lead correction, shadow test"
+  },
+  {
+   "id": "ensoutlook",
+   "what": "two-week stagnation outlook, shadow test",
+   "code": [
+    "scripts/ensoutlook.mjs"
+   ],
+   "step": "Two-week stagnation outlook"
+  },
+  {
+   "id": "longrange",
+   "what": "long-range table of the developer page",
+   "code": [
+    "scripts/longrange.mjs"
+   ],
+   "step": "Long-range table of the developer page",
+   "file": "data/longrange.json",
+   "maxAgeH": 2
+  },
+  {
+   "id": "perf",
+   "what": "performance page data",
+   "code": [
+    "scripts/perf.mjs",
+    "scripts/warnscore.mjs"
+   ],
+   "step": "Model performance (perf.html",
+   "file": "data/perf.json",
+   "maxAgeH": 4
+  },
+  {
+   "id": "accuracy",
+   "what": "public accuracy summary, and the same for SILAM and GEOS-FP",
+   "code": [
+    "scripts/accuracy.mjs"
+   ],
+   "step": "Public accuracy summary",
+   "file": "data/accuracy.json",
+   "maxAgeH": 2
+  },
+  {
+   "id": "accuracy-silam",
+   "what": "accuracy of SILAM on the same station-hours",
+   "code": [
+    "scripts/accuracy.mjs"
+   ],
+   "file": "data/silam/accuracy.json",
+   "maxAgeH": 2
+  },
+  {
+   "id": "accuracy-geos",
+   "what": "accuracy of GEOS-FP on the same station-hours",
+   "code": [
+    "scripts/accuracy.mjs"
+   ],
+   "file": "data/geos/accuracy.json",
+   "maxAgeH": 2
+  },
+  {
+   "id": "health",
+   "what": "this check",
+   "code": [
+    "scripts/health.mjs"
+   ],
+   "step": "System health"
+  },
+  {
+   "id": "history-save",
+   "what": "static files and forecast history committed",
+   "code": [],
+   "step": "Commit static files (main) and forecast history"
+  },
+  {
+   "id": "mltrain-save",
+   "what": "ML training store saved",
+   "code": [],
+   "step": "Save ML training store"
+  },
+  {
+   "id": "site",
+   "what": "site built: pages, redesign, glass menu, service worker",
+   "code": [
+    "scripts/build_modern.mjs",
+    "scripts/lockpage.mjs",
+    "glass/boot.mjs",
+    "glass/nav.mjs",
+    "glass/water.mjs"
+   ],
+   "step": "Build site"
+  },
+  {
+   "id": "deploy",
+   "what": "Cloudflare Pages deploy",
+   "code": [],
+   "step": "Deploy to Cloudflare Pages"
+  },
+  {
+   "id": "push",
+   "what": "PM2.5 alerts on the phone",
+   "code": [
+    "scripts/push.mjs"
+   ],
+   "step": "PM2.5 alerts (Web Push)"
+  },
+  {
+   "id": "chat",
+   "what": "Ask SEA-HAF: classifier in the page (trained by its own weekly workflow)",
+   "code": [
+    "scripts/chatml.mjs"
+   ]
+  }
+ ],
+ "notInTheRun": {
+  "scripts/chat_augment.mjs": "chat-train.yml",
+  "scripts/chat_data.mjs": "chat-train.yml",
+  "scripts/chat_learn.mjs": "chat-train.yml",
+  "scripts/chat_llm_label.mjs": "the admin's own computer",
+  "scripts/chat_massive.mjs": "chat-train.yml",
+  "scripts/chat_train.mjs": "chat-train.yml",
+  "scripts/admin_bounds.mjs": "static map data, run by hand",
+  "scripts/province_bounds.mjs": "static map data, run by hand",
+  "scripts/emis_grid.py": "emission-grid.yml",
+  "scripts/pop_grid.py": "population-grid.yml",
+  "scripts/prclim.py": "prclim.yml",
+  "scripts/fit_clim_blend.mjs": "fit, run by a scheduled task",
+  "scripts/fit_rain_blend.py": "fit, run monthly by a scheduled task",
+  "scripts/hindcast_train.mjs": "trained once"
+ }
+}

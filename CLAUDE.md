@@ -56,6 +56,11 @@ See `README.md` for the method and data sources.
 - Argue on science (owner, 4 Dec 2026): the owner's suggestions are not orders to carry out whatever they say. Where one conflicts
   with science or with facts that can be checked, say so first, with the evidence, and discuss it; it need not be done as said.
   The owner decides after hearing the argument.
+- The whole system is what is in the repository today (owner, 4 Dec 2026), not a list written in an instruction. Its parts are
+  listed in `scripts/checklist.json`: what each is, its code, its workflow step, and what a healthy run leaves (a file, a log line).
+  `scripts/health.mjs` checks them at the end of every hourly run (one warning, `data/health.json`); the daily check reads the same
+  list and looks for parts missing from it. A new part is not finished until its line is in the checklist, in the same PR
+  (`scripts/checklist.test.mjs` fails when a script or a workflow step is in no part). An outage already reported goes in `known`.
 - Fix without asking (owner, 29 Nov 2026): what does not change the forecast system or the core of the pipeline (bugs in logging,
   checks of the logs, fit and analysis scripts, docs, comments, page texts and layout, tests, workflow upkeep) is decided on
   scientific grounds and fixed directly (PR, merge, check the next run), then reported. Changes to the forecast or a correction

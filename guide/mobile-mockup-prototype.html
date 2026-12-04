@@ -378,11 +378,21 @@
                   </button>
                 </div>
 
-                <!-- Compact Legend Pill (Top-Left below search, never blocks anything) -->
-                <div class="absolute top-15 left-3 z-20 m-glass rounded-full px-2.5 py-1 flex items-center gap-1.5 text-xs shadow-sm" style="top:58px">
-                  <span class="font-semibold">PM₂.₅</span>
-                  <span class="w-16 h-2 rounded-full" style="background:linear-gradient(90deg,#0ea5e9,#22c55e,#eab308,#f97316,#dc2626)"></span>
-                  <span class="m-muted">0–150+</span>
+                <!-- Full-Width PM2.5 Legend Bar with numbers underneath -->
+                <div class="absolute left-3 right-3 z-20 m-glass rounded-2xl px-3 py-2 shadow-sm space-y-1" style="top:58px">
+                  <div class="flex items-center justify-between text-[11px] leading-none">
+                    <span class="font-bold">PM₂.₅ (µg/m³)</span>
+                    <span class="m-muted">เกณฑ์คุณภาพอากาศไทย</span>
+                  </div>
+                  <div class="w-full h-2.5 rounded-full" style="background:linear-gradient(90deg,#0ea5e9 0%,#0ea5e9 18%,#22c55e 36%,#eab308 54%,#f97316 74%,#dc2626 90%,#7f1d1d 100%)"></div>
+                  <div class="flex items-center justify-between text-[11px] font-semibold tabular-nums leading-none m-muted">
+                    <span>0</span>
+                    <span>15</span>
+                    <span>25</span>
+                    <span class="text-orange-600 font-bold">37.5</span>
+                    <span>75</span>
+                    <span>150+</span>
+                  </div>
                 </div>
 
                 <!-- Selected Map Pin Mini-Card (shows when user taps a province pin) -->

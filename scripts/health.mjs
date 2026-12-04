@@ -3,7 +3,9 @@
 // written within maxAgeH hours, and/or a line in the CAMS run's log (data/runlog.json). Writes data/health.json (published with
 // the site) and one warning naming the parts that are not healthy; a part with a `known` outage is listed but not warned about
 // every hour. It never fails the run and changes nothing in the forecast.
-// Run: node scripts/health.mjs   (after the accuracy step)
+// `node scripts/health.mjs steps` is the last step of the run: it reads how every step ended (STEPS = the workflow's steps context)
+// and warns about the parts whose step did not end in success, also the steps that may fail without failing the run.
+// Run: node scripts/health.mjs   (after the accuracy step)   ·   node scripts/health.mjs steps   (last step)
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -15,7 +17,24 @@ export function checkPart(p, files, lines, now) {
   return { id: p.id, what: p.what, checked: !!(p.file || p.runlog), ok: !why.length, ...(why.length ? { why: why.join('; ') } : {}), ...(p.known ? { known: p.known } : {}) };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+/** end of the run: parts whose step did not end in success; steps = the workflow's `steps` context ({ id: { outcome } }) */
+export function checkSteps(parts, steps, self = 'healthend') {
+  const seen = new Set(), out = [];
+  for (const p of parts) { if (!p.stepId || p.stepId === self || seen.has(p.stepId)) continue; seen.add(p.stepId);
+    const o = steps[p.stepId]?.outcome || 'did not run'; if (o !== 'success') out.push({ stepId: p.stepId, outcome: o, parts: parts.filter(q => q.stepId === p.stepId).map(q => q.id) }); }
+  return out;
+}
+
+if (import.meta.url === `file://${process.argv[1]}` && process.argv[2] === 'steps') {
+  try {
+    const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+    const list = JSON.parse(await fs.readFile(path.join(ROOT, 'scripts', 'checklist.json'), 'utf8')), steps = JSON.parse(process.env.STEPS || '{}');
+    const bad = checkSteps(list.parts, steps), n = new Set(list.parts.filter(p => p.stepId && p.stepId !== 'healthend').map(p => p.stepId)).size;
+    for (const b of bad) console.log(`BAD  step ${b.stepId}: ${b.outcome} (parts: ${b.parts.join(', ')})`);
+    console.log(`health, end of run: ${n - bad.length} of ${n} steps ended in success${bad.length ? `; not: ${bad.map(b => `${b.stepId} ${b.outcome}`).join(', ')}` : ''}`);
+    if (bad.length && process.env.GITHUB_ACTIONS) console.log(`::warning title=System health::${bad.length} step(s) did not end in success: ${bad.map(b => `${b.stepId} ${b.outcome} (${b.parts.join(', ')})`).join('; ')}`);
+  } catch (e) { console.log(`::warning title=System health::the end-of-run check itself failed: ${e.message}`); }
+} else if (import.meta.url === `file://${process.argv[1]}`) {
   const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), now = Date.now();
   try {
     const list = JSON.parse(await fs.readFile(path.join(ROOT, 'scripts', 'checklist.json'), 'utf8'));

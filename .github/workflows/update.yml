@@ -31,6 +31,7 @@ jobs:
           node-version: '22'
 
       - name: Restore working state from the last run
+        id: state
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -72,6 +73,7 @@ jobs:
           restore mltrain data/mltrain
 
       - name: GSMaP server access (sftp; server key pinned to the fingerprint seen on first connect)
+        id: gsmapkey
         env:
           GSMAP_USER: ${{ secrets.GSMAP_USER }}
         run: |
@@ -87,24 +89,28 @@ jobs:
           rm -f kh khall
 
       - name: SILAM forecast (FMI open data, NetCDF-4 read in Python; a new run about once a day, kept on the history branch)
+        id: silamx
         if: steps.restore.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 6
         run: python3 scripts/silam.py
 
       - name: GEOS-FP forecast, test (NASA GMAO, public OPeNDAP; the 10-day 00 UTC run, about once a day, kept on the history branch)
+        id: geosx
         if: steps.restore.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 6
         run: node scripts/geosfp.mjs
 
       - name: ECMWF rain at 0.25° over the whole map (ECMWF open data, GRIB2 read in Python; a new run twice a day, kept on the history branch)
+        id: ecpr
         if: steps.restore.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 5
         run: python3 scripts/ecmwf_pr.py
 
       - name: Fetch data, correct forecast, write JSON
+        id: cams
         env:
           OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
           FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
@@ -116,6 +122,7 @@ jobs:
         run: node scripts/update.mjs && node scripts/verify.mjs
 
       - name: SILAM through the same chain (second run of update.mjs with SILAM in the place of CAMS; its own state, logs and page files)
+        id: silam
         if: steps.restore.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 8
@@ -127,6 +134,7 @@ jobs:
         run: node scripts/silam_chain.mjs
 
       - name: GEOS-FP through the same chain, test (third run of update.mjs; its own state, logs and page files; developer page only)
+        id: geos
         if: steps.restore.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 8
@@ -140,6 +148,7 @@ jobs:
       # after the forecast (audit 4 Dec 2026): its long download (about 6 min once a day) can no longer cost the hour's forecast; the
       # run it extracts is used from the next run on (update.mjs writes the page file of the run it used, so the page stays consistent)
       - name: ECMWF AIFS ENS, test (machine-learning ensemble, ECMWF open data; all 51 members of the 00 UTC run to 120 h, once a day, kept on the history branch)
+        id: aifs
         if: steps.restore.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 9
@@ -148,30 +157,35 @@ jobs:
         run: python3 scripts/aifs_ens.py
 
       - name: Long-lead correction, shadow test (logged only; scripts/longlead.mjs, every 3 h when a climfc log was written)
+        id: longlead
         if: always()
         continue-on-error: true
         timeout-minutes: 3
         run: node scripts/longlead.mjs
 
       - name: Two-week stagnation outlook, shadow test (logged only; scripts/ensoutlook.mjs, ECMWF ensemble via Open-Meteo, once a day)
+        id: ensoutlook
         if: always()
         continue-on-error: true
         timeout-minutes: 4
         run: node scripts/ensoutlook.mjs
 
       - name: Long-range table of the developer page (CAMS days 1–5, SILAM, GEOS-FP, ensemble outlook per city; scripts/longrange.mjs)
+        id: longrange
         if: always()
         continue-on-error: true
         timeout-minutes: 2
         run: node scripts/longrange.mjs
 
       - name: Model performance (perf.html; recomputed every 3 h from the logs)
+        id: perf
         if: always()
         continue-on-error: true
         timeout-minutes: 5
         run: node scripts/perf.mjs
 
       - name: Public accuracy summary (accuracy.json; last 7 days at the hourly reference monitors, rebuilt every run)
+        id: accuracy
         if: always()
         continue-on-error: true
         timeout-minutes: 5
@@ -183,12 +197,14 @@ jobs:
       # every part of the system in scripts/checklist.json: did this run leave what a healthy run leaves (files, log lines)?
       # one warning names the parts that did not; data/health.json goes to the site. Never fails the run.
       - name: System health (scripts/health.mjs over scripts/checklist.json, every run)
+        id: health
         if: always()
         continue-on-error: true
         timeout-minutes: 1
         run: node scripts/health.mjs
 
       - name: Save working state for the next run
+        id: statesave
         if: always()
         uses: actions/cache/save@v6
         with:
@@ -212,6 +228,7 @@ jobs:
           key: pipeline-state-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Commit static files (main) and forecast history (branch "history", last 35 days)
+        id: histsave
         if: always() && steps.restore.outcome == 'success'
         run: |
           git config user.name "hotspot-bot"
@@ -240,6 +257,7 @@ jobs:
           fi
 
       - name: Save ML training store (branch "mltrain", last 2 years)
+        id: mlsave
         if: always() && steps.restore.outcome == 'success'
         run: |
           [ -d data/mltrain ] || exit 0
@@ -352,6 +370,7 @@ jobs:
       # the runner) to read the highest PM2.5 of the next 6 h at each subscribed 5-km cell as the page shows it, and Web Push alerts
       # go to those that reach 37.5 µg/m³. Subscriptions are in Cloudflare D1, the VAPID key in Cloudflare KV. Never stops the run.
       - name: PM2.5 alerts (Web Push)
+        id: push
         # only after a successful deploy: an alert must say what the live page says (audit 4 Dec 2026)
         if: always() && steps.build.outcome == 'success' && steps.cf.outputs.on == 'true' && steps.deploy.outcome == 'success'
         continue-on-error: true
@@ -360,3 +379,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/push.mjs _site
+
+      # the last step: how every step above ended (also those that may fail without failing the run), for the parts of
+      # scripts/checklist.json that leave no file or log line. One warning names them. Never fails the run.
+      - name: System health, end of run (step outcomes)
+        id: healthend
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: node scripts/health.mjs steps

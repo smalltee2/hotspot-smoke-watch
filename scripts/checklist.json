@@ -1,23 +1,26 @@
 {
- "about": "The parts of the system (owner, 4 Dec 2026). scripts/health.mjs checks them at the end of every hourly run; the daily check reads this list, and scripts/checklist.test.mjs fails when a script or a workflow step is in no part. A new part is not finished until it has its line here. Fields: step = part of the name of its step in update.yml; file + maxAgeH = a file the run must have written within that many hours; runlog = a line the CAMS run must have logged (data/runlog.json); known = an outage already reported (shown, not warned every hour).",
+ "about": "The parts of the system (owner, 4 Dec 2026). scripts/health.mjs checks them at the end of every hourly run; the daily check reads this list, and scripts/checklist.test.mjs fails when a script or a workflow step is in no part. A new part is not finished until it has its line here. Fields: step = part of the name of its step in update.yml; file + maxAgeH = a file the run must have written within that many hours; runlog = a line the CAMS run must have logged (data/runlog.json); known = an outage already reported (shown, not warned every hour). stepId = the id of that step: at the end of the run its outcome must be success (a step that may fail without failing the run is caught here).",
  "parts": [
   {
    "id": "state",
    "what": "working state restored from the last run and saved for the next",
    "code": [],
-   "step": "Restore working state from the last run"
+   "step": "Restore working state from the last run",
+   "stepId": "state"
   },
   {
    "id": "state-save",
    "what": "working state saved",
    "code": [],
-   "step": "Save working state for the next run"
+   "step": "Save working state for the next run",
+   "stepId": "statesave"
   },
   {
    "id": "history-restore",
    "what": "forecast history and ML training store restored",
    "code": [],
-   "step": "Restore forecast history"
+   "step": "Restore forecast history",
+   "stepId": "restore"
   },
   {
    "id": "stations",
@@ -29,7 +32,8 @@
    "step": "Fetch data, correct forecast, write JSON",
    "file": "data/latest.json",
    "maxAgeH": 2,
-   "runlog": "^OpenAQ latest.*: [1-9]\\d* stations"
+   "runlog": "^OpenAQ latest.*: [1-9]\\d* stations",
+   "stepId": "cams"
   },
   {
    "id": "a4t",
@@ -38,7 +42,8 @@
     "scripts/update.mjs"
    ],
    "step": "Fetch data, correct forecast, write JSON",
-   "runlog": "^Air4Thai hourly: [1-9]\\d*/\\d+ stations"
+   "runlog": "^Air4Thai hourly: [1-9]\\d*/\\d+ stations",
+   "stepId": "cams"
   },
   {
    "id": "obsqc",
@@ -48,7 +53,8 @@
     "scripts/lowcost.mjs"
    ],
    "step": "Fetch data, correct forecast, write JSON",
-   "runlog": "^neighbour spike check:"
+   "runlog": "^neighbour spike check:",
+   "stepId": "cams"
   },
   {
    "id": "met",
@@ -59,7 +65,8 @@
    "step": "Fetch data, correct forecast, write JSON",
    "file": "data/met-web.json",
    "maxAgeH": 2,
-   "runlog": "^met-web: \\d+ h"
+   "runlog": "^met-web: \\d+ h",
+   "stepId": "cams"
   },
   {
    "id": "radar",
@@ -68,7 +75,8 @@
     "scripts/radar.mjs"
    ],
    "step": "Fetch data, correct forecast, write JSON",
-   "runlog": "^radar: \\d+ frames listed"
+   "runlog": "^radar: \\d+ frames listed",
+   "stepId": "cams"
   },
   {
    "id": "gauges",
@@ -77,13 +85,15 @@
     "scripts/thaiwater.mjs"
    ],
    "step": "Fetch data, correct forecast, write JSON",
-   "runlog": "^ThaiWater rain: [1-9]\\d* stations listed"
+   "runlog": "^ThaiWater rain: [1-9]\\d* stations listed",
+   "stepId": "cams"
   },
   {
    "id": "gsmap-key",
    "what": "GSMaP server access",
    "code": [],
-   "step": "GSMaP server access"
+   "step": "GSMaP server access",
+   "stepId": "gsmapkey"
   },
   {
    "id": "gsmap",
@@ -93,7 +103,8 @@
    ],
    "step": "Fetch data, correct forecast, write JSON",
    "runlog": "^GSMaP: (?!0 NRT \\+ 0 NOW)\\d+ NRT",
-   "known": "JAXA server refuses connections since 18 Nov 2026 (JAXA incident); the page runs on PARDIG"
+   "known": "JAXA server refuses connections since 18 Nov 2026 (JAXA incident); the page runs on PARDIG",
+   "stepId": "cams"
   },
   {
    "id": "pardig",
@@ -104,7 +115,8 @@
    "step": "Fetch data, correct forecast, write JSON",
    "file": "data/rain-obs.json",
    "maxAgeH": 2,
-   "runlog": "^PARDIG: \\d+ frames read"
+   "runlog": "^PARDIG: \\d+ frames read",
+   "stepId": "cams"
   },
   {
    "id": "t2",
@@ -116,7 +128,8 @@
    "step": "Fetch data, correct forecast, write JSON",
    "file": "data/t2-corr.json",
    "maxAgeH": 2,
-   "runlog": "^t2 downscaling: [1-9]\\d* stations"
+   "runlog": "^t2 downscaling: [1-9]\\d* stations",
+   "stepId": "cams"
   },
   {
    "id": "wxml",
@@ -126,7 +139,8 @@
     "scripts/mlcore.mjs"
    ],
    "step": "Fetch data, correct forecast, write JSON",
-   "runlog": "^weather ML field:"
+   "runlog": "^weather ML field:",
+   "stepId": "cams"
   },
   {
    "id": "aifs",
@@ -139,7 +153,8 @@
    "step": "ECMWF AIFS ENS, test",
    "file": "data/aifs-ens.json",
    "maxAgeH": 2,
-   "runlog": "^AIFS ENS \\(developer page\\): run"
+   "runlog": "^AIFS ENS \\(developer page\\): run",
+   "stepId": "aifs"
   },
   {
    "id": "fires",
@@ -148,7 +163,8 @@
     "scripts/landcover.mjs"
    ],
    "step": "Fetch data, correct forecast, write JSON",
-   "runlog": "^FIRMS VIIRS_NOAA2[01]_NRT: \\d+"
+   "runlog": "^FIRMS VIIRS_NOAA2[01]_NRT: \\d+",
+   "stepId": "cams"
   },
   {
    "id": "assim",
@@ -158,7 +174,8 @@
     "scripts/model.mjs"
    ],
    "step": "Fetch data, correct forecast, write JSON",
-   "runlog": "^(fire assimilation:|fire model at the monitors)"
+   "runlog": "^(fire assimilation:|fire model at the monitors)",
+   "stepId": "cams"
   },
   {
    "id": "kalman",
@@ -167,7 +184,8 @@
     "scripts/update.mjs"
    ],
    "step": "Fetch data, correct forecast, write JSON",
-   "runlog": "^Kalman updated at \\d+ stations"
+   "runlog": "^Kalman updated at \\d+ stations",
+   "stepId": "cams"
   },
   {
    "id": "ml",
@@ -181,7 +199,8 @@
    "step": "Fetch data, correct forecast, write JSON",
    "file": "data/ml-field.json",
    "maxAgeH": 2,
-   "runlog": "^ML correction applied at [1-9]\\d* hourly stations"
+   "runlog": "^ML correction applied at [1-9]\\d* hourly stations",
+   "stepId": "cams"
   },
   {
    "id": "pmnow",
@@ -192,7 +211,8 @@
     "scripts/climblend.mjs"
    ],
    "step": "Fetch data, correct forecast, write JSON",
-   "runlog": "^PM2.5 nowcast \\(1.6 h\\):"
+   "runlog": "^PM2.5 nowcast \\(1.6 h\\):",
+   "stepId": "cams"
   },
   {
    "id": "rk",
@@ -201,7 +221,8 @@
     "scripts/rk.mjs"
    ],
    "step": "Fetch data, correct forecast, write JSON",
-   "runlog": "^RK: [1-9]\\d* inputs"
+   "runlog": "^RK: [1-9]\\d* inputs",
+   "stepId": "cams"
   },
   {
    "id": "pmmean",
@@ -210,7 +231,8 @@
     "scripts/pmmean.mjs"
    ],
    "step": "Fetch data, correct forecast, write JSON",
-   "runlog": "^daily / weekly / monthly mean maps:"
+   "runlog": "^daily / weekly / monthly mean maps:",
+   "stepId": "cams"
   },
   {
    "id": "iqair",
@@ -219,7 +241,8 @@
     "scripts/iqair.mjs"
    ],
    "step": "Fetch data, correct forecast, write JSON",
-   "runlog": "^IQAir: [1-9]\\d* of \\d+ cities read"
+   "runlog": "^IQAir: [1-9]\\d* of \\d+ cities read",
+   "stepId": "cams"
   },
   {
    "id": "cams5",
@@ -229,7 +252,8 @@
    ],
    "step": "Fetch data, correct forecast, write JSON",
    "file": "data/cams5/latest.json",
-   "maxAgeH": 2
+   "maxAgeH": 2,
+   "stepId": "cams"
   },
   {
    "id": "verify",
@@ -239,7 +263,8 @@
    ],
    "step": "Fetch data, correct forecast, write JSON",
    "file": "data/verify.json",
-   "maxAgeH": 2
+   "maxAgeH": 2,
+   "stepId": "cams"
   },
   {
    "id": "done",
@@ -250,7 +275,8 @@
    "step": "Fetch data, correct forecast, write JSON",
    "file": "data/runlog.json",
    "maxAgeH": 1,
-   "runlog": "^done: [1-9]\\d* stations"
+   "runlog": "^done: [1-9]\\d* stations",
+   "stepId": "cams"
   },
   {
    "id": "silam",
@@ -262,7 +288,8 @@
    ],
    "step": "SILAM forecast (FMI open data",
    "file": "data/silam/latest.json",
-   "maxAgeH": 2
+   "maxAgeH": 2,
+   "stepId": "silamx"
   },
   {
    "id": "silam-chain",
@@ -270,7 +297,8 @@
    "code": [
     "scripts/silam_chain.mjs"
    ],
-   "step": "SILAM through the same chain"
+   "step": "SILAM through the same chain",
+   "stepId": "silam"
   },
   {
    "id": "geos",
@@ -281,7 +309,8 @@
    ],
    "step": "GEOS-FP forecast, test",
    "file": "data/geos/latest.json",
-   "maxAgeH": 2
+   "maxAgeH": 2,
+   "stepId": "geosx"
   },
   {
    "id": "geos-chain",
@@ -289,7 +318,8 @@
    "code": [
     "scripts/silam_chain.mjs"
    ],
-   "step": "GEOS-FP through the same chain"
+   "step": "GEOS-FP through the same chain",
+   "stepId": "geos"
   },
   {
    "id": "ecpr",
@@ -300,7 +330,8 @@
    ],
    "step": "ECMWF rain at 0.25",
    "file": "data/ecmwf-pr.json",
-   "maxAgeH": 2
+   "maxAgeH": 2,
+   "stepId": "ecpr"
   },
   {
    "id": "longlead",
@@ -308,7 +339,8 @@
    "code": [
     "scripts/longlead.mjs"
    ],
-   "step": "Long-lead correction, shadow test"
+   "step": "Long-lead correction, shadow test",
+   "stepId": "longlead"
   },
   {
    "id": "ensoutlook",
@@ -316,7 +348,8 @@
    "code": [
     "scripts/ensoutlook.mjs"
    ],
-   "step": "Two-week stagnation outlook"
+   "step": "Two-week stagnation outlook",
+   "stepId": "ensoutlook"
   },
   {
    "id": "longrange",
@@ -326,7 +359,8 @@
    ],
    "step": "Long-range table of the developer page",
    "file": "data/longrange.json",
-   "maxAgeH": 2
+   "maxAgeH": 2,
+   "stepId": "longrange"
   },
   {
    "id": "perf",
@@ -337,7 +371,8 @@
    ],
    "step": "Model performance (perf.html",
    "file": "data/perf.json",
-   "maxAgeH": 4
+   "maxAgeH": 4,
+   "stepId": "perf"
   },
   {
    "id": "accuracy",
@@ -347,7 +382,8 @@
    ],
    "step": "Public accuracy summary",
    "file": "data/accuracy.json",
-   "maxAgeH": 2
+   "maxAgeH": 2,
+   "stepId": "accuracy"
   },
   {
    "id": "accuracy-silam",
@@ -373,19 +409,22 @@
    "code": [
     "scripts/health.mjs"
    ],
-   "step": "System health"
+   "step": "System health",
+   "stepId": "health"
   },
   {
    "id": "history-save",
    "what": "static files and forecast history committed",
    "code": [],
-   "step": "Commit static files (main) and forecast history"
+   "step": "Commit static files (main) and forecast history",
+   "stepId": "histsave"
   },
   {
    "id": "mltrain-save",
    "what": "ML training store saved",
    "code": [],
-   "step": "Save ML training store"
+   "step": "Save ML training store",
+   "stepId": "mlsave"
   },
   {
    "id": "site",
@@ -397,13 +436,15 @@
     "glass/nav.mjs",
     "glass/water.mjs"
    ],
-   "step": "Build site"
+   "step": "Build site",
+   "stepId": "build"
   },
   {
    "id": "deploy",
    "what": "Cloudflare Pages deploy",
    "code": [],
-   "step": "Deploy to Cloudflare Pages"
+   "step": "Deploy to Cloudflare Pages",
+   "stepId": "deploy"
   },
   {
    "id": "push",
@@ -411,7 +452,8 @@
    "code": [
     "scripts/push.mjs"
    ],
-   "step": "PM2.5 alerts (Web Push)"
+   "step": "PM2.5 alerts (Web Push)",
+   "stepId": "push"
   },
   {
    "id": "chat",
@@ -419,6 +461,15 @@
    "code": [
     "scripts/chatml.mjs"
    ]
+  },
+  {
+   "id": "health-end",
+   "what": "this check, at the end of the run: how every step ended",
+   "code": [
+    "scripts/health.mjs"
+   ],
+   "step": "System health, end of run",
+   "stepId": "healthend"
   }
  ],
  "notInTheRun": {

@@ -1143,7 +1143,11 @@ async function main() {
   const anyInc = !!assim?.inc, anyIncW = !!assimW?.inc, corrAWOf = new Map();   // corrAWOf: the shadow series, for the forecast log only
   // "CAMS 5 days" (developer page, test; owner 3 Dec 2026): the station series continued over the hours after the published horizon
   // (state.cams.ext), corrected with the same filters; written as data/cams5/latest.json beside the main file (section 7)
-  const X5 = !SIL && C.ext?.grid && C.ext.times.length > 1 && C.ext.times[0] === hours[hours.length - 1] ? C.ext : null;
+  // CAMS global runs 120 h from its 00 UTC run, but Open-Meteo returns the 6 days asked for (CFG.camsDays) with the hours past the run's end
+  // empty: those hours are cut here (after the last hour any grid node has a value), so the page's time bar ends where the forecast does
+  const X5 = (() => { const E = !SIL && C.ext?.grid && C.ext.times.length > 1 && C.ext.times[0] === hours[hours.length - 1] ? C.ext : null; if (!E) return null;
+    let L = 0; for (const a of E.grid) for (let q = a.length - 1; q > L; q--) if (a[q] != null) { L = q; break; }
+    return L < 1 ? null : L === E.times.length - 1 ? E : { times: E.times.slice(0, L + 1), st: E.st.map(a => a.slice(0, L + 1)), grid: E.grid.map(a => a.slice(0, L + 1)) }; })();
   const H5 = X5 ? hours.concat(X5.times.slice(1)) : null, cams5Of = new Map();
   const outStations = stations.map((s, i) => {
     // hourly (hour-ending mean) stations are compared with, and corrected on, the CAMS mean of the same hour: (C[t−1] + C[t])/2

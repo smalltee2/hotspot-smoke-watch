@@ -53,6 +53,9 @@ See `README.md` for the method and data sources.
 - High PM2.5 means above 37.5 µg/m³ (owner, 4 Dec 2026), as in the Thai PCD bands on values to 0.1: 37.5 is still yellow, orange
   starts at 37.6. Scores, gates, alerts and the page all compare with `> 37.5`; don't write `>= 37.5` in new code. Results logged
   or quoted before that date counted 37.5 itself as high.
+- Argue on science (owner, 4 Dec 2026): the owner's suggestions are not orders to carry out whatever they say. Where one conflicts
+  with science or with facts that can be checked, say so first, with the evidence, and discuss it; it need not be done as said.
+  The owner decides after hearing the argument.
 - Fix without asking (owner, 29 Nov 2026): what does not change the forecast system or the core of the pipeline (bugs in logging,
   checks of the logs, fit and analysis scripts, docs, comments, page texts and layout, tests, workflow upkeep) is decided on
   scientific grounds and fixed directly (PR, merge, check the next run), then reported. Changes to the forecast or a correction

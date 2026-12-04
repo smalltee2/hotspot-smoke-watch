@@ -4021,7 +4021,7 @@ function clickInfoHTML(lat,lon){
 // shown as a card fixed inside the map (top left; above the time bar on phones) with a pin at the place, so the map never has to pan
 // to fit it (the map is held to the region's bounds, which fights a popup's auto-pan near the region's edge)
 let CLICK=null;
-function clickCard(){ const host=(window.PHONEUI?.active()&&$('sheetPeek'))||document.querySelector('.mapwrap');   // phones: inside the bottom sheet
+function clickCard(){ const host=(window.PHONEUI?.active()&&!window.PAPP?.active()&&$('sheetPeek'))||document.querySelector('.mapwrap');   // phones: inside the bottom sheet (the public phone app: a card on the map, above the time bar)
   let el=document.getElementById('clickCard');
   if(!el){ el=document.createElement('div'); el.id='clickCard'; el.className='clickcard'; el.hidden=true; el.setAttribute('role','dialog'); el.setAttribute('aria-live','polite');
     L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }
@@ -4189,9 +4189,10 @@ window.PHONEUI=(()=>{ const grip=$('sheetGrip'), bar=$('tabbar'), aside=document
 // ---- "advanced" switch in the layer panel (redesigned page, phones): simple by default; on, it shows display options, notes and expert overlays
 { const a=$('advToggle'); if(a){ const set=v=>{ document.body.classList.toggle('adv',v); store.set('hsw.adv',v?'1':'0'); }; a.checked=store.get('hsw.adv')==='1'; set(a.checked); a.onchange=()=>set(a.checked); } }
 async function autoLocPop(){
-  if(store.get('hsw.locPop')==='off'||!navigator.geolocation||!P.data) return;
+  if((store.get('hsw.locPop')==='off'&&!window.PAPP?.active())||!navigator.geolocation||!P.data) return;   // the phone app's Home tab needs the location even with the pop-up off
   try{ const st=await navigator.permissions?.query({name:'geolocation'}); if(st&&st.state==='denied') return; }catch(e){}
-  navigator.geolocation.getCurrentPosition(pos=>openLocPop(pos.coords.latitude,pos.coords.longitude,pos.coords.accuracy),()=>{},{enableHighAccuracy:false,timeout:15000,maximumAge:10*60e3});
+  // the public phone app answers on its Home tab instead of a pop-up
+  navigator.geolocation.getCurrentPosition(pos=>window.PAPP?.active()?PAPP.located(pos.coords.latitude,pos.coords.longitude,pos.coords.accuracy):openLocPop(pos.coords.latitude,pos.coords.longitude,pos.coords.accuracy),()=>{},{enableHighAccuracy:false,timeout:15000,maximumAge:10*60e3});
 }
 // a station's newest reading that the measurement checks held back (latest.json stations[].held, from 27 Nov 2026): a sudden jump
 // (above 300 µg/m³ and 5 times the hours before, or one the neighbouring stations do not share), or a sensor stuck at zero while
@@ -5430,14 +5431,14 @@ const A2HS=(()=>{
 const TOUR=(()=>{
   const STEPS=[
     {t:()=>T('Welcome to SEA-HAF','ยินดีต้อนรับสู่ SEA-HAF'),d:()=>T('This short tour shows the main parts of the page: PM2.5 where you are, the map, the forecast hours, warnings, your places and alerts. It takes about a minute.','คำแนะนำนี้จะพาดูส่วนสำคัญของหน้าเว็บ ได้แก่ ค่าฝุ่นที่ตำแหน่งของคุณ แผนที่ การดูพยากรณ์ล่วงหน้า คำเตือน จุดของฉัน และการแจ้งเตือน ใช้เวลาราว 1 นาที')},
-    {q:['#qsHere','.locate-btn'],t:()=>T('PM2.5 at my location','ค่าฝุ่นที่ตำแหน่งของฉัน'),d:()=>T('Press here to see PM2.5 where you are now, the weather, and the forecast every 3 hours for the coming days. Allow the location when the browser asks.','กดที่นี่เพื่อดูค่าฝุ่น ณ ที่ที่คุณอยู่ตอนนี้ สภาพอากาศ และพยากรณ์ทุก 3 ชั่วโมงในวันข้างหน้า เมื่อเบราว์เซอร์ถาม ให้กดอนุญาตใช้ตำแหน่ง')},
+    {q:['#qsHere','.locate-btn','#hHero'],t:()=>T('PM2.5 at my location','ค่าฝุ่นที่ตำแหน่งของฉัน'),d:()=>T('Press here to see PM2.5 where you are now, the weather, and the forecast every 3 hours for the coming days. Allow the location when the browser asks.','กดที่นี่เพื่อดูค่าฝุ่น ณ ที่ที่คุณอยู่ตอนนี้ สภาพอากาศ และพยากรณ์ทุก 3 ชั่วโมงในวันข้างหน้า เมื่อเบราว์เซอร์ถาม ให้กดอนุญาตใช้ตำแหน่ง')},
     {q:['#map'],t:()=>T('The map','แผนที่ฝุ่น'),d:()=>T('Colours are PM2.5 from the forecast at 3 km: blue and green are good, yellow moderate, orange and red affect health. Squares are monitoring stations, orange dots are fire hotspots. Tap any point for its PM2.5 and weather.','สีบนแผนที่คือค่าฝุ่น PM2.5 จากพยากรณ์ความละเอียด 3 กม. ฟ้าและเขียวคือดี เหลืองปานกลาง ส้มและแดงมีผลต่อสุขภาพ สี่เหลี่ยมคือสถานีตรวจวัด จุดสีส้มคือจุดความร้อน แตะจุดใดก็ได้เพื่อดูค่าฝุ่นและสภาพอากาศของจุดนั้น')},
     {q:['.scrub'],t:()=>T('Forecast hours','ดูพยากรณ์ล่วงหน้า'),d:()=>T('Move the time bar to see the coming hours and days, tap a day to jump to it, or press ▶ to play the forecast. Use days 3–5 for the trend rather than the exact numbers.','เลื่อนแถบเวลาเพื่อดูชั่วโมงหรือวันถัดไป แตะชื่อวันเพื่อกระโดดไปวันนั้น หรือกด ▶ เพื่อเล่นภาพพยากรณ์ วันที่ 3–5 ควรใช้ดูแนวโน้มมากกว่าตัวเลข')},
-    {q:['#legend','#btnLegToggle'],t:()=>T('Layers and legend','ชั้นข้อมูลและคำอธิบายสี'),d:()=>T('Choose what the map shows (PM2.5, rain, temperature, the NASA satellite image, wind) and see what the colours mean. “Show as” switches to the 24-hour mean or the AQI.','เลือกสิ่งที่แสดงบนแผนที่ (ฝุ่น ฝน อุณหภูมิ ภาพดาวเทียม NASA ลม) และดูความหมายของสี “แสดงเป็น” ใช้สลับเป็นค่าเฉลี่ย 24 ชม. หรือ AQI')},
+    {q:['#legend','#btnLegToggle','#mLayers'],t:()=>T('Layers and legend','ชั้นข้อมูลและคำอธิบายสี'),d:()=>T('Choose what the map shows (PM2.5, rain, temperature, the NASA satellite image, wind) and see what the colours mean. “Show as” switches to the 24-hour mean or the AQI.','เลือกสิ่งที่แสดงบนแผนที่ (ฝุ่น ฝน อุณหภูมิ ภาพดาวเทียม NASA ลม) และดูความหมายของสี “แสดงเป็น” ใช้สลับเป็นค่าเฉลี่ย 24 ชม. หรือ AQI')},
     {q:['#qsWarn','#tabbar [data-go="warn"]','#tab-warn'],t:()=>T('Warnings','คำเตือน'),d:()=>T('Areas where PM2.5 is measured or forecast above the standard (24-hour mean above 37.5 µg/m³). Open it for the provinces from highest down, and tap one to see it on the map.','พื้นที่ที่วัดได้หรือพยากรณ์ว่าฝุ่นจะเกินมาตรฐาน (ค่าเฉลี่ย 24 ชม. เกิน 37.5 µg/m³) เปิดเพื่อดูรายชื่อจังหวัดเรียงจากค่าสูงสุด แล้วแตะชื่อจังหวัดเพื่อดูบนแผนที่')},
-    {q:['#btnSum'],t:()=>T('Forecast summary','สรุปพยากรณ์'),d:()=>T('Today, tomorrow and the next days in a few lines: where PM2.5 is highest and the weather. Copy the text to share it.','สรุปวันนี้ พรุ่งนี้ และวันถัดไปเป็นข้อความสั้น ๆ บอกพื้นที่ที่ฝุ่นสูงสุดและสภาพอากาศ กดคัดลอกข้อความเพื่อแชร์ต่อได้')},
-    {q:['#tabbar [data-go="set"]','#tab-set'],t:()=>T('My places and alerts','จุดของฉันและการแจ้งเตือน'),d:()=>T('Save places such as home, school or work (up to 10). Turn on alerts with 🔔 in the My location box: your phone is told before PM2.5 there or at your places reaches orange. On an iPhone, add the site to the Home Screen first.','บันทึกสถานที่ เช่น บ้าน โรงเรียน ที่ทำงาน (สูงสุด 10 จุด) และเปิดการแจ้งเตือนด้วยปุ่ม 🔔 ในกล่องตำแหน่งของฉัน มือถือจะเตือนก่อนฝุ่นที่ตำแหน่งของคุณหรือที่จุดของฉันถึงระดับสีส้ม บน iPhone ต้องเพิ่มเว็บไปยังหน้าจอโฮมก่อน')},
-    {q:['.chat-fab'],t:()=>T('Ask SEA-HAF','ถาม SEA-HAF'),d:()=>T('Type a question about PM2.5 in Thai or English, such as “How is Chiang Mai tomorrow?”. The answers come from the forecast on this page.','พิมพ์ถามเรื่องฝุ่นเป็นภาษาไทยหรืออังกฤษ เช่น “พรุ่งนี้เชียงใหม่เป็นยังไง” ผู้ช่วยตอบจากข้อมูลพยากรณ์บนหน้านี้')},
+    {q:['#btnSum','#mSeg [data-seg="sum"]'],t:()=>T('Forecast summary','สรุปพยากรณ์'),d:()=>T('Today, tomorrow and the next days in a few lines: where PM2.5 is highest and the weather. Copy the text to share it.','สรุปวันนี้ พรุ่งนี้ และวันถัดไปเป็นข้อความสั้น ๆ บอกพื้นที่ที่ฝุ่นสูงสุดและสภาพอากาศ กดคัดลอกข้อความเพื่อแชร์ต่อได้')},
+    {q:['#tabbar [data-go="set"]','#tabbar [data-go="more"]','#tab-set'],t:()=>T('My places and alerts','จุดของฉันและการแจ้งเตือน'),d:()=>T('Save places such as home, school or work (up to 10). Turn on alerts with 🔔 in the My location box: your phone is told before PM2.5 there or at your places reaches orange. On an iPhone, add the site to the Home Screen first.','บันทึกสถานที่ เช่น บ้าน โรงเรียน ที่ทำงาน (สูงสุด 10 จุด) และเปิดการแจ้งเตือนด้วยปุ่ม 🔔 ในกล่องตำแหน่งของฉัน มือถือจะเตือนก่อนฝุ่นที่ตำแหน่งของคุณหรือที่จุดของฉันถึงระดับสีส้ม บน iPhone ต้องเพิ่มเว็บไปยังหน้าจอโฮมก่อน')},
+    {q:['.chat-fab','#tabbar [data-go="ask"]'],t:()=>T('Ask SEA-HAF','ถาม SEA-HAF'),d:()=>T('Type a question about PM2.5 in Thai or English, such as “How is Chiang Mai tomorrow?”. The answers come from the forecast on this page.','พิมพ์ถามเรื่องฝุ่นเป็นภาษาไทยหรืออังกฤษ เช่น “พรุ่งนี้เชียงใหม่เป็นยังไง” ผู้ช่วยตอบจากข้อมูลพยากรณ์บนหน้านี้')},
     {q:['#btnLang'],t:()=>T('Language and refresh','ภาษาและรีเฟรช'),d:()=>T('Switch between Thai and English here. Refresh loads the latest data; the page also checks for new data every 3 minutes.','สลับภาษาไทยและอังกฤษที่ปุ่มนี้ ปุ่มรีเฟรชโหลดข้อมูลล่าสุด และหน้าเว็บตรวจข้อมูลใหม่เองทุก 3 นาที')},
     A2HS.step,
     {t:()=>T('That’s it','พร้อมใช้งานแล้ว'),d:()=>T('Start this tour again at any time from “? How to use” or the About tab. The full guide for the computer and the phone, with a PDF to download, is <a href="guide.html">here</a>.','เปิดคำแนะนำนี้อีกครั้งได้ทุกเมื่อจากปุ่ม “? วิธีใช้งาน” หรือแท็บเกี่ยวกับ อ่านคู่มือฉบับเต็มสำหรับคอมพิวเตอร์และมือถือ พร้อมดาวน์โหลด PDF ได้<a href="guide.html">ที่นี่</a>')},
@@ -5838,6 +5839,131 @@ if(!PUBLIC){ const pane=document.getElementById('pane-method');
         try{ const r=await fetch(u,{method:'POST',headers:{...hdr(),'Content-Type':'application/json'},body:JSON.stringify({q:x.q,y:b.dataset.y})}); if(!r.ok) throw 0; row.remove(); j.waiting--; j.labelled++; st.textContent=T(`${j.waiting} waiting, ${j.labelled} labelled so far`,`รอติดหัวข้อ ${j.waiting} ข้อ ติดแล้ว ${j.labelled} ข้อ`); }
         catch(err){ row.querySelectorAll('button').forEach(z=>z.disabled=false); st.textContent=T('Not saved, try again.','บันทึกไม่สำเร็จ ลองอีกครั้ง'); } }; }
     box.querySelector('button').onclick=load; inp.addEventListener('keydown',e=>{ if(e.key==='Enter') load(); }); } }
+// ---- phone app, public page (redesigned page: #pane-home, #mSeg, #mTop; screens ≤ 860 px; owner, 4 Dec 2026, after the mobile
+// mock-up): five views on the bottom bar instead of a sheet over the map. body[data-view] = home | map | warn | ask | more.
+// Home answers "how is the air where I am" without a tap (the value, its Thai PCD band (orange above 37.5), advice, the weather and
+// the next 72 h); Map is the map alone with one floating bar; Alerts holds the warnings, the hotspots and the forecast summary;
+// Ask is the SEA-HAF chat; More holds my places and About. The values are the page's own (totalAt, wxAt, rainAt), never a copy.
+window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar'); if(!PUBLIC||!P_||!home||!bar) return null;
+  const mq=matchMedia('(max-width:860px)'), B=document.body, origSet=P_.set, aside=document.querySelector('aside'), areabar=document.querySelector('.areabar');
+  const H={view:'home', seg:'warn', sel:'here', here:null, asking:false};
+  const on=()=>mq.matches;
+  const mark=()=>bar.querySelectorAll('[data-go]').forEach(b=>{ const v=b.dataset.go==='warn'?'warn':b.dataset.go, a=v===H.view; b.classList.toggle('on',a); a?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'); });
+  const panes=show=>document.querySelectorAll('aside .pane').forEach(p=>{ p.hidden=!show.includes(p.id.slice(5)); });
+  // the area menus: in the layer panel while the map is shown, above the alerts otherwise (one element, moved)
+  const placeArea=()=>{ if(!areabar) return; const lg=$('legDet'); if(H.view==='map'&&lg){ if(areabar.parentNode!==lg) lg.insertBefore(areabar,lg.querySelector('summary')?.nextSibling||null); }
+    else if(areabar.parentNode!==aside||areabar.previousElementSibling!==$('mSeg')) $('mSeg').after(areabar); };
+  function setView(v,opt={}){ if(!on()){ return; } const was=H.view; H.view=v; B.dataset.view=v; placeArea();
+    if(v!=='ask'&&CHAT.open&&document.getElementById('chatW')) chatToggle(false);
+    if(v==='map'||v==='ask'){ origSet('peek'); }
+    else { origSet('full'); aside.scrollTop=0; }
+    if(v==='home'){ panes(['home']); renderHome(); }
+    else if(v==='warn') setSeg(opt.seg||H.seg);
+    else if(v==='more'){ panes(['set','about']); pushSt(); }
+    else if(v==='ask'){ chatToggle(true); }
+    if(v!=='warn'&&!$('sumPop').hidden&&H.seg==='sum') $('sumPop').hidden=true;
+    if(v==='map'){ mapBar(); if(was!=='map') setTimeout(()=>map.invalidateSize(),60); }
+    mark(); document.dispatchEvent(new CustomEvent('hsw:view',{detail:v})); }
+  // Alerts: warnings | hotspots | today's summary
+  function pushSt(){ const el=$('mPushSt'); if(!el) return; const on=typeof pushIsOn==='function'&&pushIsOn(), n=(S.myPts||[]).length;
+    el.textContent=on?T(`🔔 Alerts on: your location and ${n} saved place${n===1?'':'s'} (up to 10) are alerted when PM₂.₅ goes above 37.5 µg/m³.`,`🔔 เปิดแจ้งเตือนอยู่: ตำแหน่งของคุณและจุดที่บันทึกไว้ ${n} จุด (สูงสุด 10 จุด) จะได้รับแจ้งเมื่อ PM₂.₅ เกิน 37.5 µg/m³`)
+      :T('🔕 Alerts are off. Turn them on with 🔔 on the Home tab.','🔕 ยังไม่ได้เปิดแจ้งเตือน เปิดได้ที่ปุ่ม 🔔 ในหน้าหลัก'); el.hidden=false; }
+  function setSeg(s){ H.seg=s; B.dataset.seg=s; $('mSeg').querySelectorAll('[data-seg]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.seg===s)));
+    if(s==='sum'){ panes([]); openSummary(); } else { $('sumPop').hidden=true; showTab(s); panes([s]); } segCounts(); }
+  $('mSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-seg]'); if(b) setSeg(b.dataset.seg); });
+  // the summary's own close button: back to the warnings
+  new MutationObserver(()=>{ if(on()&&H.view==='warn'&&H.seg==='sum'&&$('sumPop').hidden) setSeg('warn'); }).observe($('sumPop'),{attributes:true,attributeFilter:['hidden']});
+  function segCounts(){ const w=($('sWarn')?.textContent||'').trim(), h=($('sHot')?.textContent||'').trim();
+    $('mSegWarnN').textContent=w&&w!=='–'?`(${w})`:''; $('mSegHotN').textContent=h&&h!=='–'?`(${h})`:'';
+    const d=bar.querySelector('.tb-dot'); if(d) d.hidden=!(+w.replace(/\D/g,'')>0); }
+  for(const id of ['sWarn','sHot']) if($(id)) new MutationObserver(segCounts).observe($(id),{childList:true,characterData:true,subtree:true});
+  // the rest of the page asks for the sheet: lowered = the map, raised by a map tap = the map stays (the card is on the map)
+  P_.set=(s,from)=>{ if(!on()) return origSet(s,from); if(s==='peek'){ if(H.view!=='map'&&H.view!=='ask') setView('map'); else origSet('peek'); return; }
+    if(from==='map'){ if(H.view!=='map') setView('map'); return; } origSet(s,from); };
+  bar.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ if(!on()) return; setView(b.dataset.go); });
+  document.addEventListener('hsw:tab',()=>{ if(on()) mark(); });   // after PHONEUI's own marking
+  // the chat opened from elsewhere (a link, the tour): its tab
+  const watchChat=()=>{ const box=document.querySelector('#chatW .chat-box'); if(!box) return;
+    new MutationObserver(()=>{ if(!on()) return; if(!box.hidden&&H.view!=='ask') setView('ask'); else if(box.hidden&&H.view==='ask') setView('home'); }).observe(box,{attributes:true,attributeFilter:['hidden']}); };
+  // ---- the map's floating bar: area and layer (opens the layer panel), my location, layers
+  const lyName=()=>{ const r=document.querySelector('.layerpick input[name=layer]:checked'), t=r?.closest('label')?.querySelector('span')?.textContent||''; return t.replace(/\s*\(.*$/,'').trim(); };
+  function mapBar(){ $('mAreaTxt').textContent=[regionLabel(),lyName()].filter(Boolean).join(' · '); $('mLegPill').hidden=!gridMode()&&layerMode()!=='fire'; }
+  const openLayers=()=>{ if(!B.classList.contains('leg-open')||$('legend').hidden) $('btnLegToggle')?.click(); };
+  $('mAreaPill').onclick=openLayers; $('mLayers').onclick=openLayers;
+  $('mGps').onclick=()=>document.querySelector('.locate-btn')?.click();
+  document.addEventListener('change',e=>{ if(e.target.closest?.('.legend,.areabar')) setTimeout(mapBar,0); });
+  // ---- Home
+  const hourNow=()=>Math.floor(Date.now()/HR)*HR;
+  const place=()=>{ if(H.sel!=='here'){ const q=S.myPts[H.sel]; if(q) return {lat:q.lat,lon:q.lon,name:townName(q),kind:'pt'}; H.sel='here'; }
+    const h=H.here||(typeof hereLL!=='undefined'&&hereLL)||null; return h?{lat:h.lat,lon:h.lon,name:placeLine(h.lat,h.lon)||T('My location','ตำแหน่งของฉัน'),kind:'here'}:null; };
+  const bandInk=()=>'#0b1220';   // dark text on every band colour: ≥ 4.5:1 on all five in both themes (white on the orange gave 2.8:1)
+  const thDay=t=>new Date(t+7*HR).toISOString().slice(0,10);
+  function renderPlaces(){ const box=$('hPlaces'); const it=[`<button type="button" class="hp${H.sel==='here'?' on':''}" data-p="here" aria-pressed="${H.sel==='here'}">📍 ${esc(T('My location','ตำแหน่งของฉัน'))}</button>`];
+    S.myPts.forEach((q,i)=>it.push(`<button type="button" class="hp${H.sel===i?' on':''}" data-p="${i}" aria-pressed="${H.sel===i}">★ ${esc(townName(q))}</button>`));
+    if(S.myPts.length<10) it.push(`<button type="button" class="hp add" data-p="add">＋ ${esc(T('Add','เพิ่ม'))}</button>`);
+    box.innerHTML=it.join(''); }
+  $('hPlaces').addEventListener('click',e=>{ const b=e.target.closest('[data-p]'); if(!b) return; const p=b.dataset.p;
+    if(p==='add'){ setView('more'); setTimeout(()=>{ $('placeQ')?.scrollIntoView({block:'center'}); $('placeQ')?.focus({preventScroll:true}); },80); return; }
+    if(p==='here'){ H.sel='here'; if(!place()) locate(); } else H.sel=+p; renderHome(); });
+  function locate(){ if(!navigator.geolocation){ toast(T('This browser cannot find your location.','เบราว์เซอร์นี้หาตำแหน่งไม่ได้')); return; }
+    $('hLocate').disabled=true; navigator.geolocation.getCurrentPosition(pos=>{ $('hLocate').disabled=false; located(pos.coords.latitude,pos.coords.longitude,pos.coords.accuracy); },
+      ()=>{ $('hLocate').disabled=false; toast(T('Your location could not be found. Allow location for this site, or add a place under More.','หาตำแหน่งของคุณไม่ได้ อนุญาตการใช้ตำแหน่งสำหรับเว็บนี้ หรือเพิ่มสถานที่ในแท็บเพิ่มเติม'),7000); },{enableHighAccuracy:false,timeout:15000,maximumAge:10*60e3}); }
+  function located(lat,lon,acc){ H.here={lat,lon,acc}; if(acc!=null) pushFollow(lat,lon); if(H.sel==='here') renderHome(); }
+  $('hLocate').onclick=locate;
+  $('hGoMap').onclick=()=>{ const q=place(); setView('map'); if(q){ areaReach(q.lat,q.lon); map.setView([q.lat,q.lon],Math.max(map.getZoom(),9)); } };
+  $('hGoAsk').onclick=()=>setView('ask');
+  $('hBell').onclick=async()=>{ const b=$('hBell'), q=place(); b.disabled=true;
+    try{ if(pushOn()){ await pushUnsubscribe(); toast(T('Alerts turned off.','ปิดการแจ้งเตือนแล้ว')); }
+      else { if(!q) throw new Error(T('Find your location or pick a place first.','หาตำแหน่งหรือเลือกสถานที่ก่อน')); await pushSubscribe(q.lat,q.lon); toast(T('Alerts on: your phone is told before PM2.5 here goes above 37.5 µg/m³.','เปิดการแจ้งเตือนแล้ว มือถือจะเตือนก่อนฝุ่นที่นี่เกิน 37.5 µg/m³'),6000); } }
+    catch(e){ if(e.a2hs) A2HS.open(); else toast(e.message,9000); }
+    b.disabled=false; renderHome(); };
+  function chart(q,t0){ const pts=[]; for(let t=t0;t<=t0+72*HR;t+=HR){ const v=totalAt(q.lat,q.lon,t); if(v!=null) pts.push([t,v]); }
+    if(pts.length<2) return {svg:`<p class="h-note">${esc(T('No forecast for the next hours yet.','ยังไม่มีค่าพยากรณ์ชั่วโมงถัดไป'))}</p>`,pts};
+    const W=340,Hh=118,L0=26,R0=6,T0=8,B0=20, ymax=Math.max(50,Math.ceil(Math.max(...pts.map(p=>p[1]))*1.15/10)*10);
+    const x=t=>L0+(t-t0)/(72*HR)*(W-L0-R0), y=v=>T0+(1-v/ymax)*(Hh-T0-B0);
+    const line=pts.map((p,i)=>(i?'L':'M')+x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join('');
+    const area=line+`L${x(pts[pts.length-1][0]).toFixed(1)},${y(0)}L${x(pts[0][0]).toFixed(1)},${y(0)}Z`;
+    const days=[]; for(let k=1;k<=3;k++){ const t=Date.parse(thDay(t0+(k-1)*24*HR)+'T00:00:00+07:00')+24*HR; if(t<t0+72*HR) days.push(t); }
+    const ticks=[0,Math.round(ymax/2),ymax].map(v=>`<text x="${L0-4}" y="${(y(v)+3.5).toFixed(1)}" text-anchor="end">${v}</text>`).join('');
+    const dl=days.map(t=>`<line class="hc-day" x1="${x(t).toFixed(1)}" x2="${x(t).toFixed(1)}" y1="${T0}" y2="${Hh-B0}"/><text x="${(x(t)+3).toFixed(1)}" y="${Hh-6}">${esc(new Date(t).toLocaleDateString(LOC(),{weekday:'short',timeZone:'Asia/Bangkok'}))}</text>`).join('');
+    const yt=y(37.5).toFixed(1);
+    const svg=`<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(T('PM2.5 forecast for the next 72 hours','พยากรณ์ PM2.5 72 ชั่วโมงข้างหน้า'))}"><defs><linearGradient id="hcG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--ink)" stop-opacity=".28"/><stop offset="1" stop-color="var(--ink)" stop-opacity="0"/></linearGradient></defs>${ticks}${dl}
+      <line class="hc-th" x1="${L0}" x2="${W-R0}" y1="${yt}" y2="${yt}"/><text class="hc-tht" x="${W-R0}" y="${(+yt-3).toFixed(1)}" text-anchor="end">37.5</text>
+      <path d="${area}" fill="url(#hcG)"/><path class="hc-l" d="${line}"/><circle class="hc-now" cx="${x(pts[0][0]).toFixed(1)}" cy="${y(pts[0][1]).toFixed(1)}" r="4"/></svg>`;
+    return {svg,pts}; }
+  function renderHome(){ if(!on()||H.view!=='home') return; renderPlaces(); const q=place(), t0=hourNow();
+    $('hLocate').hidden=!!q; $('hBell').hidden=!q;
+    $('hKind').textContent=q?(q.kind==='here'?'📍 '+T('My location','ตำแหน่งของฉัน'):'★ '+T('My place','จุดของฉัน'))+` · ${q.lat.toFixed(2)}°N ${q.lon.toFixed(2)}°E`:'';
+    $('hPlaceName').textContent=q?q.name:T('PM2.5 where you are','ฝุ่นตรงที่คุณอยู่');
+    const on_=pushOn(); $('hBellTxt').textContent=on_?T('Alerts on','เปิดแจ้งเตือนอยู่'):T('Alerts','แจ้งเตือน'); $('hBell').classList.toggle('on',on_); $('hBell').setAttribute('aria-pressed',String(on_));
+    const v=q&&P.data?totalAt(q.lat,q.lon,t0):null, hero=$('hHero');
+    if(v==null){ $('hPm').textContent='–'; $('hBadge').textContent=''; $('hBadge').hidden=true; hero.style.removeProperty('--hc');
+      $('hAdv').textContent=!P.data?T('Loading the forecast…','กำลังโหลดข้อมูลพยากรณ์…'):q?T('No PM2.5 value for this place at this hour.','ไม่มีค่า PM2.5 ที่นี่ในชั่วโมงนี้'):T('Allow your location, or pick one of your places, to see PM2.5 here, the weather and the next 3 days.','อนุญาตให้ใช้ตำแหน่ง หรือเลือกจุดของคุณ เพื่อดูค่าฝุ่น สภาพอากาศ และแนวโน้ม 3 วันข้างหน้า');
+      $('hSrc').textContent=''; }
+    else { const b=pcdBand(v); $('hPm').textContent=fmtN(v); const bd=$('hBadge'); bd.hidden=false; bd.textContent=T(b.en,b.th); bd.style.background=`var(--${b.key})`; bd.style.color=bandInk(b.key);
+      hero.style.setProperty('--hc',`var(--${b.key})`); $('hAdv').textContent=T(...PCD_ADV[b.key]);
+      // where the number comes from: the map this hour, and the nearest reference monitor within 25 km
+      let near=null,dk=26; for(const s of P.data.stations||[]){ if(!s.monitor) continue; const d=haversineKm(q.lat,q.lon,s.lat,s.lon); if(d<dk){dk=d;near=s;} }
+      $('hSrc').textContent=T('SEA-HAF map, this hour','แผนที่ SEA-HAF ชั่วโมงนี้')+(near?' · '+T(`monitor ${stName(near)} ${dk.toFixed(1)} km`,`สถานี ${stName(near)} ${dk.toFixed(1)} กม.`):''); }
+    // weather now
+    const w=q?wxAt(q.lat,q.lon,t0):null, r=q?rainAt(q.lat,q.lon,t0):null, ws=w&&w.u10!=null?Math.hypot(w.u10,w.v10):null;
+    $('hWxT').textContent=w&&w.t2!=null?Math.round(w.t2)+' °C':'–'; $('hWxR').textContent=r!=null?(r<10?r.toFixed(1):Math.round(r))+' '+T('mm','มม.'):'–';
+    $('hWxW').textContent=ws!=null?ws.toFixed(1)+' '+T('m/s','ม./วิ'):'–'; $('hWxH').textContent=w&&w.rh!=null?Math.round(w.rh)+' %':'–';
+    // next 72 h and the highest hour of each Thai day
+    if(!q||!P.data){ $('hChart').innerHTML=''; $('hDays').innerHTML=''; return; }
+    const c=chart(q,t0); $('hChart').innerHTML=c.svg;
+    const names=[T('Today','วันนี้'),T('Tomorrow','พรุ่งนี้'),T('Day after','มะรืน')], d0=thDay(t0);
+    $('hDays').innerHTML=names.map((nm,k)=>{ const d=thDay(Date.parse(d0+'T12:00:00+07:00')+k*24*HR), vs=c.pts.filter(p=>thDay(p[0])===d).map(p=>p[1]);
+      if(!vs.length) return `<div class="hd"><span>${esc(nm)}</span><b>–</b></div>`; const m=Math.max(...vs), b=pcdBand(m);
+      return `<div class="hd" style="--c:var(--${b.key})"><span>${esc(nm)}</span><b>${fmtN(m)}</b><small>${esc(T('highest hour','สูงสุดรายชั่วโมง'))}</small><i>${esc(T(b.en,b.th))}</i></div>`; }).join(''); }
+  // first open: Home; data loads, language and the place list redraw it
+  new MutationObserver(()=>{ renderHome(); segCounts(); if(H.view==='map') mapBar(); }).observe($('modeChip'),{childList:true,characterData:true,subtree:true});
+  $('btnLang')?.addEventListener('click',()=>setTimeout(()=>{ renderHome(); segCounts(); mapBar(); },0));
+  const start=()=>{ if(!on()){ delete B.dataset.view; return; } B.classList.add('papp'); setView(H.view); watchChat(); };
+  mq.addEventListener?.('change',()=>{ if(on()) start(); else { B.classList.remove('papp'); delete B.dataset.view; if(areabar&&areabar.parentNode!==aside) aside.insertBefore(areabar,$('mSeg')); } });
+  setTimeout(start,0);
+  return { active:on, view:()=>H.view, setView, located, renderHome };
+})();
 </script>
 </body>
 </html>

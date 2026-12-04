@@ -864,7 +864,7 @@ async function main() {
         W.st.pr.detect = await rainDetectCheck(path.join(DATA, 'history'), dayEnd, 14, W.prefix);
         { const k = W.st.pr.detect; log(`${W.name}weather ML rain correction check (${k.days} d, ${k.n} station-hours, ${k.wet} wet): rain hours caught ${k.hit_m} corrected vs ${k.hit_f} uncorrected, false alarms ${Math.round(k.fa_m * 100)} % vs ${Math.round(k.fa_f * 100)} % -> ${k.ok ? 'published' : 'NOT published'}`); }
         for (const v of ['rh', 'ws']) { const k = W.st[v].check = await wxCandCheck(path.join(DATA, 'history'), v, dayEnd, 14, W.prefix);
-          log(`${W.name}weather ML ${v === 'rh' ? 'humidity' : 'wind'} candidate check (${k.days} d, ${k.n} station-hours from ${k.nDays} days): RMSE ${k.rmse_m} corrected vs ${k.rmse_f} ${W.src}, bias ${k.bias_m} vs ${k.bias_f} -> ${k.ok ? 'would pass' : 'not passed'} (not shown on the page yet)`); }
+          log(`${W.name}weather ML ${v === 'rh' ? 'humidity' : 'wind'} candidate check (${k.days} d, ${k.n} station-hours from ${k.nDays} days): ${k.n ? `RMSE ${k.rmse_m} corrected vs ${k.rmse_f} ${W.src}, bias ${k.bias_m} vs ${k.bias_f} -> ${k.ok ? 'would pass' : 'not passed'}` : 'no verified rows yet -> not passed'} (not shown on the page yet)`); }
         W.st.lastDay = ydayW;
         await writeJSON(path.join(DATA, 'history', ydayW.slice(0, 7), `${W.rec}-${ydayW.replace(/-/g, '')}.json`), recs);
       } catch (e) { log(`${W.name}weather ML daily learning failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=weather ML::${e.message}`); }

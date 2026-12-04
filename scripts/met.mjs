@@ -1,7 +1,8 @@
-// Meteorology for the dispersion model and the regression kriging, fetched once every few hours
+// Meteorology for the dispersion model, the regression kriging and the page's weather layers, fetched every 12 h (CFG.met.refreshH)
 // from Open-Meteo with a fixed model (ECMWF IFS HRES, 9 km) so runs are reproducible.
 // Two nested grids: fine over northern Thailand, coarse over the whole domain.
-// Stored per grid as flat arrays [time][iy][ix] for: u, v (100 m wind, m/s), blh (m), cls (Pasquill–Gifford class ×2), pr (mm/h),
+// Stored per grid as flat arrays [time][iy][ix] for: u, v (100 m wind, m/s), blh (m), cls (Pasquill–Gifford class ×2), pr (mm/h: the
+// rain of the hour ending at the time stamp), t2 (°C), u10, v10 (10 m wind, m/s), rh (%), cc (total cloud cover, %) and
 // n2 (Brunt–Väisälä frequency squared between 850 and 700 hPa, s⁻², for the Sofiev et al. 2012 plume height; from ECMWF IFS 0.25°,
 // because the 9 km HRES feed on Open-Meteo has no pressure levels).
 // Upper winds for the backward trajectories (g.up, same nodes and time axis; ECMWF IFS 0.25°): u, v at 925, 850 and 700 hPa (m/s) and

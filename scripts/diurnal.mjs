@@ -17,7 +17,7 @@
 // Daily check (diurnalCheck): a walk-forward replay over the last checkDays days of logs, each issue with the fit its run really
 // had (refitted once a day at the daily learning, from 04:00 Thai time, on the hours before that Thai midnight; 2 Dec 2026: the
 // replay had given the issues of 00–03 h Thai time the fit of the coming refit, a day newer than a run has). Published only while
-// it catches at least as many hours >= 37.5 µg/m³ with no larger false-alarm share and no larger RMSE than the forecast without
+// it catches at least as many hours above 37.5 µg/m³ with no larger false-alarm share and no larger RMSE than the forecast without
 // it. The forecast without the step is logged (correctedPreDS), so the fit and the check always start from it, never from its own output.
 import fs from 'node:fs/promises';
 import { highScore, listFiles, parseCSV, fileDay } from './ml2.mjs';

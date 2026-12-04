@@ -260,7 +260,7 @@ function renderWarn(){
   for(const [T] of P.thresholds) for(const mdl of [P.published,P.raw,P.ref]){
     const c=rows.filter(r=>r.thr===T&&r.model===mdl).reduce((a,r)=>({h:a.h+r.h,m:a.m+r.m,f:a.f+r.f}),{h:0,m:0,f:0});
     const pod=c.h+c.m?c.h/(c.h+c.m):null, far=c.h+c.f?c.f/(c.h+c.f):null, csi=c.h+c.m+c.f?c.h/(c.h+c.m+c.f):null;
-    tb.push(`<tr><td>≥ ${T} ${esc(u)}</td><td style="text-align:left">${esc(lab(mdl))}</td><td>${c.h+c.m}</td><td>${c.h}</td><td>${c.m}</td><td>${c.f}</td><td>${fmt(pod)}</td><td>${fmt(far)}</td><td>${fmt(csi)}</td></tr>`); }
+    tb.push(`<tr><td>${P.thrAbove?'>':'≥'} ${T} ${esc(u)}</td><td style="text-align:left">${esc(lab(mdl))}</td><td>${c.h+c.m}</td><td>${c.h}</td><td>${c.m}</td><td>${c.f}</td><td>${fmt(pod)}</td><td>${fmt(far)}</td><td>${fmt(csi)}</td></tr>`); }
   $('tbWarn').innerHTML=!rows.length?noData():tb.join('')+'</table>'+(!rows.some(r=>r.h+r.m>0)?'<p class="note">No observed event above these thresholds in this period: POD and CSI are undefined until one occurs.</p>':'');
 }
 function renderCheck(){

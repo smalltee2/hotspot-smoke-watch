@@ -47,10 +47,12 @@ export function dailyByMember(js) {
   const w100 = members(h, 'wind_speed_100m'), w10 = members(h, 'wind_speed_10m'), pr = members(h, 'precipitation'), nM = w10.length;
   for (let j = 0; j < t.length; j++) {
     const loc = new Date(t[j] + 7 * H), day = loc.toISOString().slice(0, 10), hr = loc.getUTCHours(), inDay = hr >= OUT.dayHours[0] && hr < OUT.dayHours[1];
-    if (!out.has(day)) out.set(day, Array.from({ length: nM }, () => ({ w1: 0, n1: 0, ws: 0, nw: 0, pr: 0, np: 0 })));
-    const D = out.get(day);
+    // rain at a time stamp is the sum of the hour before it (Open-Meteo): it belongs to the Thai day of t − 1 h (as longrange.mjs)
+    const dayR = new Date(t[j] - H + 7 * H).toISOString().slice(0, 10), mk = () => Array.from({ length: nM }, () => ({ w1: 0, n1: 0, ws: 0, nw: 0, pr: 0, np: 0 }));
+    if (!out.has(day)) out.set(day, mk()); if (!out.has(dayR)) out.set(dayR, mk());
+    const D = out.get(day), DR = out.get(dayR);
     for (let m = 0; m < nM; m++) { const a = D[m];
-      const p = pr[m]?.[j]; if (p != null) { a.pr += p; a.np++; }
+      const p = pr[m]?.[j]; if (p != null) { DR[m].pr += p; DR[m].np++; }
       if (!inDay) continue;
       const u = w10[m]?.[j]; if (u != null) { a.ws += u; a.nw++; }
       const v = w100[m]?.[j]; if (v != null) { a.w1 += v; a.n1++; } }

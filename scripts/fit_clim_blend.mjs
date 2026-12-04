@@ -2,7 +2,7 @@
 // climatology, by lead, for one model. Reads the climfc-*.csv logs (published forecast F and climatological mean C at the hourly
 // reference monitors) and the measured hourly values (without the instrument spikes the pipeline drops), and for each lead tries w = 0, 0.05, …, 1 on
 //   ln(B+1) = (1−w)·ln(F+1) + w·ln(C+1)
-// A lead keeps w > 0 only when that w lowers the RMSE AND catches at least as many hours >= 37.5 µg/m³ as w = 0 AND has no larger
+// A lead keeps w > 0 only when that w lowers the RMSE AND catches at least as many hours above 37.5 µg/m³ as w = 0 AND has no larger
 // false-alarm share, on at least MINROWS rows with MINHIGH high hours; otherwise its weight stays 0.
 // Leave-one-day-out check (owner, 29 Nov 2026: the choice above is made and scored on the same rows): each day (valid date,
 // Bangkok) in turn is left out, w is fitted on the other days and applied to it; the pooled out-of-sample forecast must again
@@ -20,9 +20,9 @@ const H = 3600e3;
 const parse = txt => { const L = txt.trim().split('\n'); if (L.length < 2) return []; const h = L[0].split(','); return L.slice(1).map(l => { const v = l.split(','), o = {}; h.forEach((k, i) => o[k] = v[i]); return o; }); };
 export const blend = (F, C, w) => Math.exp((1 - w) * Math.log(F + 1) + w * Math.log(C + 1)) - 1;
 
-/** pairs [[B, O], …] -> RMSE, high hours caught (B and O >= thr), forecast high hours, measured high hours, false-alarm share */
+/** pairs [[B, O], …] -> RMSE, high hours caught (B and O > thr), forecast high hours, measured high hours, false-alarm share */
 export function scorePairs(pairs, f = FIT) { let se = 0, hit = 0, fc = 0, high = 0;
-  for (const [B, O] of pairs) { se += (B - O) ** 2; const hi = O >= f.thr; high += hi; if (B >= f.thr) { fc++; hit += hi; } }
+  for (const [B, O] of pairs) { se += (B - O) ** 2; const hi = O > f.thr; high += hi; if (B > f.thr) { fc++; hit += hi; } }
   return { rmse: Math.sqrt(se / Math.max(1, pairs.length)), hit, fc, high, fa: (fc - hit) / Math.max(1, fc) }; }
 const wins = (s, base) => s.rmse < base.rmse && s.hit >= base.hit && s.fa <= base.fa;
 

@@ -6,7 +6,7 @@
 // 2. The values come from the page itself: the built site is served on localhost and opened in headless Chrome, and
 //    window.SEAHAF_pushCheck gives PM2.5 at each cell this hour and the highest of the next 6 h, as the my-location box shows it
 //    (no second copy of the map's corrections here, so an alert always says what the page says).
-// 3. Two kinds of alert at PUSH.thr (37.5 µg/m³, Thai PCD orange: starting to affect health; owner, 3 Dec 2026): "ahead" when the
+// 3. Two kinds of alert above PUSH.thr (37.5 µg/m³; Thai PCD orange starts at 37.6: starting to affect health; owner, 3 Dec 2026): "ahead" when the
 //    next 6 h reach it while this hour is still below, and "now" when this hour reaches it (with or without an earlier "ahead").
 //    Each kind once (bits 1 and 2 of push_sub.alerted); both re-arm when this hour and the next 6 h are all below again, and a kind
 //    is sent again only PUSH.gapH hours after its last (t_alert for ahead, t_now for now). Ended subscriptions (404/410) are removed.
@@ -51,8 +51,8 @@ export function vapidHeader(endpoint, jwk, now = Date.now()) {
 export function decide(sub, v, now = Date.now()) {
   if (!v || (v.now == null && v.max == null)) return null;
   const a = sub.alerted | 0, since = t => t ? now - Date.parse(t) : Infinity, gap = PUSH.gapH * 3600e3;
-  if (v.now != null && v.now >= PUSH.thr) return !(a & 2) && since(sub.t_now) >= gap ? 'now' : null;
-  if (v.max != null && v.max >= PUSH.thr) return !(a & 1) && !(a & 2) && since(sub.t_alert) >= gap ? 'ahead' : null;
+  if (v.now != null && v.now > PUSH.thr) return !(a & 2) && since(sub.t_now) >= gap ? 'now' : null;
+  if (v.max != null && v.max > PUSH.thr) return !(a & 1) && !(a & 2) && since(sub.t_alert) >= gap ? 'ahead' : null;
   return a ? 'rearm' : null;
 }
 const hmTH = t => new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
@@ -160,7 +160,7 @@ async function main() {
   const n = { now: 0, ahead: 0, rearm: 0, gone: 0, failed: 0, highNow: 0, highAhead: 0 }, now = Date.now(), gone = new Set();
   for (const s of rows) {
     if (gone.has(s.endpoint)) continue;
-    const v = byCell.get(`${s.lat},${s.lon}`); if (v?.now >= PUSH.thr) n.highNow++; else if (v?.max >= PUSH.thr) n.highAhead++;
+    const v = byCell.get(`${s.lat},${s.lon}`); if (v?.now > PUSH.thr) n.highNow++; else if (v?.max > PUSH.thr) n.highAhead++;
     const d = decide(s, v, now);
     // the row: push_sub by endpoint, push_place by endpoint and cell
     const upd = (set, extra = []) => s.place == null ? cf.sql(`UPDATE push_sub SET ${set} WHERE endpoint = ?1`, [s.endpoint, ...extra])
@@ -178,7 +178,7 @@ async function main() {
       n[d]++; }
     else { n.failed++; console.log(`push alerts: a push service answered HTTP ${r.status}`); }
   }
-  console.log(`push alerts: ${subs.length} subscriptions, ${rows.length - subs.length} saved places, in ${keys.length} cells; ${n.highNow} at >= ${PUSH.thr} µg/m³ this hour, ${n.highAhead} more in the next 6 h; sent ${n.now} now and ${n.ahead} ahead, re-armed ${n.rearm}, ended ${n.gone}, failed ${n.failed}`);
+  console.log(`push alerts: ${subs.length} subscriptions, ${rows.length - subs.length} saved places, in ${keys.length} cells; ${n.highNow} above ${PUSH.thr} µg/m³ this hour, ${n.highAhead} more in the next 6 h; sent ${n.now} now and ${n.ahead} ahead, re-armed ${n.rearm}, ended ${n.gone}, failed ${n.failed}`);
 }
 /** the places to check: each subscription's current location (place null) and its saved places, less those in the location's cell */
 export function alertRows(subs, places) {

@@ -13,7 +13,7 @@
 // 09–21 UTC): CAMS is read every 12 h to the end of the third day after the request (Open-Meteo forecast_days=4), so the runs of
 // 00, 03 and 06 UTC still hold the series read the evening before, which ends before +72 h.
 // To be judged after 14 days (hourly reference monitors, by lead): ll is adopted only if it has a lower RMSE, catches at least as
-// many hours >= 37.5 and has no larger false-alarm share than the published forecast of the same rows (with the climatology blend,
+// many hours above 37.5 and has no larger false-alarm share than the published forecast of the same rows (with the climatology blend,
 // if that is in use by then). Otherwise this file and its workflow step are removed.
 // Run: node scripts/longlead.mjs            (after silam_chain.mjs; never fails the job)
 //      node scripts/longlead.mjs --replay [historyDir]   walk-forward scores on the logs (each day trained on the days before it)
@@ -65,7 +65,7 @@ export async function loadRows(hist) {
     rows.push({ c, x: features(c, sil.get(`${c.issued_utc}|${c.valid_utc}|${c.station_id}|${c.lead_h}`) || null), y: o ?? null, tValid: tv, tIssued: tValid({ valid_utc: c.issued_utc }), lead: +c.lead_h }); }
   return rows;
 }
-const score = (P, O, thr = LL.thr) => { let se = 0, b = 0, hi = 0, fc = 0, hit = 0; for (let i = 0; i < O.length; i++) { se += (P[i] - O[i]) ** 2; b += P[i] - O[i]; const h = O[i] >= thr, f = P[i] >= thr; hi += h; fc += f; hit += h && f; }
+const score = (P, O, thr = LL.thr) => { let se = 0, b = 0, hi = 0, fc = 0, hit = 0; for (let i = 0; i < O.length; i++) { se += (P[i] - O[i]) ** 2; b += P[i] - O[i]; const h = O[i] > thr, f = P[i] > thr; hi += h; fc += f; hit += h && f; }
   const n = Math.max(1, O.length); return `RMSE ${Math.sqrt(se / n).toFixed(2)}, bias ${(b / n >= 0 ? '+' : '') + (b / n).toFixed(1)}, caught ${hit} of ${hi}, FA ${(100 * (fc - hit) / Math.max(1, fc)).toFixed(0)} %`; };
 
 async function replay(hist) {

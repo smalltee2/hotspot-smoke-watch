@@ -32,14 +32,15 @@ for (const e of await fs.readdir(HIST, { withFileTypes: true }).catch(() => []))
 }
 const cutoff = Date.now() - WINDOW_DAYS * 864e5;
 const obs = new Map(), hk = t => new Date(Math.round(t / 3600e3) * 3600e3).toISOString().slice(0, 13);
-for (const f of files.filter(f => path.basename(f).startsWith('obs-'))) for (const r of await readCSV(path.join(HIST, f))) {
-  const t = Date.parse(r.time_utc); if (!isFinite(t) || t < cutoff - 864e5 || !isFinite(+r.obs_pm25) || r.obs_pm25 === '' || r.obs_pm25 == null) continue;   // a cut-off last line (a run killed while writing) must not stop the verification
-  obs.set(`${r.station_id}|${hk(t)}`, +r.obs_pm25);
-}
-// Air4Thai direct (from 3 Oct 2026): daily archive of hourly values (hour-ending time stamps) fills hours the runs missed
+// Air4Thai direct (from 3 Oct 2026): daily archive of hourly values (hour-ending time stamps) first, then the runs' obs logs fill the
+// hours it lacks (the first logged value): the same measurements as accuracy.mjs, perf.mjs and the ML (audit 4 Dec 2026)
 for (const f of files.filter(f => path.basename(f).startsWith('a4t-'))) for (const r of await readCSV(path.join(HIST, f))) {
   const t = Date.parse(r.hour_end_utc); if (!isFinite(t) || t < cutoff - 864e5 || r.pm25 === '' || r.pm25 == null || !isFinite(+r.pm25)) continue;
-  const k = `${r.station_id}|${hk(t)}`; if (!obs.has(k)) obs.set(k, +r.pm25);
+  obs.set(`${r.station_id}|${hk(t)}`, +r.pm25);
+}
+for (const f of files.filter(f => path.basename(f).startsWith('obs-'))) for (const r of await readCSV(path.join(HIST, f))) {
+  const t = Date.parse(r.time_utc); if (!isFinite(t) || t < cutoff - 864e5 || !isFinite(+r.obs_pm25) || r.obs_pm25 === '' || r.obs_pm25 == null) continue;   // a cut-off last line (a run killed while writing) must not stop the verification
+  const k = `${r.station_id}|${hk(t)}`; if (!obs.has(k)) obs.set(k, +r.obs_pm25);
 }
 dropSpikesHourKeys(obs);   // instrument spikes kept in the logs (scripts/obsqc.mjs)
 // observed 24-h mean ending at an hour, from hourly values (≥ 18 of 24, the usual 75 % rule)

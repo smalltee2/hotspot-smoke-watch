@@ -36,9 +36,9 @@ export async function seasonRows(dir, season, keep) {
   return rows;
 }
 
-/** RMSE, bias, hours >= thr caught and false-alarm share of predictions p against obs o */
+/** RMSE, bias, hours > thr caught and false-alarm share of predictions p against obs o */
 export function score(p, o, thr = HCFIT.thr) { let se = 0, b = 0, hi = 0, fc = 0, hit = 0;
-  for (let i = 0; i < o.length; i++) { se += (p[i] - o[i]) ** 2; b += p[i] - o[i]; const H_ = o[i] >= thr, F_ = p[i] >= thr; hi += H_; fc += F_; hit += H_ && F_; }
+  for (let i = 0; i < o.length; i++) { se += (p[i] - o[i]) ** 2; b += p[i] - o[i]; const H_ = o[i] > thr, F_ = p[i] > thr; hi += H_; fc += F_; hit += H_ && F_; }
   const n = Math.max(1, o.length); return { n: o.length, rmse: +Math.sqrt(se / n).toFixed(2), bias: +(b / n).toFixed(2), caught: hit, high: hi, fa: +((fc - hit) / Math.max(1, fc)).toFixed(3) }; }
 
 async function main() {

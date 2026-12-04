@@ -25,6 +25,8 @@ test('VAPID token verifies with the public key it names', () => {
 test('ahead, then now; each once; re-armed when all below', () => {
   const now = Date.parse('2026-12-03T06:00:00Z'), H = 3600e3, v = (n, m) => ({ now: n, tNow: now, max: m, t: now + 3 * H });
   assert.equal(decide({ alerted: 0 }, v(20, 40), now), 'ahead');
+  assert.equal(decide({ alerted: 0 }, v(37.5, 37.5), now), null);                                      // 37.5 is still yellow (Thai PCD): no alert
+  assert.equal(decide({ alerted: 0 }, v(37.5, 37.6), now), 'ahead');
   assert.equal(decide({ alerted: 1, t_alert: '2026-12-03T05:00:00Z' }, v(30, 45), now), null);          // ahead already sent
   assert.equal(decide({ alerted: 1, t_alert: '2026-12-03T05:00:00Z' }, v(40, 45), now), 'now');         // it got there
   assert.equal(decide({ alerted: 0 }, v(45, 50), now), 'now');                                          // straight to now

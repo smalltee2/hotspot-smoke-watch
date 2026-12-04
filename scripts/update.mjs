@@ -78,7 +78,7 @@ const CFG = {
   // shadow test (owner, 29 Nov 2026): kfSlow's Q 0.002 gives a steady gain of 0.11, a memory of ~9 fire-free hours, not weeks. The
   // shadow runs a second slow filter with a memory of ~2 weeks (gain 1/336 per hour: Q/R = K²/(1−K)), a second fire assimilation on
   // its innovations and a second kfA (kfAW), logged only as correctedAW in fcst-*.csv beside correctedA. It changes nothing published;
-  // kfSlow takes this Q only if, over 14 days at the hourly reference monitors, correctedAW catches at least as many hours >= 37.5
+  // kfSlow takes this Q only if, over 14 days at the hourly reference monitors, correctedAW catches at least as many hours above 37.5
   // with no larger false-alarm share and no larger RMSE than correctedA. CAMS only (SILAM has no assimilation).
   kfSlowW: { Q: 1.3e-6, R: 0.15, P0: 0.5, maxGapH: 168 },
   assimilate: true,              // fire-emission assimilation; both pages forecast with it (the developer page can switch it off)
@@ -92,7 +92,7 @@ const CFG = {
   // Pull of long-lead forecasts toward the station climatology (data/static/pm-clim.json): ln(B+1) = (1−w)·ln(F+1) + w·ln(C+1),
   // w by lead, separately for CAMS and SILAM. Zero (no effect) until scripts/fit_clim_blend.mjs has been run on the climfc-*.csv
   // logs below (about 2 weeks; data/history for CAMS, data/history/silam for SILAM) and its weights pasted here unchanged. The
-  // fit keeps a weight only where it catches at least as many hours >= 37.5 µg/m³ with no larger false-alarm share; don't hand-tune.
+  // fit keeps a weight only where it catches at least as many hours above 37.5 µg/m³ with no larger false-alarm share; don't hand-tune.
   // Applied by scripts/climblend.mjs to the published series of the hourly reference monitors (not to the map, and not to the logs).
   climBlend: { cams: [[24, 0], [48, 0], [72, 0], [96, 0]], silam: [[24, 0], [48, 0], [72, 0], [96, 0], [120, 0]], geos: [[24, 0], [48, 0], [72, 0], [96, 0], [120, 0], [240, 0]] },
   climLogLeads: [24, 36, 48, 60, 72, 84, 96, 108, 120],   // h; logged every 3 h at the hourly reference monitors (climfc-*.csv)
@@ -150,6 +150,8 @@ const DATA = SIL && process.env.HSW_DATA ? path.resolve(process.env.HSW_DATA) : 
 if (MODEL === 'silam') { CFG.gridBbox = [92.0, 5.4, 110.0, 24.2]; CFG.gridStep = 0.2; }   // SILAM's own 0.2° nodes
 if (MODEL === 'geos') { CFG.gridBbox = [92.0, 5.5, 110.0, 24.0]; CFG.gridStep = 0.25; }   // the 0.25° nodes of the GEOS-FP extracts
 if (SIL) CFG.assimilate = false;   // no fire-emission assimilation for SILAM (decided 21 Nov 2026) or GEOS-FP: they carry their own fire emissions
+// (the puff model's fire smoke itself is still computed for them: it is an input of the PM2.5 correction, as in the CAMS run; see 3d)
+if (MODEL === 'geos') CFG.climLogLeads = [...CFG.climLogLeads, 144, 168, 192, 216, 240];   // GEOS-FP's days 6-10, so they can be judged and fitted (climBlend.geos to 240 h)
 const now = Date.now();
 const HOUR = 3600e3;
 const RUNLOG = [];
@@ -180,13 +182,13 @@ async function backfillStore(base, dayStart, store) {
 // rain correction reaches the page only while, over the last 14 verified days of the weather log (wxf, the candidate correction
 // in pr_ml), it catches at least as many hours >= 0.5 mm/h of the gauge-adjusted radar (rainobs, a4t rows) as the uncorrected
 // pr_fine, with no larger share of false alarms.
-async function rainDetectCheck(histDir, dayEnd, days = 14) {
+async function rainDetectCheck(histDir, dayEnd, days = 14, prefix = 'wxf') {   // prefix: the source's weather log (wxf IFS, wxfai AIFS ENS; same columns)
   const from = dayEnd - days * 864e5, truth = new Map(), c = { n: 0, wet: 0, hit_f: 0, hit_m: 0, fc_f: 0, fc_m: 0 };
   for (let d = from; d < dayEnd + 864e5; d += 864e5) { const td = thaiDate(d);
     const txt = await fs.readFile(path.join(histDir, td.slice(0, 7), `rainobs-${td.replace(/-/g, '')}.csv`), 'utf8').catch(() => '');
     for (const l of txt.split('\n')) { const v = l.split(','); if (v[1] === 'a4t' && v[10] !== undefined && v[10] !== '' && isFinite(+v[10])) truth.set(`${v[2]}|${v[0]}`, +v[10]); } }
   for (let t = from; t < dayEnd; t += HOUR) { const iso = new Date(t).toISOString();
-    const txt = await fs.readFile(path.join(histDir, iso.slice(0, 7), `wxf-${iso.slice(0, 13).replace(/[-:]/g, '')}.csv`), 'utf8').catch(() => '');
+    const txt = await fs.readFile(path.join(histDir, iso.slice(0, 7), `${prefix}-${iso.slice(0, 13).replace(/[-:]/g, '')}.csv`), 'utf8').catch(() => '');
     for (const l of txt.split('\n').slice(1)) { const v = l.split(','); if (v.length < 12 || v[9] === '' || v[11] === '') continue;
       const y = truth.get(`${v[2]}|${v[1]}`); if (y === undefined) continue;
       const wet = y >= 0.5, f = +v[9], m = +v[11]; c.n++; c.wet += wet;
@@ -766,6 +768,7 @@ async function main() {
           const esP = !D ? null : D.shiftH ? (metPure ? sampleMet(metPure, st.lat, st.lon, H + HOUR + D.shiftH * HOUR)?.pr : null) : es;
           let nv = ''; if (ki >= 0 && H >= nc.t0) { const G = webR, ix = Math.round((st.lon - G.lon0) / G.step), iy = Math.round((st.lat - G.lat0) / G.step); if (ix >= 0 && iy >= 0 && ix < G.nx && iy < G.ny) { const q = nc.fields[ki][iy * G.nx + ix]; if (q >= 0) nv = +(q / 10 * sc.factor).toFixed(2); } }
           // AIFS ENS (aifs_*: the same three model members from AIFS and its own diagnosis; persistence and nowcast are shared)
+          // (aifs_shift_mmh reads the pure AIFS fields, as the page does: compare an AIFS fit with an IFS fit on ecmwf_shift_pure_mmh)
           const ok = v => (v != null && Number.isFinite(v) ? +v.toFixed(2) : ''), ea = Mai ? sampleMet(Mai, st.lat, st.lon, H + HOUR).pr : null;
           const eaS = Mai && Dai ? sampleMet(Mai, st.lat, st.lon, H + HOUR + Dai.shiftH * HOUR).pr : null, faA = Dai ? diagFactorAt(Dai, st.lat, st.lon) : null;
           rows.push([iss, new Date(H).toISOString().slice(0, 13) + ':00Z', L, st.id, st.lat, st.lon, +e.toFixed(2), es == null ? '' : +es.toFixed(2), fa == null ? '' : +(e * fa).toFixed(2), pe ?? '', nv, +(await rainFactor(DATA, st.lat, st.lon, H)).toFixed(3), esP == null ? '' : +esP.toFixed(2), (v => v === undefined ? '' : +v.toFixed(3))(ecprAt(ECPR, st.lat, st.lon, H + HOUR)),
@@ -895,7 +898,7 @@ async function main() {
           const cT = onT && d.down != null ? T2ENG.correction(W.st.t2, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: t2Features(o) }) : 0;
           const cP = candP && prF != null ? PRENG.correction(W.st.pr, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: prFeatures(o) }) : 0;
           // humidity and 10-m wind at the station (ECMWF at valid − 30 min, as the Air4Thai hourly means), and their candidate corrections
-          const rhE = m?.rh != null && Number.isFinite(m.rh) ? m.rh : null, wsE = m && Number.isFinite(m.u10) ? Math.hypot(m.u10, m.v10) : null;
+          const rhE = m?.rh != null && Number.isFinite(m.rh) ? m.rh : null, wsE = m && Number.isFinite(m.ws10) ? m.ws10 : m && Number.isFinite(m.u10) ? Math.hypot(m.u10, m.v10) : null;   // ws10: an ensemble's mean member speed (AIFS; the speed of the mean wind is lower), else the model's own speed
           Object.assign(o, { rh: rhE ?? NaN, oRH: oWx?.rh ?? NaN, lastErrRH: oWx?.rh != null && fH != null ? oWx.rh - fH : NaN, ws: wsE ?? NaN, ws100: m?.ws ?? NaN, oWS: oWx?.ws ?? NaN, lastErrWS: oWx?.ws != null && fW != null ? oWx.ws - fW : NaN });
           const cH = onH && rhE != null ? RHENG.correction(W.st.rh, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: rhFeatures(o) }) : 0;
           const cW = onW && wsE != null ? WSENG.correction(W.st.ws, { lead: L, hloc: new Date(tv + 7 * HOUR).getUTCHours(), x: wsFeatures(o) }) : 0;
@@ -938,6 +941,11 @@ async function main() {
     // Once per AIFS run both forecasts are logged at the Air4Thai stations (aifscmp-*.csv), and once a day both are scored (scripts/aifs_score.mjs).
     if (!SIL) try {
       const R = aiRuns[0];
+      // the page file is the run this run used (aifs_ens.py runs after this step and writes only the history file)
+      const aiPage = path.join(DATA, 'aifs-ens.json');
+      if (R && R.run > now - AIFS.maxAgeH * HOUR) { const iso = new Date(R.run).toISOString();
+        await fs.copyFile(path.join(DATA, 'history', iso.slice(0, 7), `aifsens-${iso.slice(0, 13).replace(/[-T]/g, '')}.json`), aiPage);
+      } else await fs.rm(aiPage, { force: true });
       if (R && R.run > now - AIFS.maxAgeH * HOUR) {
         state.aifs ||= {};
         if (state.aifs.logged !== R.run) {
@@ -952,7 +960,7 @@ async function main() {
               const pa = aifsBlockAt(R, 'pr', s.lat, s.lon, V), m = V <= met1 ? sampleMet(met, s.lat, s.lon, V) : null;
               rows.push([iso(tI), iso(R.run), iso(V), (V - tI) / HOUR, s.id, Math.round(sampleGrid(demV, s.lat, s.lon) ?? 0), f2(ec?.down), f2(ec?.terrain), f2(aifsAt(R, 't2', s.lat, s.lon, tm)),
                 f2(ai?.terrain), f2(ai?.down), f2(aifsAt(R, 't2sd', s.lat, s.lon, tm)), ne === 6 ? f2(pe / 6) : '', pa == null ? '' : f2(pa > 0 ? pa * await rainFactor(DATA, s.lat, s.lon, V) : 0),
-                f2(aifsBlockAt(R, 'p1', s.lat, s.lon, V)), m ? f2(Math.hypot(m.u10, m.v10)) : '', f2(aifsAt(R, 'ws10', s.lat, s.lon, V))]); } }
+                f2(aifsBlockAt(R, 'p1', s.lat, s.lon, V)), m ? f2(Math.hypot(m.u10, m.v10)) : '', f2(aifsAt(R, 'ws10', s.lat, s.lon, V)), R.f.p3 ? f2(aifsBlockAt(R, 'p3', s.lat, s.lon, V)) : '']); } }
           const cf = path.join(DATA, 'history', new Date(R.run).toISOString().slice(0, 7), `aifscmp-${new Date(R.run).toISOString().slice(0, 13).replace(/[-T]/g, '')}.csv`);
           if (rows.length && await fs.access(cf).then(() => false, () => true)) { await appendCSV(cf, AIFS_CMP_HEADER, rows); log(`AIFS ENS comparison log ${path.basename(cf)}: ${rows.length} rows`); }
           state.aifs.logged = R.run;
@@ -1191,7 +1199,7 @@ async function main() {
         state.ml2 ||= { nFeat: NAMES2.length, since: now };
         const rec2 = ENG2.dailyLearn(state.ml2, rows2From(rows, obsH), { now, dayStart, dayEnd, label: 'PM2.5 v2', log });
         const k = state.ml2.check = await pmHighCheck(path.join(DATA, 'history'), dayEnd, obsH, ML2.checkDays, state.ml2.since || 0);
-        const m = `PM2.5 correction v2 check (${k.days} d, ${k.n} station-hours at hourly reference monitors, ${k.high} at >= ${ML2.thr}): caught ${k.hit2} v2 vs ${k.hit1} live, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'too few rows yet, live correction kept' : k.ok ? 'v2 published' : 'live correction kept'}`;
+        const m = `PM2.5 correction v2 check (${k.days} d, ${k.n} station-hours at hourly reference monitors, ${k.high} above ${ML2.thr}): caught ${k.hit2} v2 vs ${k.hit1} live, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'too few rows yet, live correction kept' : k.ok ? 'v2 published' : 'live correction kept'}`;
         log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=PM2.5 correction v2::${m}`);
         mlRec.v2 = { ...rec2, check: k }; await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `ml-${yday.replace(/-/g, '')}.json`), mlRec);
       } catch (e) { log(`PM2.5 correction v2 daily learning failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=PM2.5 correction v2::${e.message}`); }
@@ -1200,7 +1208,7 @@ async function main() {
         state.pmNow ||= { since: now };
         const obsN = await loadObsHourly(path.join(DATA, 'history'), dayEnd - (PMNOW.checkDays + 2) * 864e5);
         const k = state.pmNow.check = await pmNowCheck(path.join(DATA, 'history'), dayEnd, obsN, PMNOW.checkDays);
-        const m = `PM2.5 nowcast check (${k.days} d, ${k.n} station-hours at leads 1–${PMNOW.maxLeadH} h, ${k.high} at >= 37.5): all rebuilt on the hours each run really had, with the current definition; caught ${k.hit2} with vs ${k.hit1} without, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'not enough days of rows yet, logged only' : k.ok ? 'published' : 'logged only'}`;
+        const m = `PM2.5 nowcast check (${k.days} d, ${k.n} station-hours at leads 1–${PMNOW.maxLeadH} h, ${k.high} above 37.5): all rebuilt on the hours each run really had, with the current definition; caught ${k.hit2} with vs ${k.hit1} without, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'not enough days of rows yet, logged only' : k.ok ? 'published' : 'logged only'}`;
         log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=PM2.5 nowcast::${m}`);
         if (mlRec) { mlRec.nowcast = k; await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `ml-${yday.replace(/-/g, '')}.json`), mlRec); }
       } catch (e) { log(`PM2.5 nowcast check failed: ${e.message}`); }
@@ -1211,7 +1219,7 @@ async function main() {
         const fitRows = await diurnalRows(path.join(DATA, 'history'), dayEnd - (DIURNAL.winDays + 3) * 864e5, dayEnd, obsD);
         state.diurnal = { fit: diurnalFit(fitRows, dayEnd), fitted: now, nFit: fitRows.length, check: await diurnalCheck(path.join(DATA, 'history'), dayEnd, obsD) };
         const k = state.diurnal.check, ev = [19, 20, 21, 22].map(h => state.diurnal.fit.G[h]);
-        const m = `PM2.5 diurnal shape check (${k.days} d, ${k.n} station-hours at leads 1–${DIURNAL.maxLeadH} h, ${k.high} at >= ${DIURNAL.thr}): caught ${k.hit2} with vs ${k.hit1} without, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'not enough rows yet, logged only' : k.ok ? 'published' : 'logged only'}; fit on ${fitRows.length} rows, shape at 19–22 h ${ev.map(v => (v >= 0 ? '+' : '') + v.toFixed(3)).join(' ')}`;
+        const m = `PM2.5 diurnal shape check (${k.days} d, ${k.n} station-hours at leads 1–${DIURNAL.maxLeadH} h, ${k.high} above ${DIURNAL.thr}): caught ${k.hit2} with vs ${k.hit1} without, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'not enough rows yet, logged only' : k.ok ? 'published' : 'logged only'}; fit on ${fitRows.length} rows, shape at 19–22 h ${ev.map(v => (v >= 0 ? '+' : '') + v.toFixed(3)).join(' ')}`;
         log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=PM2.5 diurnal shape::${m}`);
         if (mlRec) { mlRec.diurnal = k; await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `ml-${yday.replace(/-/g, '')}.json`), mlRec); }
       } catch (e) { log(`PM2.5 diurnal shape check failed: ${e.message}`); }
@@ -1249,7 +1257,8 @@ async function main() {
     use2 = mlOn && state.ml2.check?.ok === true;
     log(`PM2.5 correction v2 computed at ${n2} hourly stations (weights ${JSON.stringify(Object.fromEntries(Object.entries(state.ml2.weights).map(([k, v]) => [k, +v.toFixed(3)])))}); ${use2 ? 'published' : 'logged only'}`);
   } catch (e) { use2 = false; log(`PM2.5 correction v2 failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=PM2.5 correction v2::${e.message}`); }
-  // CAMS 24-h mean ending at hour j (as logged in the forecast log's cams24 column), for the hindcast expert
+  // CAMS 24-h mean ending at hour j (as logged in the forecast log's cams24 column, which is written only where the station has its
+  // 24-h forecast mean, fc24), for the hindcast expert: applied on the same rows it is scored on
   const rawM24 = (arr, j) => { let su = 0, n = 0; for (let q = j - 23; q <= j; q++) { const v = q >= 0 ? arr?.[q] : null; if (v != null) { su += v; n++; } } return n >= 18 ? su / n : null; };
   if (mlOn) {
     let nAdj = 0;

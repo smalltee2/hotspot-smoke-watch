@@ -50,7 +50,7 @@ function collector(def) {
       for (const [m, v] of Object.entries(F)) add(D[`${day}|${L}|${g}|${metric}|${m}`] ||= agg(), v, o);
       if (stationId && metric === def.stationMetric && g === def.stationGroupOf(stationId)) for (const m of [def.raw, def.published, def.ref]) add(ST[`${stationId}|${L}|${m}`] ||= agg(), F[m], o);
       if (metric === def.thrMetric && g === def.allGroup) for (const T of def.thresholds) for (const m of [def.raw, def.published, def.ref]) {
-        const c = (CT[`${day}|${L}|${T}|${m}`] ||= { h: 0, m: 0, f: 0, n: 0 }), fo = F[m] >= T, ob = o >= T; c.n++; if (fo && ob) c.h++; else if (ob) c.m++; else if (fo) c.f++; }
+        const c = (CT[`${day}|${L}|${T}|${m}`] ||= { h: 0, m: 0, f: 0, n: 0 }), fo = def.above ? F[m] > T : F[m] >= T, ob = def.above ? o > T : o >= T; c.n++; if (fo && ob) c.h++; else if (ob) c.m++; else if (fo) c.f++; }
     },
     extra(day, L, g, metric, model, f, o) { if (f == null || o == null) return; add(D[`${day}|${L}|${g}|${metric}|${model}`] ||= agg(), f, o); },
     serie(id, L, i, vals) { let s = SER.get(id); if (!s) SER.set(id, s = {}); (s[L] ||= []).push([i, ...vals.map(v => v == null ? null : +(+v).toFixed(2))]); },
@@ -83,7 +83,7 @@ async function main() {
   dropSpikesHourKeys(obs);   // instrument spikes kept in the logs (scripts/obsqc.mjs)
   const obs24 = (id, t) => { let s = 0, n = 0; for (let i = 0; i < 24; i++) { const v = obs.get(`${id}|${k13(t - i * H)}`); if (v != null) { s += v; n++; } } return n >= 18 ? s / n : null; };
   const pmGroup = new Map();   // station id → group, from the logs
-  const PM = collector({ raw: 'cams', published: 'system', ref: 'persistence', allGroup: '__none__', thrMetric: '24h', thresholds: [37.5, 75], stationMetric: '24h',
+  const PM = collector({ raw: 'cams', published: 'system', ref: 'persistence', allGroup: '__none__', thrMetric: '24h', thresholds: [37.5, 75], above: true, stationMetric: '24h',
     stationGroupOf: id => pmGroup.get(id) });
   const pmThr = {};   // thresholds per group (each group has its own table)
   for (const f of files.filter(f => /fcst-\d{8}T\d{2}\.csv$/.test(f))) {
@@ -107,7 +107,7 @@ async function main() {
         if (mlv != null) { PM.extra(day, L, g, '24h', '+ml', mlv, o24); PM.extra(day, L, g, '24h', '+ml_base', first(r.blend24A, r.blend24), o24); }
       }
       if (o24 != null && Object.values(F24).every(v => v != null)) for (const T of [37.5, 75]) for (const mm of ['cams', 'system', 'persistence']) {
-        const c = (pmThr[`${day}|${L}|${g}|${T}|${mm}`] ||= { h: 0, m: 0, f: 0, n: 0 }), fo = F24[mm] >= T, ob = o24 >= T; c.n++; if (fo && ob) c.h++; else if (ob) c.m++; else if (fo) c.f++; }
+        const c = (pmThr[`${day}|${L}|${g}|${T}|${mm}`] ||= { h: 0, m: 0, f: 0, n: 0 }), fo = F24[mm] > T, ob = o24 > T; c.n++; if (fo && ob) c.h++; else if (ob) c.m++; else if (fo) c.f++; }
       if (basis === 'h') PM.pair(day, L, g, '1h', { cams: num(r.cams_raw), kalman: num(r.corrected), system: sys1, persistence: pers1 }, o1, null);
       if (g !== 'lc' && SERIES_LEADS.includes(L) && tv >= tSeries) PM.serie(id, L, si(tv), [o24, num(r.cams24), sys24, o1, num(r.cams_raw), sys1]);
     }
@@ -186,7 +186,7 @@ async function main() {
       groups: { a4t24: 'Air4Thai stations (24-h means)', href: 'Hourly reference monitors', lc: 'Low-cost sensors' }, defaultGroup: 'href',
       metrics: { '24h': '24-h mean (Thai AQI basis)', '1h': 'hourly value' }, metricGroups: { '1h': ['href', 'lc'] },
       stationGroups: { a4t24: 'Air4Thai 24-h', href: 'hourly reference', lc: 'low-cost' }, stationMetric: '24h',
-      thresholds: [[37.5, '37.5 µg/m³ (Thai PCD orange: unhealthy for sensitive groups)'], [75, '75 µg/m³ (Thai PCD red: unhealthy)']], thrMetric: '24h',
+      thresholds: [[37.5, 'above 37.5 µg/m³ (Thai PCD orange: unhealthy for sensitive groups)'], [75, 'above 75 µg/m³ (Thai PCD red: unhealthy)']], thrAbove: true, thrMetric: '24h',
       refNote: 'persistence = the newest observation the forecast had at issue time',
       steps: [['Kalman correction of CAMS', 'cams', 'kalman'], ['blend (Kalman + station weighting)', 'kalman', 'blend'], ['fire assimilation', '+assim_base', '+assim'], ['self-learning correction', '+ml_base', '+ml']],
       series: { cols: { '24h': [1, 2, 3], '1h': [4, 5, 6] } },

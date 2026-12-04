@@ -5,14 +5,15 @@
 // and the observed rain of the station (rainobs-*.csv, kind a4t: the gauge-adjusted radar where a radar sees it, GSMaP otherwise;
 // as the weather ML's truth). Rain is judged on 6-h totals (AIFS has no hourly rain): a wet block is >= 3 mm in 6 h (0.5 mm/h on
 // average, the project's rain-hour threshold); caught = wet blocks forecast wet, false alarms = share of the forecast-wet blocks that
-// were dry; for AIFS also the ensemble's chance of >= 1 mm read as "wet" at >= 50 %. Only rows where both forecasts exist count, so
-// the two are always scored on the same station-hours.
+// were dry; for AIFS also the ensemble's chance of the same >= 3 mm (p3_ai) read as "wet" at >= 50 %. Only rows where both forecasts
+// exist count, so the two are always scored on the same station-hours; and only logs issued within MAXAGE_H of the AIFS run, so
+// AIFS is not a day older than the IFS forecast it is compared with (the first log, of 3 Dec 2026, was written 22 h after its run).
 // Run: node scripts/aifs_score.mjs [days]   (also once a day from update.mjs; writes data/aifs-score.json)
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const H = 3600e3, WET6 = 3, n = v => (v === '' || v == null ? NaN : +v);
+const H = 3600e3, WET6 = 3, MAXAGE_H = 12, n = v => (v === '' || v == null ? NaN : +v);
 const parse = txt => { const [h, ...l] = txt.trim().split('\n'), k = h.split(','); return l.map(x => { const v = x.split(','); return Object.fromEntries(k.map((c, i) => [c, v[i]])); }); };
 
 async function files(dir, re) { const out = [];
@@ -25,17 +26,18 @@ export function score(cmp, T, W, R) {
   const by = new Map();
   for (const r of cmp) {
     const d = Math.ceil(n(r.lead_h) / 24), V = Date.parse(r.valid_utc), id = r.station_id; if (!(d >= 1)) continue;
+    if (r.issued_utc && r.run_utc && Date.parse(r.issued_utc) - Date.parse(r.run_utc) > MAXAGE_H * H) continue;   // AIFS run much older than the IFS one
     const s = by.get(d) || by.set(d, { t2: { ec: [], ai: [], aiRaw: [], aiTer: [] }, ws: { ec: [], ai: [], obs: [] }, pr: { n: 0, wet: 0, hitEc: 0, faEc: 0, fcEc: 0, hitAi: 0, faAi: 0, fcAi: 0, hitP: 0, faP: 0, fcP: 0, ec: [], ai: [] } }).get(d);
     const To = T.get(`${id}|${V}`), eD = n(r.t2_ec_down), aD = n(r.t2_ai_down);
     if (Number.isFinite(To) && Number.isFinite(eD) && Number.isFinite(aD)) { s.t2.ec.push(eD - To); s.t2.ai.push(aD - To); s.t2.aiRaw.push(n(r.t2_ai_raw) - To); s.t2.aiTer.push(n(r.t2_ai_terrain) - To); }
     const Wo = W.get(`${id}|${V}`), we = n(r.ws10_ec), wa = n(r.ws10_ai);
     if (Number.isFinite(Wo) && Number.isFinite(we) && Number.isFinite(wa)) { s.ws.ec.push(we - Wo); s.ws.ai.push(wa - Wo); s.ws.obs.push(Wo); }
     let ob = 0, k = 0; for (let h = 0; h < 6; h++) { const v = R.get(`${id}|${V - h * H}`); if (Number.isFinite(v)) { ob += v; k++; } }
-    const pe = n(r.pr6_ec) * 6, pa = n(r.pr6_ai) * 6, p1 = n(r.p1_ai);
+    const pe = n(r.pr6_ec) * 6, pa = n(r.pr6_ai) * 6, p3 = n(r.p3_ai);
     if (k === 6 && Number.isFinite(pe) && Number.isFinite(pa)) { const P = s.pr, wet = ob >= WET6; P.n++; P.wet += wet; P.ec.push(pe - ob); P.ai.push(pa - ob);
       if (pe >= WET6) { P.fcEc++; if (wet) P.hitEc++; else P.faEc++; }
       if (pa >= WET6) { P.fcAi++; if (wet) P.hitAi++; else P.faAi++; }
-      if (Number.isFinite(p1) && p1 >= 50) { P.fcP++; if (wet) P.hitP++; else P.faP++; } }
+      if (Number.isFinite(p3) && p3 >= 50) { P.fcP++; if (wet) P.hitP++; else P.faP++; } }
   }
   const rmse = a => (a.length ? +Math.sqrt(a.reduce((x, e) => x + e * e, 0) / a.length).toFixed(2) : null), bias = a => (a.length ? +(a.reduce((x, e) => x + e, 0) / a.length).toFixed(2) : null);
   const out = [];
@@ -62,7 +64,7 @@ async function main() {
   await fs.writeFile(path.join(ROOT, 'data', 'aifs-score.json'), JSON.stringify(S));
   console.log(`AIFS ENS vs current weather: ${S.runs} runs`);
   for (const d of S.byDay) console.log(`day ${d.day}: t2 (${d.t2.n}) RMSE/bias current ${d.t2.ec.rmse}/${d.t2.ec.bias}, AIFS ${d.t2.ai.rmse}/${d.t2.ai.bias} (raw ${d.t2.aiRaw.rmse}, terrain ${d.t2.aiTerrain.rmse}) °C; ` +
-    `wind (${d.ws10.n}) ${d.ws10.ec.rmse}/${d.ws10.ec.bias} vs ${d.ws10.ai.rmse}/${d.ws10.ai.bias} m/s; rain 6 h (${d.rain6.n}, ${d.rain6.wet} wet) caught ${d.rain6.ec.caught} vs ${d.rain6.ai.caught} (P>=50 % ${d.rain6.aiP50.caught}), ` +
+    `wind (${d.ws10.n}) ${d.ws10.ec.rmse}/${d.ws10.ec.bias} vs ${d.ws10.ai.rmse}/${d.ws10.ai.bias} m/s; rain 6 h (${d.rain6.n}, ${d.rain6.wet} wet) caught ${d.rain6.ec.caught} vs ${d.rain6.ai.caught} (chance of >= 3 mm >= 50 %: ${d.rain6.aiP50.caught}), ` +
     `false alarms ${d.rain6.ec.falseAlarmPct} % vs ${d.rain6.ai.falseAlarmPct} % (${d.rain6.aiP50.falseAlarmPct} %)`);
 }
 if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => console.log(`AIFS score failed: ${e.message}`));

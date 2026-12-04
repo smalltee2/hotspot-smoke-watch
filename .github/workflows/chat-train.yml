@@ -37,7 +37,7 @@ jobs:
       - name: Retrain (linear and a small neural network; the development set picks, the old model stays if the test accuracy would drop)
         run: node scripts/chat_train.mjs --gate
       - name: Unit tests of the classifier
-        run: node --test scripts/chatml.test.mjs scripts/chat_pages.test.mjs
+        run: node --test scripts/chatml.test.mjs scripts/chat_pages.test.mjs scripts/chat_llm_label.test.mjs
       - name: Commit
         run: |
           git config user.name "hotspot-bot"

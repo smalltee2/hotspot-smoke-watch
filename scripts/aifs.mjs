@@ -56,11 +56,12 @@ export function aifsBlockAt(R, k, lat, lon, t) {
 
 /** a met-like object (scripts/met.mjs layout, one grid, hourly, Float32) of the AIFS ensemble mean from `from` to `to`, each hour
  *  from the newest run that holds it, read by the same code as the IFS weather (sampleMet, t2Down, downscaleT2, rainDiag):
- *    t2, rh, u10, v10   instantaneous, linear between the 6-hourly steps
+ *    t2, rh, u10, v10, ws10   instantaneous, linear between the 6-hourly steps (ws10: the members' mean speed, the wind the
+ *                       station logs use, as the speed of the mean wind is too low where the members disagree)
  *    pr                 the rain of the hour ending t: the mean rate of the 6-h block holding that hour (AIFS has no hourly rain)
  *  (no 100-m wind and no boundary layer: sampleMet's ws, from u/v, is NaN, a missing input to the weather ML, as in training);
  *  null without orography (the terrain step needs the model's heights) */
-export function aifsMet(runs, from, to, vars = ['t2', 'pr', 'rh', 'u10', 'v10']) {
+export function aifsMet(runs, from, to, vars = ['t2', 'pr', 'rh', 'u10', 'v10', 'ws10']) {
   const R0 = runs[0]; if (!R0?.oro) return null;
   const times = []; for (let t = Math.ceil(from / H) * H; t <= to; t += H) times.push(t);
   const n = R0.nx * R0.ny, same = r => r.nx === R0.nx && r.ny === R0.ny, data = {};
@@ -79,4 +80,4 @@ export function aifsMet(runs, from, to, vars = ['t2', 'pr', 'rh', 'u10', 'v10'])
   return { times, vars, grids: [{ lon0: R0.lon0, lat0: R0.lat0, step: R0.step, nx: R0.nx, ny: R0.ny, elev: Array.from(R0.oro, v => (Number.isFinite(v) ? v : 0)), data }] };
 }
 
-export const CMP_HEADER = 'issued_utc,run_utc,valid_utc,lead_h,station_id,elev_m,t2_ec_down,t2_ec_terrain,t2_ai_raw,t2_ai_terrain,t2_ai_down,t2_ai_sd,pr6_ec,pr6_ai,p1_ai,ws10_ec,ws10_ai';
+export const CMP_HEADER = 'issued_utc,run_utc,valid_utc,lead_h,station_id,elev_m,t2_ec_down,t2_ec_terrain,t2_ai_raw,t2_ai_terrain,t2_ai_down,t2_ai_sd,pr6_ec,pr6_ai,p1_ai,ws10_ec,ws10_ai,p3_ai';

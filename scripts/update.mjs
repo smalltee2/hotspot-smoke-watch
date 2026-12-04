@@ -19,7 +19,7 @@ import path from 'node:path';
 import { buildDEM, sampleGrid } from './dem.mjs';
 import { regressionKriging, krigeField, clampAux } from './rk.mjs';
 import { fetchMet, sampleMet, packMet, packTraj, MET_MODEL } from './met.mjs';
-import { updateRadar, scoreRadar, mergeRadarIntoMet, nowcast as radarNowcast, webRadar, radarAt, rainDiag, diagFactorAt, persistAt } from './radar.mjs';
+import { updateRadar, scoreRadar, mergeRadarIntoMet, nowcast as radarNowcast, webRadar, radarAt, radarDay, rainDiag, diagFactorAt, persistAt } from './radar.mjs';
 import { updateGsmap, mergeIntoMet, webRain, GSCFG } from './gsmap.mjs';
 import { fetchGauges, scoreGauges, gsmapAt, rainFactor } from './thaiwater.mjs';
 import { updatePardig, obsRain } from './pardig.mjs';
@@ -712,6 +712,9 @@ async function main() {
         // pardig_* at the end, so readers by position (rainDetectCheck: radar_mmh = column 10) are unchanged
         if (nH >= 20) { await appendCSV(rf, 'hour_end_utc,kind,station_id,lat,lon,gauge_mm,gsmap_cell,gsmap_bil,gsmap_fine,gsmap_src,radar_mmh,pardig_cell,pardig_fine', rowsR); log(`observed-rain archive ${path.basename(rf)}: ${nH} hours, ${rowsR.length} rows`); }
         else log(`observed-rain archive for ${yday}: only ${nH} GSMaP/PARDIG/radar hours held, not written`);
+        // the whole radar field of the day, per 0.025° cell: hours seen, hours >= 0.5 mm/h, daily sum (radarDay in radar.mjs), for a fixed
+        // ground-clutter map fitted on days the gauges around a cell stay dry (owner, 4 Dec 2026); not read by the forecast
+        if (rcache) { const D = radarDay(rcache, d0); if (D.hours >= 20) { await writeJSON(rf.replace(/rainobs-(\d+)\.csv$/, 'radarday-$1.json'), { ...D, factor: RADAR_F0 }); log(`radar day summary ${yday}: ${D.hours} hours, ${D.wetCells} cells wet at least once`); } }
       }
     } catch (e) { log(`observed-rain archive failed: ${e.message}`); }
   } catch (e) { log(`GSMaP observed rain failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=GSMaP rain::${e.message}`); }
@@ -1364,7 +1367,7 @@ async function main() {
       if (withInc) c = Math.max(0, c + incPrev(s, s.obs.t, '24'));   // the increment forecast for this hour by an earlier run (out of sample)
       const x = [Math.log(c + 1)]; if (dem) { const e = sampleGrid(dem, s.lat, s.lon); if (e == null) return; x.push(e / 1000); }
       if (met) { const m = sampleMet(met, s.lat, s.lon, s.obs.t); x.push(Math.log(Math.max(m.blh, 50) / 1000), m.ws); }
-      rkObs.push({ id: s.id, lat: s.lat, lon: s.lon, y: Math.log(ov + 1), x, obs: ov, cams: c, t: s.obs.t, cc: s.country, lc: !s.monitor });
+      rkObs.push({ id: s.id, lat: s.lat, lon: s.lon, y: Math.log(ov + 1), x, obs: ov, raw: o24.v, cams: c, t: s.obs.t, cc: s.country, lc: !s.monitor });
     });
     if (rkObs.length < CFG.rk.minStations) { log(`${label} skipped: only ${rkObs.length} monitors with fresh data`); return null; }
     const out = regressionKriging(rkObs, { lon0: g[0], lat0: g[1], step: rs, nx: rnx, ny: rny }, { K: CFG.rk.K, declusterDeg: CFG.rk.declusterDeg });
@@ -1386,7 +1389,7 @@ async function main() {
         declustered: { cams: werr(rkObs.map(r => r.cams), o), rk: werr(out.cv, o) }, byArea: areaCV, byType: typeCV },
       regCov: { s2n: +out.regCov.s2n.toPrecision(4), xbar: out.regCov.xbar.map(x => +x.toPrecision(6)), covSlope: out.regCov.covSlope && out.regCov.covSlope.map(r => r.map(x => +x.toPrecision(6))) } };
     // per-site leave-one-out values of this analysis (not written to latest.json): logged to history for the daily evaluation of the map
-    Object.defineProperty(rk, 'cvRows', { value: rkObs.map((r, k) => [r.id, r.lc ? 0 : 1, +r.obs.toFixed(1), +r.cams.toFixed(1), +out.cv[k].toFixed(1)]), enumerable: false });
+    Object.defineProperty(rk, 'cvRows', { value: rkObs.map((r, k) => [r.id, r.lc ? 0 : 1, +r.obs.toFixed(1), +r.cams.toFixed(1), +out.cv[k].toFixed(1), r.lc ? +r.raw.toFixed(1) : '']), enumerable: false });
     // bias field for the page: B = predicted ln(PM24+1) − ln(C24+1) on the residual grid, applied to the hourly C as (c+1)·e^(w·B) − 1;
     // total σ (kriged residual + regression part) on the same grid
     const R = out.resid, cg = M.grid, GD = M.gdef, gnx = GD.nx, gny = GD.ny, B = new Array(R.nx * R.ny), SD = new Array(R.nx * R.ny);
@@ -1515,10 +1518,12 @@ async function main() {
   // IQAir readings of this run (scripts/iqair.mjs), for the 7-day comparison in accuracy.mjs
   if (newRun && !SIL) { const iqRows = Object.entries(state.iqair || {}).filter(([, v]) => v.asked === now && v.t).map(([id, v]) => [new Date(v.t).toISOString(), id, String(v.label || v.name).replace(/[,"]/g, ' '), v.lat, v.lon, v.aqius]);
     if (iqRows.length) await appendCSV(path.join(hdir, `iqair-${stamp}.csv`), 'time_utc,city_id,name,lat,lon,aqius', iqRows); }
-  // map: leave-one-out value of the 0.025° analysis at every input site (24-h means at the analysis hour), for the daily evaluation (map vs CAMS)
+  // map: leave-one-out value of the 0.025° analysis at every input site (24-h means at the analysis hour), for the daily evaluation (map vs CAMS);
+  // obs24_raw: a low-cost sensor's own 24-h mean before the scaling to the reference (which clamps raw values below ~3.6 µg/m³ to 0), so a dead
+  // sensor (raw 0) can be told from clean air (owner, 4 Dec 2026: test of dropping dead sensors from the map correction)
   const mapRows = [];
   for (const [ver, r] of [['map', rk], ['mapA', rkA]]) if (r && r.cvRows) for (const row of r.cvRows) mapRows.push([iso.slice(0, 13) + ':00Z', new Date(r.t).toISOString().slice(0, 13) + ':00Z', ver, ...row]);
-  if (newRun) await appendCSV(path.join(hdir, `map-${stamp}.csv`), 'run_utc,analysis_utc,version,station_id,monitor,obs24,cams24,map_loo', mapRows);
+  if (newRun) await appendCSV(path.join(hdir, `map-${stamp}.csv`), 'run_utc,analysis_utc,version,station_id,monitor,obs24,cams24,map_loo,obs24_raw', mapRows);
   // forecast log: without and with the fire assimilation (corrA, blend24A), so verify.mjs scores both on the same rows
   const fRows = [], stIndex = new Map(stations.map((s, i) => [s.id, i]));
   const m24 = (arr, j) => { if (!arr) return ''; let su = 0, n = 0; for (let q = j - 23; q <= j; q++) { const v = q >= 0 ? arr[q] : null; if (v != null) { su += v; n++; } } return n >= 18 ? r1(su / n) : ''; };

@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEA-HAF Mobile Prototype — หน้าผู้ใช้งานทั่วไป</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f1f5f9;
+      --card: #ffffff;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --border: #e2e8f0;
+      --primary: #283a78;
+      --primary-foreground: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --card: #111827;
+        --foreground: #f8fafc;
+        --muted-foreground: #94a3b8;
+        --border: #1e293b;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+      }
+    }
+    * { box-sizing: border-box; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Simulated phone theme tokens (scoped only to #phone-screen) */
+    #phone-screen.m-light {
+      --m-bg: #f4f7fb;
+      --m-surface: #ffffff;
+      --m-surface-soft: #eef2f8;
+      --m-glass: rgba(255, 255, 255, 0.86);
+      --m-border: rgba(15, 23, 42, 0.09);
+      --m-text: #0f172a;
+      --m-muted: #52607a;
+      --m-ink: #283a78;
+      --m-ink-soft: rgba(40, 58, 120, 0.10);
+      --m-map-bg: #dbeafe;
+      --m-land: #f1f5f9;
+      --m-land-stroke: #94a3b8;
+    }
+    #phone-screen.m-dark {
+      --m-bg: #090d16;
+      --m-surface: #131b2c;
+      --m-surface-soft: #1b253a;
+      --m-glass: rgba(19, 27, 44, 0.88);
+      --m-border: rgba(148, 163, 184, 0.16);
+      --m-text: #f1f5f9;
+      --m-muted: #94a3b8;
+      --m-ink: #b3c1f2;
+      --m-ink-soft: rgba(179, 193, 242, 0.15);
+      --m-map-bg: #0f172a;
+      --m-land: #1e293b;
+      --m-land-stroke: #475569;
+    }
+
+    #phone-screen {
+      background: var(--m-bg);
+      color: var(--m-text);
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .m-card {
+      background: var(--m-surface);
+      border: 1px solid var(--m-border);
+    }
+    .m-glass {
+      background: var(--m-glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--m-border);
+    }
+    .m-soft {
+      background: var(--m-surface-soft);
+    }
+    .m-muted { color: var(--m-muted); }
+    .m-ink { color: var(--m-ink); }
+    .m-ink-bg { background: var(--m-ink-soft); color: var(--m-ink); }
+
+    /* Bottom sheet slide animation */
+    .sheet-panel {
+      transform: translateY(100%);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sheet-panel.open {
+      transform: translateY(0);
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+    .live-dot { animation: pulseDot 2s infinite; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-6xl mx-auto px-4 py-5 space-y-5">
+
+    <!-- Top Control Bar -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="space-y-1 min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">
+            Interactive Prototype
+          </span>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight">
+            SEA-HAF Mobile Redesign — หน้าผู้ใช้งานทั่วไป (Public Page)
+          </h1>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">
+          ทดลองกดใช้งานทุกแท็บได้จริงในกรอบมือถือ (390×844) · สลับสถานการณ์ฝุ่นและธีมเพื่อดูการปรับสีอัตโนมัติ
+        </p>
+      </div>
+
+      <!-- Prototype Controls -->
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <div class="inline-flex rounded-xl border border-[var(--border)] p-1 bg-[var(--background)]">
+          <button id="btn-scen-good" onclick="setScenario('good')" class="px-3 py-1.5 rounded-lg font-medium transition">
+            อากาศดี (13.2)
+          </button>
+          <button id="btn-scen-high" onclick="setScenario('high')" class="px-3 py-1.5 rounded-lg font-medium transition">
+            ฝุ่นสูง (52.4)
+          </button>
+        </div>
+
+        <div class="inline-flex rounded-xl border border-[var(--border)] p-1 bg-[var(--background)]">
+          <button id="btn-theme-light" onclick="setPhoneTheme('light')" class="px-3 py-1.5 rounded-lg font-medium transition">
+            ☀️ สว่าง
+          </button>
+          <button id="btn-theme-dark" onclick="setPhoneTheme('dark')" class="px-3 py-1.5 rounded-lg font-medium transition">
+            🌙 มืด
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Layout: Phone Simulator + Design Rationale -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left: Interactive Mobile Mockup -->
+      <div class="lg:col-span-5 flex flex-col items-center">
+        <!-- Phone Bezel -->
+        <div class="w-full max-w-[394px] rounded-[44px] p-2.5 bg-slate-900 shadow-2xl border-4 border-slate-700/80 relative">
+          <!-- Notch / Dynamic Island -->
+          <div class="w-28 h-6 bg-black rounded-full mx-auto absolute top-4 left-1/2 -translate-x-1/2 z-40 flex items-center justify-end px-2.5">
+            <span class="w-2 h-2 rounded-full bg-slate-800 border border-slate-700"></span>
+          </div>
+
+          <!-- Phone Screen (390x780 visible viewport) -->
+          <div id="phone-screen" class="m-light relative w-full h-[760px] rounded-[34px] overflow-hidden flex flex-col">
+
+            <!-- Status Bar -->
+            <div class="h-10 px-6 pt-2 flex items-center justify-between text-xs font-semibold shrink-0 select-none z-30">
+              <span>21:21</span>
+              <div class="flex items-center gap-1.5">
+                <span>5G</span>
+                <span class="inline-block w-5 h-2.5 rounded-sm border border-current relative p-[1px]">
+                  <span class="block w-3.5 h-full bg-current rounded-[1px]"></span>
+                </span>
+              </div>
+            </div>
+
+            <!-- Compact Single-Row App Header (48px — fixes 4-row header overload) -->
+            <div class="h-12 px-4 flex items-center justify-between gap-2 shrink-0 border-b z-30" style="border-color:var(--m-border); background:var(--m-surface)">
+              <div class="flex items-center gap-2 min-w-0">
+                <!-- SEA-HAF S Mark -->
+                <div class="w-7 h-7 rounded-xl bg-gradient-to-br from-orange-500 to-amber-600 text-white font-black text-sm flex items-center justify-center shadow-sm shrink-0">
+                  S
+                </div>
+                <div class="leading-tight min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-extrabold text-sm tracking-tight">SEA-HAF</span>
+                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-600">
+                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 live-dot"></span>
+                      21:00
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="toggleLang()" id="lang-btn" class="px-2.5 py-1 rounded-full text-xs font-semibold m-soft">
+                  TH
+                </button>
+                <button onclick="simulateRefresh()" title="รีเฟรชข้อมูล" class="w-8 h-8 rounded-full m-soft flex items-center justify-center text-xs" id="refresh-btn">
+                  ↻
+                </button>
+              </div>
+            </div>
+
+            <!-- Main Scrollable / Interactive Content Area -->
+            <div class="flex-1 relative overflow-hidden">
+
+              <!-- ==================== TAB 1: HOME (หน้าหลัก / วันนี้) ==================== -->
+              <section id="view-home" class="absolute inset-0 overflow-y-auto no-scrollbar pb-24 px-3.5 pt-3 space-y-3">
+
+                <!-- Saved Places Horizontal Strip -->
+                <div id="places-strip" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+                <!-- Hero PM2.5 Card -->
+                <div id="hero-card" class="rounded-2xl p-4 border shadow-sm space-y-3 transition-all">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="flex items-center gap-1.5 text-xs m-muted">
+                        <span id="hero-place-type">📍 ตำแหน่งปัจจุบัน</span>
+                        <span>·</span>
+                        <span id="hero-coords">18.79°N, 98.98°E</span>
+                      </div>
+                      <h2 id="hero-place-name" class="text-lg font-extrabold mt-0.5">อ.เมืองเชียงใหม่</h2>
+                    </div>
+                    <button id="hero-alert-btn" onclick="togglePlaceAlert()" class="px-2.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 border transition">
+                      <span id="hero-alert-icon">🔔</span>
+                      <span id="hero-alert-txt">แจ้งเตือน</span>
+                    </button>
+                  </div>
+
+                  <!-- Big Number + PCD Badge -->
+                  <div class="flex items-end justify-between gap-3">
+                    <div>
+                      <div class="flex items-baseline gap-1.5">
+                        <span id="hero-pm" class="text-4xl font-black tracking-tight tabular-nums">13.2</span>
+                        <span class="text-xs font-semibold m-muted">µg/m³</span>
+                      </div>
+                      <div class="flex items-center gap-2 mt-1">
+                        <span id="hero-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold text-white">ดีมาก</span>
+                        <span id="hero-source" class="text-xs m-muted">ตรวจวัด · ยุพราชฯ 1.1 กม.</span>
+                      </div>
+                    </div>
+                    <div id="hero-emoji" class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0">
+                      😊
+                    </div>
+                  </div>
+
+                  <!-- Health Guidance Strip -->
+                  <div id="hero-advice" class="rounded-xl px-3 py-2 text-xs leading-relaxed font-medium"></div>
+                </div>
+
+                <!-- 4-in-1 Compact Weather Strip (Replaces 4 giant boxes) -->
+                <div class="grid grid-cols-4 gap-2">
+                  <div class="m-card rounded-xl p-2.5 text-center">
+                    <div class="text-xs m-muted">อุณหภูมิ</div>
+                    <div id="wx-temp" class="text-sm font-bold mt-0.5 tabular-nums">26°C</div>
+                  </div>
+                  <div class="m-card rounded-xl p-2.5 text-center">
+                    <div class="text-xs m-muted">ฝน 1 ชม.</div>
+                    <div id="wx-rain" class="text-sm font-bold mt-0.5 tabular-nums">0 มม.</div>
+                  </div>
+                  <div class="m-card rounded-xl p-2.5 text-center">
+                    <div class="text-xs m-muted">ลม 10 ม.</div>
+                    <div id="wx-wind" class="text-sm font-bold mt-0.5 tabular-nums">0.7 m/s</div>
+                  </div>
+                  <div class="m-card rounded-xl p-2.5 text-center">
+                    <div class="text-xs m-muted">ความชื้น</div>
+                    <div id="wx-rh" class="text-sm font-bold mt-0.5 tabular-nums">68%</div>
+                  </div>
+                </div>
+
+                <!-- 3-Day Forecast Chart Card -->
+                <div class="m-card rounded-2xl p-3.5 space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <div>
+                      <h3 class="text-sm font-bold">แนวโน้ม PM₂.₅ ล่วงหน้า 3 วัน</h3>
+                      <p class="text-xs m-muted">เส้นประส้ม = เกณฑ์เริ่มมีผลกระทบ (37.5 µg/m³)</p>
+                    </div>
+                  </div>
+
+                  <!-- SVG Chart -->
+                  <div id="home-chart" class="w-full"></div>
+
+                  <!-- 3-Day Summary Pills -->
+                  <div id="home-days" class="grid grid-cols-3 gap-2 pt-1"></div>
+                </div>
+
+                <!-- Quick Context Actions -->
+                <div class="grid grid-cols-2 gap-2.5">
+                  <button onclick="switchTab('map')" class="m-card rounded-2xl p-3 flex items-center gap-2.5 text-left active:scale-[0.98] transition">
+                    <span class="w-9 h-9 rounded-xl m-ink-bg flex items-center justify-center text-base shrink-0">🗺️</span>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold">เปิดแผนที่ฝุ่น</div>
+                      <div class="text-xs m-muted truncate">ดูทิศทางลม/ไฟ</div>
+                    </div>
+                  </button>
+                  <button onclick="switchTab('chat')" class="m-card rounded-2xl p-3 flex items-center gap-2.5 text-left active:scale-[0.98] transition">
+                    <span class="w-9 h-9 rounded-xl bg-orange-500/15 text-orange-600 flex items-center justify-center text-base shrink-0">💬</span>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold">ถาม SEA-HAF</div>
+                      <div class="text-xs m-muted truncate">พรุ่งนี้ต้องใส่แมสก์ไหม</div>
+                    </div>
+                  </button>
+                </div>
+              </section>
+
+              <!-- ==================== TAB 2: MAP (แผนที่เต็มจอ) ==================== -->
+              <section id="view-map" class="hidden absolute inset-0 overflow-hidden">
+                <!-- Full-bleed Interactive Stylized Thailand Map -->
+                <div class="absolute inset-0" style="background:var(--m-map-bg)">
+                  <svg id="th-map-svg" viewBox="0 0 390 660" class="w-full h-full select-none">
+                    <defs>
+                      <radialGradient id="plume-north" cx="50%" cy="50%" r="50%">
+                        <stop id="plume-n-c1" offset="0%" stop-color="#0ea5e9" stop-opacity="0.55"/>
+                        <stop id="plume-n-c2" offset="60%" stop-color="#22c55e" stop-opacity="0.28"/>
+                        <stop offset="100%" stop-color="#22c55e" stop-opacity="0"/>
+                      </radialGradient>
+                      <radialGradient id="plume-central" cx="50%" cy="50%" r="50%">
+                        <stop id="plume-c-c1" offset="0%" stop-color="#22c55e" stop-opacity="0.45"/>
+                        <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+                      </radialGradient>
+                    </defs>
+
+                    <!-- Stylized Mainland Thailand Silhouette -->
+                    <path d="M148,78 L188,72 L212,98 L210,136 L252,148 L296,158 L314,204 L288,248 L236,258 L220,288 L232,324 L208,334 L190,308 L178,342 L166,412 L182,472 L210,518 L194,548 L168,530 L150,478 L142,408 L150,336 L138,274 L126,214 L132,148 Z"
+                          fill="var(--m-land)" stroke="var(--m-land-stroke)" stroke-width="1.5" />
+
+                    <!-- PM2.5 Plume Overlay -->
+                    <circle id="map-plume-1" cx="174" cy="148" r="85" fill="url(#plume-north)" />
+                    <circle id="map-plume-2" cx="195" cy="268" r="68" fill="url(#plume-central)" />
+
+                    <!-- Wind Arrows (toggleable) -->
+                    <g id="map-wind-layer" stroke="#283a78" stroke-opacity="0.45" stroke-width="1.5" fill="none">
+                      <path d="M140,120 l18,8 m-5,-6 l5,6 l-7,1" />
+                      <path d="M210,165 l18,7 m-5,-6 l5,6 l-7,1" />
+                      <path d="M250,210 l16,9 m-4,-6 l4,6 l-7,0" />
+                      <path d="M165,245 l18,6 m-5,-5 l5,5 l-7,1" />
+                      <path d="M175,355 l16,5 m-5,-5 l5,5 l-6,2" />
+                    </g>
+
+                    <!-- Hotspots (toggleable) -->
+                    <g id="map-hotspot-layer">
+                      <circle cx="164" cy="112" r="4" fill="#ea580c" stroke="#fff" stroke-width="1.2"/>
+                      <circle cx="178" cy="126" r="4.5" fill="#dc2626" stroke="#fff" stroke-width="1.2"/>
+                      <circle cx="156" cy="138" r="4" fill="#ea580c" stroke="#fff" stroke-width="1.2"/>
+                      <circle cx="196" cy="142" r="4" fill="#ea580c" stroke="#fff" stroke-width="1.2"/>
+                      <circle cx="242" cy="182" r="3.5" fill="#f97316" stroke="#fff" stroke-width="1.2"/>
+                    </g>
+
+                    <!-- Tappable City / Station Pins -->
+                    <g class="cursor-pointer" onclick="selectMapPin('chiangmai')">
+                      <circle id="pin-cm-bg" cx="168" cy="140" r="16" fill="#0ea5e9" stroke="#fff" stroke-width="2.5"/>
+                      <text id="pin-cm-val" x="168" y="144" text-anchor="middle" fill="#fff" font-size="12" font-weight="800">13</text>
+                      <text x="168" y="169" text-anchor="middle" fill="var(--m-text)" font-size="12" font-weight="700">เชียงใหม่</text>
+                    </g>
+
+                    <g class="cursor-pointer" onclick="selectMapPin('phayao')">
+                      <circle id="pin-py-bg" cx="204" cy="122" r="15" fill="#22c55e" stroke="#fff" stroke-width="2.5"/>
+                      <text id="pin-py-val" x="204" y="126" text-anchor="middle" fill="#fff" font-size="12" font-weight="800">19</text>
+                      <text x="204" y="101" text-anchor="middle" fill="var(--m-text)" font-size="12" font-weight="700">พะเยา</text>
+                    </g>
+
+                    <g class="cursor-pointer" onclick="selectMapPin('bangkok')">
+                      <circle id="pin-bk-bg" cx="192" cy="285" r="16" fill="#22c55e" stroke="#fff" stroke-width="2.5"/>
+                      <text id="pin-bk-val" x="192" y="289" text-anchor="middle" fill="#fff" font-size="12" font-weight="800">21</text>
+                      <text x="192" y="314" text-anchor="middle" fill="var(--m-text)" font-size="12" font-weight="700">กรุงเทพฯ</text>
+                    </g>
+
+                    <g class="cursor-pointer" onclick="selectMapPin('khonkaen')">
+                      <circle id="pin-kk-bg" cx="256" cy="212" r="15" fill="#eab308" stroke="#fff" stroke-width="2.5"/>
+                      <text id="pin-kk-val" x="256" y="216" text-anchor="middle" fill="#fff" font-size="12" font-weight="800">28</text>
+                      <text x="256" y="240" text-anchor="middle" fill="var(--m-text)" font-size="12" font-weight="700">ขอนแก่น</text>
+                    </g>
+                  </svg>
+                </div>
+
+                <!-- Single Clean Floating Top Control Row on Map -->
+                <div class="absolute top-3 left-3 right-3 flex items-center gap-2 z-20">
+                  <button onclick="openSheet('region')" class="m-glass flex-1 h-10 px-3.5 rounded-full shadow-sm flex items-center justify-between text-xs font-semibold min-w-0">
+                    <span class="truncate" id="map-region-label">🔍 ประเทศไทย · PM₂.₅ รวม</span>
+                    <span class="m-muted ml-1">▾</span>
+                  </button>
+                  <button onclick="selectMapPin('chiangmai')" title="ตำแหน่งของฉัน" class="m-glass w-10 h-10 rounded-full shadow-sm flex items-center justify-center text-sm shrink-0">
+                    ◎
+                  </button>
+                  <button onclick="openSheet('layers')" title="ชั้นข้อมูล" class="m-glass w-10 h-10 rounded-full shadow-sm flex items-center justify-center text-sm shrink-0">
+                    ◫
+                  </button>
+                </div>
+
+                <!-- Compact Legend Pill (Top-Left below search, never blocks anything) -->
+                <div class="absolute top-15 left-3 z-20 m-glass rounded-full px-2.5 py-1 flex items-center gap-1.5 text-xs shadow-sm" style="top:58px">
+                  <span class="font-semibold">PM₂.₅</span>
+                  <span class="w-16 h-2 rounded-full" style="background:linear-gradient(90deg,#0ea5e9,#22c55e,#eab308,#f97316,#dc2626)"></span>
+                  <span class="m-muted">0–150+</span>
+                </div>
+
+                <!-- Selected Map Pin Mini-Card (shows when user taps a province pin) -->
+                <div id="map-pin-card" class="hidden absolute left-3 right-3 z-20 m-glass rounded-2xl p-3 shadow-lg" style="bottom:158px">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span id="pin-card-val" class="px-2.5 py-1 rounded-xl text-sm font-black text-white tabular-nums">13.2</span>
+                      <div class="min-w-0">
+                        <div id="pin-card-name" class="text-sm font-bold truncate">เชียงใหม่</div>
+                        <div id="pin-card-sub" class="text-xs m-muted truncate">ดีมาก · ลม 0.7 m/s · จุดความร้อนใกล้ 0</div>
+                      </div>
+                    </div>
+                    <button onclick="closeMapPin()" class="w-7 h-7 rounded-full m-soft flex items-center justify-center text-xs shrink-0">✕</button>
+                  </div>
+                </div>
+
+                <!-- Compact Floating Timeline Bar (above bottom nav, zero overlap) -->
+                <div class="absolute left-3 right-3 z-20 m-glass rounded-2xl px-3 py-2.5 shadow-md space-y-2" style="bottom:82px">
+                  <div class="flex items-center gap-2.5">
+                    <button id="play-btn" onclick="togglePlay()" class="w-8 h-8 rounded-full text-white flex items-center justify-center text-xs font-bold shrink-0" style="background:#283a78">
+                      ▶
+                    </button>
+                    <div class="flex-1 min-w-0">
+                      <input id="time-slider" type="range" min="0" max="72" value="0" oninput="onSliderChange(this.value)" class="w-full accent-[#283a78] h-1.5 cursor-pointer" />
+                    </div>
+                    <span id="time-label" class="text-xs font-bold tabular-nums shrink-0">ขณะนี้ 21:00</span>
+                  </div>
+                  <div class="grid grid-cols-3 gap-1.5 text-xs">
+                    <button onclick="jumpDay(0)" id="day-btn-0" class="py-1 rounded-lg font-semibold m-ink-bg">วันนี้</button>
+                    <button onclick="jumpDay(24)" id="day-btn-1" class="py-1 rounded-lg font-medium m-soft">พรุ่งนี้</button>
+                    <button onclick="jumpDay(48)" id="day-btn-2" class="py-1 rounded-lg font-medium m-soft">มะรืน</button>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ==================== TAB 3: ALERTS & HOTSPOTS (คำเตือน & จุดความร้อน) ==================== -->
+              <section id="view-alerts" class="hidden absolute inset-0 overflow-y-auto no-scrollbar pb-24 px-3.5 pt-3 space-y-3">
+                <!-- Segmented Switcher -->
+                <div class="grid grid-cols-3 gap-1 p-1 rounded-xl m-soft text-xs font-semibold">
+                  <button onclick="setAlertSub('warn')" id="sub-warn" class="py-2 rounded-lg m-card shadow-sm">คำเตือน (7)</button>
+                  <button onclick="setAlertSub('fire')" id="sub-fire" class="py-2 rounded-lg m-muted">จุดไฟ (121)</button>
+                  <button onclick="setAlertSub('sum')" id="sub-sum" class="py-2 rounded-lg m-muted">สรุปวันนี้</button>
+                </div>
+
+                <!-- Sub-view: Warnings -->
+                <div id="alert-sub-warn" class="space-y-2.5">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="m-muted">จังหวัดที่คาดว่า PM₂.₅ &gt; 37.5 µg/m³ (72 ชม.)</span>
+                    <span class="font-semibold m-ink">เรียงตามค่าสูงสุด</span>
+                  </div>
+                  <div id="warn-list" class="space-y-2"></div>
+                </div>
+
+                <!-- Sub-view: Hotspots -->
+                <div id="alert-sub-fire" class="hidden space-y-2.5">
+                  <div class="m-card rounded-2xl p-3.5 flex items-center justify-between">
+                    <div>
+                      <div class="text-xs m-muted">จุดความร้อน FIRMS (24 ชม. ล่าสุด)</div>
+                      <div class="text-2xl font-black mt-0.5 tabular-nums">121 <span class="text-xs font-normal m-muted">จุดในไทย</span></div>
+                    </div>
+                    <span class="text-3xl">🔥</span>
+                  </div>
+                  <div class="m-card rounded-2xl p-3.5 space-y-2.5 text-xs">
+                    <div class="font-bold text-sm">แยกตามภูมิภาค</div>
+                    <div class="space-y-2">
+                      <div class="flex items-center justify-between">
+                        <span>ภาคเหนือ (เชียงใหม่, แม่ฮ่องสอน, ลำปาง)</span>
+                        <span class="font-bold text-orange-600 tabular-nums">64 จุด</span>
+                      </div>
+                      <div class="w-full h-2 rounded-full m-soft overflow-hidden"><div class="h-full bg-orange-500 rounded-full" style="width:53%"></div></div>
+                      <div class="flex items-center justify-between">
+                        <span>ภาคตะวันออกเฉียงเหนือ</span>
+                        <span class="font-bold text-amber-600 tabular-nums">38 จุด</span>
+                      </div>
+                      <div class="w-full h-2 rounded-full m-soft overflow-hidden"><div class="h-full bg-amber-500 rounded-full" style="width:31%"></div></div>
+                      <div class="flex items-center justify-between">
+                        <span>ภาคกลาง / ตะวันตก</span>
+                        <span class="font-bold m-ink tabular-nums">19 จุด</span>
+                      </div>
+                      <div class="w-full h-2 rounded-full m-soft overflow-hidden"><div class="h-full bg-sky-500 rounded-full" style="width:16%"></div></div>
+                    </div>
+                  </div>
+                  <button onclick="switchTab('map')" class="w-full py-2.5 rounded-xl text-xs font-bold text-white" style="background:#283a78">
+                    ดูตำแหน่งจุดความร้อนบนแผนที่
+                  </button>
+                </div>
+
+                <!-- Sub-view: Daily Summary -->
+                <div id="alert-sub-sum" class="hidden space-y-2.5">
+                  <div class="m-card rounded-2xl p-4 space-y-2.5 text-xs leading-relaxed">
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded-full font-bold bg-sky-500/15 text-sky-600">สรุปสถานการณ์</span>
+                      <span class="m-muted">อัปเดต 21:00 น.</span>
+                    </div>
+                    <h3 class="text-sm font-bold">ภาพรวม PM₂.₅ ประเทศไทย 72 ชม. ข้างหน้า</h3>
+                    <p class="m-muted">
+                      ภาคเหนือตอนบนมีแนวโน้มสะสมตัวช่วงเช้า (06:00–09:00 น.) จากสภาพอากาศนิ่งและจุดความร้อนสะสมในพื้นที่ใกล้เคียง ส่วนภาคกลางและกรุงเทพฯ อากาศถ่ายเทได้ดีขึ้นช่วงบ่ายจากลมใต้กำลังปานกลาง
+                    </p>
+                    <div class="rounded-xl p-2.5 m-soft flex items-center justify-between">
+                      <span>ความแม่นยำพยากรณ์ 7 วันล่าสุด</span>
+                      <span class="font-bold text-emerald-600">86.4%</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ==================== TAB 4: ASK SEA-HAF (ถาม — แทนปุ่มลอยที่บังจอ) ==================== -->
+              <section id="view-chat" class="hidden absolute inset-0 flex flex-col pb-20">
+                <div class="px-3.5 pt-3 pb-2 border-b flex items-center justify-between" style="border-color:var(--m-border)">
+                  <div class="flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-full bg-gradient-to-br from-orange-500 to-indigo-700 text-white font-black text-xs flex items-center justify-center">S</span>
+                    <div>
+                      <div class="text-xs font-bold">ถาม SEA-HAF</div>
+                      <div class="text-xs m-muted">ตอบจากข้อมูลพยากรณ์ในระบบเท่านั้น</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Chat Messages -->
+                <div id="chat-log" class="flex-1 overflow-y-auto no-scrollbar px-3.5 py-3 space-y-2.5 text-xs">
+                  <div class="flex gap-2 items-start">
+                    <span class="w-6 h-6 rounded-full bg-orange-500 text-white font-bold flex items-center justify-center shrink-0">S</span>
+                    <div class="m-card rounded-2xl rounded-tl-sm px-3 py-2.5 leading-relaxed max-w-[85%]">
+                      หวัดดี! อยากรู้เรื่องฝุ่น PM₂.₅ ตรงนี้หรือจังหวัดไหน ตอนนี้ วันนี้ หรือพรุ่งนี้ ถามได้เลย หรือแตะคำถามด้านล่างนะ
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Quick Question Chips -->
+                <div class="px-3.5 pb-2 flex gap-1.5 overflow-x-auto no-scrollbar">
+                  <button onclick="askQuick('ฝุ่นตรงนี้ตอนนี้')" class="shrink-0 px-3 py-1.5 rounded-full m-card text-xs font-medium">ฝุ่นตรงนี้ตอนนี้</button>
+                  <button onclick="askQuick('ต้องใส่หน้ากากไหม')" class="shrink-0 px-3 py-1.5 rounded-full m-card text-xs font-medium">ต้องใส่หน้ากากไหม</button>
+                  <button onclick="askQuick('พรุ่งนี้เป็นยังไง')" class="shrink-0 px-3 py-1.5 rounded-full m-card text-xs font-medium">พรุ่งนี้เป็นยังไง</button>
+                  <button onclick="askQuick('จังหวัดไหนฝุ่นสูงสุด')" class="shrink-0 px-3 py-1.5 rounded-full m-card text-xs font-medium">จังหวัดไหนฝุ่นสูงสุด</button>
+                </div>
+
+                <!-- Input Bar (Clear of bottom nav!) -->
+                <div class="px-3.5 pb-2 flex items-center gap-2">
+                  <input id="chat-input" type="text" placeholder="เช่น เชียงใหม่ พรุ่งนี้" class="flex-1 h-10 px-3.5 rounded-full m-card text-xs outline-none" onkeydown="if(event.key==='Enter') sendChat()" />
+                  <button onclick="sendChat()" class="w-10 h-10 rounded-full bg-orange-600 text-white font-bold text-xs flex items-center justify-center shrink-0">➤</button>
+                </div>
+              </section>
+
+              <!-- ==================== TAB 5: MORE (เพิ่มเติม / จุดของฉัน / เกี่ยวกับ) ==================== -->
+              <section id="view-more" class="hidden absolute inset-0 overflow-y-auto no-scrollbar pb-24 px-3.5 pt-3 space-y-3 text-xs">
+                <div class="m-card rounded-2xl p-3.5 space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold">📍 จุดของฉันและการแจ้งเตือน</h3>
+                    <span class="m-muted">3 / 10 จุด</span>
+                  </div>
+                  <p class="m-muted">ส่งการแจ้งเตือนเข้ามือถือเมื่อค่าพยากรณ์เกิน 37.5 µg/m³ (เก็บเฉพาะพิกัดหยาบ ~5 กม.)</p>
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between p-2.5 rounded-xl m-soft">
+                      <div>
+                        <div class="font-bold">อ.เมืองเชียงใหม่</div>
+                        <div class="m-muted">ตำแหน่งปัจจุบัน</div>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 font-semibold">เปิดแจ้งเตือน</span>
+                    </div>
+                    <div class="flex items-center justify-between p-2.5 rounded-xl m-soft">
+                      <div>
+                        <div class="font-bold">ม.พะเยา (พะเยา)</div>
+                        <div class="m-muted">19.03°N, 99.89°E</div>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 font-semibold">เปิดแจ้งเตือน</span>
+                    </div>
+                    <div class="flex items-center justify-between p-2.5 rounded-xl m-soft">
+                      <div>
+                        <div class="font-bold">กรุงเทพฯ (ดินแดง)</div>
+                        <div class="m-muted">13.76°N, 100.55°E</div>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full m-card m-muted">ปิดอยู่</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="m-card rounded-2xl p-3.5 space-y-2">
+                  <h3 class="text-sm font-bold">ℹ️ เกี่ยวกับ SEA-HAF</h3>
+                  <p class="m-muted leading-relaxed">
+                    ระบบพยากรณ์ฝุ่น PM₂.₅ และควันไฟรายชั่วโมงสำหรับเอเชียตะวันออกเฉียงใต้ พัฒนาโดยคณะพลังงานและสิ่งแวดล้อม (SEEN) มหาวิทยาลัยพะเยา
+                  </p>
+                  <div class="grid grid-cols-2 gap-2 pt-1">
+                    <div class="p-2.5 rounded-xl m-soft font-semibold text-center">📖 คู่มือการใช้งาน</div>
+                    <div class="p-2.5 rounded-xl m-soft font-semibold text-center">📊 ความแม่นยำระบบ</div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ==================== BOTTOM SHEET: LAYERS / REGION ==================== -->
+              <div id="sheet-backdrop" onclick="closeSheet()" class="hidden absolute inset-0 bg-black/40 z-30"></div>
+              <div id="sheet-layers" class="sheet-panel absolute left-0 right-0 bottom-0 z-40 rounded-t-3xl p-4 pb-6 space-y-3 shadow-2xl" style="background:var(--m-surface)">
+                <div class="w-10 h-1 rounded-full bg-slate-400/50 mx-auto"></div>
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-bold">ชั้นข้อมูลบนแผนที่</h3>
+                  <button onclick="closeSheet()" class="w-7 h-7 rounded-full m-soft flex items-center justify-center text-xs">✕</button>
+                </div>
+
+                <div class="space-y-1.5 text-xs">
+                  <label class="flex items-center justify-between p-2.5 rounded-xl m-ink-bg font-semibold cursor-pointer">
+                    <span class="flex items-center gap-2"><input type="radio" name="m-layer" checked onchange="setMapLayer('PM₂.₅ รวม')" /> PM₂.₅ รวม (พยากรณ์ 3 วัน)</span>
+                    <span>🌫️</span>
+                  </label>
+                  <label class="flex items-center justify-between p-2.5 rounded-xl m-soft cursor-pointer">
+                    <span class="flex items-center gap-2"><input type="radio" name="m-layer" onchange="setMapLayer('ฝน (มม./ชม.)')" /> ฝน (มม./ชม.)</span>
+                    <span>🌧️</span>
+                  </label>
+                  <label class="flex items-center justify-between p-2.5 rounded-xl m-soft cursor-pointer">
+                    <span class="flex items-center gap-2"><input type="radio" name="m-layer" onchange="setMapLayer('อุณหภูมิ (°C)')" /> อุณหภูมิ (°C)</span>
+                    <span>🌡️</span>
+                  </label>
+                  <label class="flex items-center justify-between p-2.5 rounded-xl m-soft cursor-pointer">
+                    <span class="flex items-center gap-2"><input type="radio" name="m-layer" onchange="setMapLayer('ดาวเทียม NASA')" /> ภาพดาวเทียมรายวัน NASA</span>
+                    <span>🛰️</span>
+                  </label>
+                </div>
+
+                <div class="pt-1 border-t space-y-2 text-xs" style="border-color:var(--m-border)">
+                  <div class="font-bold">แสดงเพิ่มเติมบนแผนที่</div>
+                  <div class="flex flex-wrap gap-2">
+                    <button id="tog-wind" onclick="toggleOverlay('wind')" class="px-3 py-1.5 rounded-full font-semibold m-ink-bg">✓ ทิศทางลม 10 ม.</button>
+                    <button id="tog-fire" onclick="toggleOverlay('fire')" class="px-3 py-1.5 rounded-full font-semibold m-ink-bg">✓ จุดความร้อน</button>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Unified Floating Glass Bottom Navigation (Zero overlap, clean 5-tab bar) -->
+            <nav class="absolute left-3 right-3 bottom-3 z-30 m-glass rounded-full px-1.5 py-1.5 shadow-lg grid grid-cols-5 gap-0.5 text-center">
+              <button onclick="switchTab('home')" id="nav-home" class="py-1.5 rounded-full flex flex-col items-center gap-0.5 transition">
+                <span class="text-base leading-none">🏠</span>
+                <span class="text-[11px] font-semibold leading-none">หน้าหลัก</span>
+              </button>
+              <button onclick="switchTab('map')" id="nav-map" class="py-1.5 rounded-full flex flex-col items-center gap-0.5 transition">
+                <span class="text-base leading-none">🗺️</span>
+                <span class="text-[11px] font-semibold leading-none">แผนที่</span>
+              </button>
+              <button onclick="switchTab('alerts')" id="nav-alerts" class="py-1.5 rounded-full flex flex-col items-center gap-0.5 transition relative">
+                <span class="text-base leading-none">⚠️</span>
+                <span class="text-[11px] font-semibold leading-none">คำเตือน</span>
+                <span class="absolute top-1 right-2.5 w-2 h-2 rounded-full bg-red-500"></span>
+              </button>
+              <button onclick="switchTab('chat')" id="nav-chat" class="py-1.5 rounded-full flex flex-col items-center gap-0.5 transition">
+                <span class="text-base leading-none">💬</span>
+                <span class="text-[11px] font-semibold leading-none">ถาม</span>
+              </button>
+              <button onclick="switchTab('more')" id="nav-more" class="py-1.5 rounded-full flex flex-col items-center gap-0.5 transition">
+                <span class="text-base leading-none">☰</span>
+                <span class="text-[11px] font-semibold leading-none">เพิ่มเติม</span>
+              </button>
+            </nav>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Design Rationale & Before vs After Comparison -->
+      <div class="lg:col-span-7 space-y-4">
+
+        <!-- Key Principles Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3">
+          <h2 class="text-base font-bold">แนวคิดหลักของเวอร์ชันมือถือ (Mobile-First Public Page)</h2>
+          <p class="text-sm text-[var(--muted-foreground)] leading-relaxed">
+            ผู้ใช้ทั่วไปที่เปิดบนมือถือมักต้องการคำตอบภายใน 3 วินาทีว่า <b>"ตอนนี้ฝุ่นตรงนี้เท่าไหร่ อันตรายไหม และพรุ่งนี้จะเป็นยังไง"</b> ต้นแบบนี้จึงแยกโหมด <b>หน้าหลัก (คำตอบทันที)</b> ออกจาก <b>แผนที่เต็มจอ</b> และลดความซ้ำซ้อนของปุ่มควบคุมทั้งหมด
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
+            <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+              <div class="font-bold text-sm">1. ยุบ Header จาก 4 แถว เหลือ 1 แถว (48px)</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">
+                เดิมมีโลโก้ซ้ำ 2 จุด + ป้ายสถานะชนกับชื่อ SEA-HAF + แถวปุ่มลัดที่ซ้ำกับแท็บด้านล่าง เวอร์ชันใหม่เหลือแค่ โลโก้ + เวลาอัปเดต + ภาษา + รีเฟรช พื้นที่แผนที่เพิ่มขึ้น ~35%
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+              <div class="font-bold text-sm">2. ย้าย "ถาม SEA-HAF" เข้า Bottom Nav</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">
+                แก้ปัญหาปุ่มลอยมุมขวาล่างบังข้อความ "แตะแผนที่", บังช่องค้นหา และบังคำอธิบายสีในหน้าชั้นข้อมูลอย่างถาวร กดเข้าถึงได้ง่ายด้วยนิ้วโป้งทุกหน้า
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+              <div class="font-bold text-sm">3. การ์ด "หน้าหลัก" ตอบโจทย์ในจอเดียว</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">
+                แสดงค่า PM₂.₅ ตัวใหญ่ + สีตามเกณฑ์กรมควบคุมมลพิษ (&gt;37.5 เริ่มมีผลกระทบ) + คำแนะนำสุขภาพ 1 บรรทัด + แถบอากาศ 4 ช่องแบบกระชับ + กราฟพยากรณ์ 3 วัน
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+              <div class="font-bold text-sm">4. แผนที่สะอาด + Bottom Sheet ไม่บังกัน</div>
+              <p class="text-[var(--muted-foreground)] leading-relaxed">
+                รวมคำเตือน/จุดความร้อน/สรุป ไว้ในแท็บเดียวด้วย Segmented Control ลดการวาง Dropdown ซ้ำซ้อนด้านบนทุกแท็บ และจัดระยะปลอดภัยเหนือแถบเมนูด้านล่าง
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Comparison Table -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3">
+          <h2 class="text-base font-bold">เปรียบเทียบจุดที่ปรับปรุง (ปัจจุบัน vs ต้นแบบใหม่)</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                  <th class="py-2 pr-3 font-semibold">องค์ประกอบ</th>
+                  <th class="py-2 pr-3 font-semibold">ปัจจุบัน (index_modern.html)</th>
+                  <th class="py-2 font-semibold">ต้นแบบใหม่ (Mobile-First)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[var(--border)]">
+                <tr>
+                  <td class="py-2.5 pr-3 font-semibold">แถบด้านบน</td>
+                  <td class="py-2.5 pr-3 text-[var(--muted-foreground)]">ซ้อนกัน 3–4 ชั้น, ชื่อชนป้ายข้อมูลล่าสุด, โลโก้ซ้ำบนแผนที่</td>
+                  <td class="py-2.5">แถวเดียว 48px สะอาด ชัดเจน ไม่มีข้อความทับกัน</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-3 font-semibold">หน้าแรกที่เห็น</td>
+                  <td class="py-2.5 pr-3 text-[var(--muted-foreground)]">แผนที่แคบๆ ต้องกด "ฝุ่นที่ฉัน" อีกครั้งถึงจะเห็นค่าฝุ่น</td>
+                  <td class="py-2.5">การ์ดค่าฝุ่น + คำแนะนำสุขภาพ + กราฟ 3 วัน ทันที (สลับจุดที่บันทึกได้)</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-3 font-semibold">ปุ่มถาม SEA-HAF</td>
+                  <td class="py-2.5 pr-3 text-[var(--muted-foreground)]">ปุ่มลอยขวาล่าง บังข้อความและช่องกรอกในหลายหน้า</td>
+                  <td class="py-2.5">แท็บ "ถาม" บน Bottom Nav ไม่บังเนื้อหาใดๆ</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-3 font-semibold">สภาพอากาศ</td>
+                  <td class="py-2.5 pr-3 text-[var(--muted-foreground)]">การ์ด 2×2 ขนาดใหญ่ กินพื้นที่เกือบทั้งหน้าจอ</td>
+                  <td class="py-2.5">แถบ 4 ช่องแนวนอน (อุณหภูมิ, ฝน, ลม, ความชื้น) อ่านจบในสายตาเดียว</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-3 font-semibold">แท็บด้านล่าง</td>
+                  <td class="py-2.5 pr-3 text-[var(--muted-foreground)]">แผนที่ · คำเตือน · จุดความร้อน · จุดของฉัน · เกี่ยวกับ (เนื้อหาไหลลอดใต้เมนู)</td>
+                  <td class="py-2.5">หน้าหลัก · แผนที่ · คำเตือน(+จุดไฟ/สรุป) · ถาม · เพิ่มเติม (กันระยะปลอดภัย)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Quick Interactive Checklist -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 text-xs text-[var(--muted-foreground)] flex flex-wrap items-center justify-between gap-2">
+          <span>💡 <b>ลองกดทดสอบในมือถือด้านซ้าย:</b> สลับจังหวัดด้านบน · แตะหมุดจังหวัดบนแผนที่ · กด ▶ เล่นไทม์ไลน์ · เปิดชั้นข้อมูล ◫ · ลองถามในแท็บ 💬</span>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---- Prototype State & Data ----
+    let currentTab = 'home';
+    let currentScenario = 'good'; // 'good' | 'high'
+    let currentPlaceIdx = 0;
+    let currentTheme = 'light';
+    let alertEnabled = true;
+    let mapLayerName = 'PM₂.₅ รวม';
+    let showWind = true;
+    let showFire = true;
+    let playing = false;
+    let playTimer = null;
+    let sliderHour = 0;
+
+    const SCENARIOS = {
+      good: {
+        places: [
+          { id:'chiangmai', label:'📍 เชียงใหม่', name:'อ.เมืองเชียงใหม่', type:'📍 ตำแหน่งปัจจุบัน', coords:'18.79°N, 98.98°E', pm:13.2, source:'ตรวจวัด · ยุพราชฯ 1.1 กม.', temp:'26°C', rain:'0 มม.', wind:'0.7 m/s', rh:'68%', series:[14,13,12,15,18,16,13,11,10,12,16,19,14,11,9], days:[{d:'วันนี้',v:15},{d:'พรุ่งนี้',v:18},{d:'มะรืน',v:14}] },
+          { id:'phayao', label:'🏠 พะเยา', name:'ม.พะเยา (พะเยา)', type:'🏠 จุดที่บันทึกไว้', coords:'19.03°N, 99.89°E', pm:19.4, source:'แบบจำลอง · 21:00', temp:'25°C', rain:'0 มม.', wind:'1.1 m/s', rh:'71%', series:[18,19,21,23,20,17,16,18,22,24,20,17,15,16,18], days:[{d:'วันนี้',v:21},{d:'พรุ่งนี้',v:24},{d:'มะรืน',v:19}] },
+          { id:'bangkok', label:'🏢 กรุงเทพฯ', name:'เขตดินแดง กรุงเทพฯ', type:'🏢 จุดที่บันทึกไว้', coords:'13.76°N, 100.55°E', pm:21.8, source:'ตรวจวัด · ดินแดง 0.8 กม.', temp:'30°C', rain:'0.4 มม.', wind:'2.4 m/s', rh:'74%', series:[22,21,20,19,24,26,23,20,18,19,22,23,20,18,17], days:[{d:'วันนี้',v:24},{d:'พรุ่งนี้',v:23},{d:'มะรืน',v:20}] }
+        ],
+        pins: {
+          chiangmai: { name:'เชียงใหม่', pm:13.2, wind:'0.7 m/s', fire:0 },
+          phayao:    { name:'พะเยา', pm:19.4, wind:'1.1 m/s', fire:2 },
+          bangkok:   { name:'กรุงเทพฯ', pm:21.8, wind:'2.4 m/s', fire:0 },
+          khonkaen:  { name:'ขอนแก่น', pm:28.1, wind:'1.5 m/s', fire:4 }
+        },
+        warnings: [
+          { prov:'แม่ฮ่องสอน', peak:42.8, time:'พรุ่งนี้ 07:00', fire:24 },
+          { prov:'เชียงราย', peak:39.5, time:'พรุ่งนี้ 08:00', fire:18 },
+          { prov:'ลำปาง', peak:38.2, time:'พรุ่งนี้ 07:00', fire:11 }
+        ]
+      },
+      high: {
+        places: [
+          { id:'chiangmai', label:'📍 เชียงใหม่', name:'อ.เมืองเชียงใหม่', type:'📍 ตำแหน่งปัจจุบัน', coords:'18.79°N, 98.98°E', pm:52.4, source:'ตรวจวัด · ยุพราชฯ 1.1 กม.', temp:'28°C', rain:'0 มม.', wind:'0.4 m/s', rh:'52%', series:[46,52,58,64,55,44,41,49,61,68,54,43,39,45,51], days:[{d:'วันนี้',v:58},{d:'พรุ่งนี้',v:68},{d:'มะรืน',v:51}] },
+          { id:'phayao', label:'🏠 พะเยา', name:'ม.พะเยา (พะเยา)', type:'🏠 จุดที่บันทึกไว้', coords:'19.03°N, 99.89°E', pm:48.1, source:'แบบจำลอง · 21:00', temp:'27°C', rain:'0 มม.', wind:'0.6 m/s', rh:'55%', series:[42,48,54,59,51,42,38,45,56,62,49,40,36,41,44], days:[{d:'วันนี้',v:54},{d:'พรุ่งนี้',v:62},{d:'มะรืน',v:44}] },
+          { id:'bangkok', label:'🏢 กรุงเทพฯ', name:'เขตดินแดง กรุงเทพฯ', type:'🏢 จุดที่บันทึกไว้', coords:'13.76°N, 100.55°E', pm:39.6, source:'ตรวจวัด · ดินแดง 0.8 กม.', temp:'32°C', rain:'0 มม.', wind:'1.2 m/s', rh:'62%', series:[36,40,44,42,38,34,33,38,45,47,41,36,33,35,38], days:[{d:'วันนี้',v:44},{d:'พรุ่งนี้',v:47},{d:'มะรืน',v:38}] }
+        ],
+        pins: {
+          chiangmai: { name:'เชียงใหม่', pm:52.4, wind:'0.4 m/s', fire:19 },
+          phayao:    { name:'พะเยา', pm:48.1, wind:'0.6 m/s', fire:14 },
+          bangkok:   { name:'กรุงเทพฯ', pm:39.6, wind:'1.2 m/s', fire:1 },
+          khonkaen:  { name:'ขอนแก่น', pm:44.2, wind:'0.9 m/s', fire:12 }
+        },
+        warnings: [
+          { prov:'แม่ฮ่องสอน', peak:84.6, time:'พรุ่งนี้ 07:00', fire:42 },
+          { prov:'เชียงใหม่', peak:68.0, time:'พรุ่งนี้ 08:00', fire:19 },
+          { prov:'พะเยา', peak:62.0, time:'พรุ่งนี้ 08:00', fire:14 },
+          { prov:'เชียงราย', peak:59.4, time:'พรุ่งนี้ 07:00', fire:21 },
+          { prov:'กรุงเทพฯ', peak:47.0, time:'พรุ่งนี้ 06:00', fire:1 }
+        ]
+      }
+    };
+
+    // Thai PCD PM2.5 bands (>37.5 is orange / high)
+    function pcdBand(pm) {
+      if (pm <= 15)   return { label:'ดีมาก', color:'#0ea5e9', soft:'rgba(14,165,233,0.12)', border:'rgba(14,165,233,0.35)', emoji:'😊', advice:'คุณภาพอากาศดีมาก เหมาะสำหรับกิจกรรมกลางแจ้งและออกกำลังกาย' };
+      if (pm <= 25)   return { label:'ดี', color:'#16a34a', soft:'rgba(22,163,74,0.12)', border:'rgba(22,163,74,0.35)', emoji:'🙂', advice:'คุณภาพอากาศดี ทำกิจกรรมกลางแจ้งได้ตามปกติ' };
+      if (pm <= 37.5) return { label:'ปานกลาง', color:'#ca8a04', soft:'rgba(202,138,4,0.13)', border:'rgba(202,138,4,0.35)', emoji:'😐', advice:'กลุ่มเสี่ยงควรสังเกตอาการผิดปกติหากทำกิจกรรมกลางแจ้งนาน' };
+      if (pm <= 75)   return { label:'เริ่มมีผลกระทบ', color:'#ea580c', soft:'rgba(234,88,12,0.14)', border:'rgba(234,88,12,0.40)', emoji:'😷', advice:'ควรสวมหน้ากาก N95 เมื่อออกนอกอาคาร และลดกิจกรรมกลางแจ้งช่วงเช้า' };
+      return { label:'มีผลกระทบต่อสุขภาพ', color:'#dc2626', soft:'rgba(220,38,38,0.15)', border:'rgba(220,38,38,0.45)', emoji:'🚨', advice:'งดกิจกรรมกลางแจ้ง ปิดประตูหน้าต่าง และใช้เครื่องฟอกอากาศ' };
+    }
+
+    function renderAll() {
+      const sc = SCENARIOS[currentScenario];
+      const place = sc.places[currentPlaceIdx];
+      const band = pcdBand(place.pm);
+
+      // Update top scenario buttons
+      document.getElementById('btn-scen-good').className = 'px-3 py-1.5 rounded-lg font-medium transition ' + (currentScenario==='good' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]');
+      document.getElementById('btn-scen-high').className = 'px-3 py-1.5 rounded-lg font-medium transition ' + (currentScenario==='high' ? 'bg-orange-600 text-white' : 'text-[var(--muted-foreground)]');
+      document.getElementById('btn-theme-light').className = 'px-3 py-1.5 rounded-lg font-medium transition ' + (currentTheme==='light' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]');
+      document.getElementById('btn-theme-dark').className = 'px-3 py-1.5 rounded-lg font-medium transition ' + (currentTheme==='dark' ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)]');
+
+      // Places strip
+      const strip = document.getElementById('places-strip');
+      strip.innerHTML = sc.places.map((p, idx) => `
+        <button onclick="selectPlace(${idx})" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition ${idx===currentPlaceIdx ? 'text-white shadow-sm' : 'm-card m-muted'}" style="${idx===currentPlaceIdx ? 'background:#283a78' : ''}">
+          ${p.label}
+        </button>
+      `).join('') + `<button onclick="switchTab('more')" class="shrink-0 px-2.5 py-1.5 rounded-full text-xs font-semibold m-soft m-muted">+ เพิ่ม</button>`;
+
+      // Hero Card
+      const hero = document.getElementById('hero-card');
+      hero.style.background = band.soft;
+      hero.style.borderColor = band.border;
+      document.getElementById('hero-place-type').textContent = place.type;
+      document.getElementById('hero-coords').textContent = place.coords;
+      document.getElementById('hero-place-name').textContent = place.name;
+      document.getElementById('hero-pm').textContent = place.pm.toFixed(1);
+      document.getElementById('hero-pm').style.color = band.color;
+      const badge = document.getElementById('hero-badge');
+      badge.textContent = band.label;
+      badge.style.background = band.color;
+      document.getElementById('hero-source').textContent = place.source;
+      const emoji = document.getElementById('hero-emoji');
+      emoji.textContent = band.emoji;
+      emoji.style.background = band.soft;
+      const adv = document.getElementById('hero-advice');
+      adv.textContent = band.advice;
+      adv.style.background = currentTheme === 'dark' ? 'rgba(15,23,42,0.55)' : 'rgba(255,255,255,0.75)';
+
+      // Alert toggle button
+      const aBtn = document.getElementById('hero-alert-btn');
+      aBtn.style.background = alertEnabled ? '#283a78' : 'var(--m-surface)';
+      aBtn.style.color = alertEnabled ? '#fff' : 'var(--m-muted)';
+      aBtn.style.borderColor = alertEnabled ? '#283a78' : 'var(--m-border)';
+      document.getElementById('hero-alert-txt').textContent = alertEnabled ? 'เปิดเตือนแล้ว' : 'แจ้งเตือน';
+
+      // Weather strip
+      document.getElementById('wx-temp').textContent = place.temp;
+      document.getElementById('wx-rain').textContent = place.rain;
+      document.getElementById('wx-wind').textContent = place.wind;
+      document.getElementById('wx-rh').textContent = place.rh;
+
+      // Chart
+      renderChart(place.series, band.color);
+
+      // 3-Day summary pills
+      document.getElementById('home-days').innerHTML = place.days.map(d => {
+        const db = pcdBand(d.v);
+        return `
+          <div class="rounded-xl p-2 text-center m-soft">
+            <div class="text-xs m-muted">${d.d}</div>
+            <div class="text-sm font-extrabold tabular-nums mt-0.5" style="color:${db.color}">สูงสุด ${d.v}</div>
+          </div>
+        `;
+      }).join('');
+
+      // Map pins & plume colors
+      updateMapVisuals();
+
+      // Warnings list
+      document.getElementById('sub-warn').textContent = `คำเตือน (${sc.warnings.length})`;
+      document.getElementById('warn-list').innerHTML = sc.warnings.map(w => {
+        const wb = pcdBand(w.peak);
+        return `
+          <div class="m-card rounded-2xl p-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="px-2.5 py-1 rounded-xl text-xs font-black text-white tabular-nums shrink-0" style="background:${wb.color}">${w.peak.toFixed(1)}</span>
+              <div class="min-w-0">
+                <div class="text-sm font-bold truncate">${w.prov}</div>
+                <div class="text-xs m-muted">สูงสุด ${w.time} · 🔥 ${w.fire} จุด</div>
+              </div>
+            </div>
+            <button onclick="switchTab('map')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold m-ink-bg shrink-0">แผนที่</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderChart(series, strokeColor) {
+      const w = 320, h = 112, padL = 28, padR = 8, padT = 12, padB = 22;
+      const maxVal = Math.max(45, ...series) * 1.12;
+      const x = i => padL + (i / (series.length - 1)) * (w - padL - padR);
+      const y = v => padT + (1 - v / maxVal) * (h - padT - padB);
+      const y375 = y(37.5);
+      const pts = series.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+      const area = `${padL},${h - padB} ${pts} ${w - padR},${h - padB}`;
+
+      document.getElementById('home-chart').innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto overflow-visible">
+          <line x1="${padL}" y1="${y375.toFixed(1)}" x2="${w - padR}" y2="${y375.toFixed(1)}" stroke="#ea580c" stroke-dasharray="4 3" stroke-width="1.2" opacity="0.8"/>
+          <text x="2" y="${(y375 + 4).toFixed(1)}" fill="#ea580c" font-size="11" font-weight="700">37.5</text>
+          <polygon points="${area}" fill="${strokeColor}" opacity="0.14"/>
+          <polyline points="${pts}" fill="none" stroke="${strokeColor}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="${padL}" y="${h - 4}" fill="var(--m-muted)" font-size="11">วันนี้</text>
+          <text x="${(w / 2 - 12).toFixed(0)}" y="${h - 4}" fill="var(--m-muted)" font-size="11">พรุ่งนี้</text>
+          <text x="${w - 34}" y="${h - 4}" fill="var(--m-muted)" font-size="11">มะรืน</text>
+        </svg>
+      `;
+    }
+
+    function updateMapVisuals() {
+      const sc = SCENARIOS[currentScenario];
+      const delta = Math.round(Math.sin(sliderHour / 6) * 5);
+      const mapIds = [
+        ['chiangmai', 'cm'],
+        ['phayao', 'py'],
+        ['bangkok', 'bk'],
+        ['khonkaen', 'kk']
+      ];
+      mapIds.forEach(([key, short]) => {
+        const val = Math.max(6, sc.pins[key].pm + delta);
+        const b = pcdBand(val);
+        document.getElementById(`pin-${short}-bg`).setAttribute('fill', b.color);
+        document.getElementById(`pin-${short}-val`).textContent = Math.round(val);
+      });
+      document.getElementById('plume-n-c1').setAttribute('stop-color', currentScenario==='high' ? '#ea580c' : '#0ea5e9');
+      document.getElementById('plume-n-c2').setAttribute('stop-color', currentScenario==='high' ? '#f59e0b' : '#22c55e');
+      document.getElementById('plume-c-c1').setAttribute('stop-color', currentScenario==='high' ? '#eab308' : '#22c55e');
+      document.getElementById('map-wind-layer').style.display = showWind ? '' : 'none';
+      document.getElementById('map-hotspot-layer').style.display = showFire ? '' : 'none';
+    }
+
+    // ---- Interactions ----
+    function switchTab(tab) {
+      currentTab = tab;
+      ['home','map','alerts','chat','more'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        const nav = document.getElementById('nav-' + t);
+        if (t === tab) {
+          nav.classList.add('m-ink-bg');
+          nav.classList.remove('m-muted');
+        } else {
+          nav.classList.remove('m-ink-bg');
+          nav.classList.add('m-muted');
+        }
+      });
+      closeSheet();
+    }
+
+    function setScenario(s) { currentScenario = s; renderAll(); }
+    function selectPlace(i) { currentPlaceIdx = i; renderAll(); }
+    function togglePlaceAlert() { alertEnabled = !alertEnabled; renderAll(); }
+
+    function setPhoneTheme(t) {
+      currentTheme = t;
+      const scr = document.getElementById('phone-screen');
+      scr.classList.toggle('m-light', t === 'light');
+      scr.classList.toggle('m-dark', t === 'dark');
+      renderAll();
+    }
+
+    function toggleLang() {
+      const btn = document.getElementById('lang-btn');
+      btn.textContent = btn.textContent.trim() === 'TH' ? 'EN' : 'TH';
+    }
+
+    function simulateRefresh() {
+      const btn = document.getElementById('refresh-btn');
+      btn.style.transition = 'transform 0.5s';
+      btn.style.transform = 'rotate(360deg)';
+      setTimeout(() => { btn.style.transition = ''; btn.style.transform = ''; }, 520);
+    }
+
+    function openSheet() {
+      document.getElementById('sheet-backdrop').classList.remove('hidden');
+      document.getElementById('sheet-layers').classList.add('open');
+    }
+    function closeSheet() {
+      document.getElementById('sheet-backdrop').classList.add('hidden');
+      document.getElementById('sheet-layers').classList.remove('open');
+    }
+
+    function setMapLayer(name) {
+      mapLayerName = name;
+      document.getElementById('map-region-label').textContent = `🔍 ประเทศไทย · ${name}`;
+      closeSheet();
+    }
+
+    function toggleOverlay(which) {
+      if (which === 'wind') {
+        showWind = !showWind;
+        const el = document.getElementById('tog-wind');
+        el.textContent = (showWind ? '✓ ' : '') + 'ทิศทางลม 10 ม.';
+        el.className = 'px-3 py-1.5 rounded-full font-semibold ' + (showWind ? 'm-ink-bg' : 'm-soft m-muted');
+      } else {
+        showFire = !showFire;
+        const el = document.getElementById('tog-fire');
+        el.textContent = (showFire ? '✓ ' : '') + 'จุดความร้อน';
+        el.className = 'px-3 py-1.5 rounded-full font-semibold ' + (showFire ? 'm-ink-bg' : 'm-soft m-muted');
+      }
+      updateMapVisuals();
+    }
+
+    function selectMapPin(key) {
+      const p = SCENARIOS[currentScenario].pins[key];
+      const b = pcdBand(p.pm);
+      document.getElementById('pin-card-val').textContent = p.pm.toFixed(1);
+      document.getElementById('pin-card-val').style.background = b.color;
+      document.getElementById('pin-card-name').textContent = p.name;
+      document.getElementById('pin-card-sub').textContent = `${b.label} · ลม ${p.wind} · จุดไฟใกล้ ${p.fire}`;
+      document.getElementById('map-pin-card').classList.remove('hidden');
+    }
+    function closeMapPin() {
+      document.getElementById('map-pin-card').classList.add('hidden');
+    }
+
+    function onSliderChange(val) {
+      sliderHour = Number(val);
+      const dayIdx = Math.floor(sliderHour / 24);
+      const hr = (21 + sliderHour) % 24;
+      const dayNames = ['วันนี้', 'พรุ่งนี้', 'มะรืน'];
+      document.getElementById('time-label').textContent = sliderHour === 0
+        ? 'ขณะนี้ 21:00'
+        : `${dayNames[Math.min(2, dayIdx)]} ${String(hr).padStart(2,'0')}:00`;
+      [0,1,2].forEach(d => {
+        const b = document.getElementById('day-btn-' + d);
+        b.className = 'py-1 rounded-lg ' + (d === Math.min(2, dayIdx) ? 'font-semibold m-ink-bg' : 'font-medium m-soft');
+      });
+      updateMapVisuals();
+    }
+
+    function jumpDay(h) {
+      document.getElementById('time-slider').value = h;
+      onSliderChange(h);
+    }
+
+    function togglePlay() {
+      playing = !playing;
+      document.getElementById('play-btn').textContent = playing ? '⏸' : '▶';
+      if (playing) {
+        playTimer = setInterval(() => {
+          sliderHour = (sliderHour + 3) % 73;
+          document.getElementById('time-slider').value = sliderHour;
+          onSliderChange(sliderHour);
+        }, 450);
+      } else {
+        clearInterval(playTimer);
+      }
+    }
+
+    function setAlertSub(sub) {
+      ['warn','fire','sum'].forEach(s => {
+        document.getElementById('alert-sub-' + s).classList.toggle('hidden', s !== sub);
+        const btn = document.getElementById('sub-' + s);
+        btn.className = 'py-2 rounded-lg ' + (s === sub ? 'm-card shadow-sm' : 'm-muted');
+      });
+    }
+
+    // ---- Chat Simulation ----
+    function appendChat(sender, text) {
+      const log = document.getElementById('chat-log');
+      const div = document.createElement('div');
+      if (sender === 'user') {
+        div.className = 'flex justify-end';
+        div.innerHTML = `<div class="rounded-2xl rounded-tr-sm px-3 py-2 text-white max-w-[80%]" style="background:#283a78">${text}</div>`;
+      } else {
+        div.className = 'flex gap-2 items-start';
+        div.innerHTML = `<span class="w-6 h-6 rounded-full bg-orange-500 text-white font-bold flex items-center justify-center shrink-0">S</span><div class="m-card rounded-2xl rounded-tl-sm px-3 py-2.5 leading-relaxed max-w-[85%]">${text}</div>`;
+      }
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function replyFor(q) {
+      const p = SCENARIOS[currentScenario].places[currentPlaceIdx];
+      const b = pcdBand(p.pm);
+      if (q.includes('หน้ากาก')) {
+        return p.pm > 37.5
+          ? `ตอนนี้ ${p.name} อยู่ที่ <b>${p.pm} µg/m³ (${b.label})</b> แนะนำให้สวมหน้ากาก N95 เมื่ออยู่กลางแจ้งครับ`
+          : `ตอนนี้ ${p.name} อยู่ที่ <b>${p.pm} µg/m³ (${b.label})</b> ยังไม่จำเป็นต้องใส่หน้ากากกันฝุ่น ทำกิจกรรมกลางแจ้งได้ตามปกติครับ`;
+      }
+      if (q.includes('พรุ่งนี้')) {
+        return `พยากรณ์พรุ่งนี้ที่ ${p.name} คาดว่าค่าสูงสุดราว <b>${p.days[1].v} µg/m³</b> ช่วงเช้า (07:00–09:00 น.) และจะค่อยๆ ลดลงช่วงบ่ายครับ`;
+      }
+      if (q.includes('สูงสุด')) {
+        const top = SCENARIOS[currentScenario].warnings[0];
+        return `จังหวัดที่คาดว่าค่าฝุ่นสูงสุดใน 72 ชม. นี้คือ <b>${top.prov}</b> สูงสุดราว <b>${top.peak} µg/m³</b> (${top.time}) ครับ`;
+      }
+      return `ขณะนี้ที่ ${p.name} ค่า PM₂.₅ อยู่ที่ <b>${p.pm} µg/m³ (${b.label})</b> (${p.source}) ลม ${p.wind} ครับ`;
+    }
+
+    function askQuick(q) {
+      appendChat('user', q);
+      setTimeout(() => appendChat('bot', replyFor(q)), 250);
+    }
+
+    function sendChat() {
+      const inp = document.getElementById('chat-input');
+      const q = inp.value.trim();
+      if (!q) return;
+      inp.value = '';
+      askQuick(q);
+    }
+
+    // Init
+    switchTab('home');
+    renderAll();
+  </script>
+</body>
+</html>

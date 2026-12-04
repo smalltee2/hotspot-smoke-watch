@@ -108,6 +108,18 @@ export const unpackI16 = s => { const b = zlib.inflateSync(Buffer.from(s, 'base6
 const packU8 = a => zlib.deflateSync(Buffer.from(a.buffer, a.byteOffset, a.byteLength), { level: 9 }).toString('base64');
 const unpackU8 = s => new Uint8Array(zlib.inflateSync(Buffer.from(s, 'base64')));
 
+// daily summary of the hourly fields of the Thai day starting at d0 (ms): per 0.025° cell (GRID), the hours with a value (seen), the hours
+// >= 0.5 mm/h (wet; raw radar, before the gauge factor) and the daily sum (0.1 mm, capped). Logged as radarday-YYYYMMDD.json for a
+// ground-clutter map; nothing in the forecast reads it.
+export function radarDay(cache, d0) {
+  const n = GRID.nx * GRID.ny, seen = new Uint8Array(n), wet = new Uint8Array(n), sum = new Int16Array(n); let hours = 0, wetCells = 0;
+  for (let T = d0; T < d0 + 24 * HOUR; T += HOUR) { const h = cache?.hours?.[T]; if (!h) continue; hours++; const a = h._a || unpackI16(h.d);
+    for (let i = 0; i < n; i++) if (a[i] >= 0) { seen[i]++; if (a[i] >= 5) wet[i]++; sum[i] = Math.min(32767, sum[i] + a[i]); } }
+  for (let i = 0; i < n; i++) if (wet[i]) wetCells++;
+  return { grid: GRID, day0: new Date(d0).toISOString(), hours, wetCells, units: { seen: 'h', wet: 'h >= 0.5 mm/h', sum: '0.1 mm' }, seen: packU8(seen), wet: packU8(wet), sum: packI16(sum) };
+}
+export const unpackRadarDay = D => ({ seen: unpackU8(D.seen), wet: unpackU8(D.wet), sum: unpackI16(D.sum) });
+
 // ---- echo footprint: counts of fields (frames, hours) with an echo per cell, and the coverage they give (dilated by echoRadius)
 export function noteEchoes(counts, a, hour = null, last = null) { let k = 0;
   for (let i = 0; i < a.length; i++) if (a[i] >= RVCFG.echoMin && counts[i] < 65535) { if (last) { if (last[i] === hour) continue; last[i] = hour; } counts[i]++; k++; }

@@ -60,3 +60,14 @@ test('noise filter: spokes (1-2 cells wide) and speckles go, rain areas stay, mi
   for (let y = 20; y < 28; y++) for (let x = 20; x < 28; x++) if (!((y === 20 || y === 27) && (x === 20 || x === 27))) assert.equal(a[y * nx + x], 12);
   assert.equal(a[0], -1);
 });
+import { radarDay, unpackRadarDay, packI16 } from './radar.mjs';
+test('radar day summary: hours seen, hours >= 0.5 mm/h and the daily sum per cell; missing cells and hours are not counted', () => {
+  const n = GRID.nx * GRID.ny, d0 = Date.UTC(2026, 11, 3, 17), hours = {};
+  for (let k = 0; k < 3; k++) { const a = new Int16Array(n); a[0] = k === 0 ? -1 : 5; a[1] = 4; a[2] = 12; hours[d0 + k * 3600e3] = { d: packI16(a), n: 6 }; }
+  hours[d0 - 3600e3] = { d: packI16(new Int16Array(n).fill(50)), n: 6 };   // the hour before the day: not counted
+  const D = radarDay({ hours }, d0), U = unpackRadarDay(D);
+  assert.equal(D.hours, 3); assert.equal(D.wetCells, 2);
+  assert.deepEqual([U.seen[0], U.wet[0], U.sum[0]], [2, 2, 10]); assert.deepEqual([U.seen[1], U.wet[1], U.sum[1]], [3, 0, 12]);
+  assert.deepEqual([U.seen[2], U.wet[2], U.sum[2]], [3, 3, 36]); assert.equal(U.seen[3], 3); assert.equal(U.wet[3], 0);
+  assert.ok(JSON.stringify(D).length < 50000);
+});

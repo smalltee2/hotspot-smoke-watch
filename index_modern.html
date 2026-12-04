@@ -1824,12 +1824,23 @@ header.hdr-tighter .brand h1{display:none}
   .mt-pill span:last-child{color:var(--muted)}
   .mt-btn{flex:none;width:42px;border-radius:50%;display:grid;place-items:center;padding:0}
   .mt-pill:focus-visible,.mt-btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-  html[data-mode=public] body.papp[data-view=map] .mleg:not([hidden]){display:flex;position:absolute;top:60px;left:10px;z-index:1000;align-items:center;gap:7px;padding:4px 11px;border-radius:14px;background:var(--float-bg);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:var(--shadow-sm);font-size:var(--fs-xs);color:var(--fg)}
-  .mleg i{display:block;width:72px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--aq1) 0 20%,var(--aq2) 20% 40%,var(--aq3) 40% 60%,var(--aq4) 60% 80%,var(--aq5) 80%)}
-  .mleg span{color:var(--muted);font-variant-numeric:tabular-nums}
+  /* the map's colour key: full width under the top bar (title and unit, a 10 px bar, the scale numbers under it) */
+  html[data-mode=public] body.papp[data-view=map] .mleg:not([hidden]){display:block;position:absolute;top:60px;left:12px;right:12px;z-index:1000;padding:7px 12px 6px;border-radius:16px;border:var(--float-border,1px solid var(--line));background:var(--float-bg);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:var(--shadow-sm);color:var(--fg);pointer-events:none}
+  .mleg .ml-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:11px;line-height:1.2}
+  .mleg .ml-h b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mleg .ml-h span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mleg>i{display:block;height:10px;margin:5px 0 3px;border-radius:5px}
+  .mleg .ml-t{position:relative;height:14px;font-size:11px;font-weight:600;line-height:14px;font-variant-numeric:tabular-nums}
+  .mleg .ml-t span{position:absolute;top:0;white-space:nowrap}
+  /* the key floats on 84 % glass over any map colour (from near white to dark red): its own text colours keep >= 4.5:1 over all of them */
+  .mleg{--ml-mut:#475569;--ml-hi:#9a3412}
+  :root[data-theme="dark"] .mleg{--ml-mut:#a8b5c8;--ml-hi:#fdba74}
+  @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .mleg{--ml-mut:#a8b5c8;--ml-hi:#fdba74} }
+  .mleg .ml-h span,.mleg .ml-t{color:var(--ml-mut)}
+  .mleg .ml-t .hi{color:var(--ml-hi);font-weight:800}
   html[data-mode=public] body.papp .legtoggle,html[data-mode=public] body.papp .basemap-switch,html[data-mode=public] body.papp .leaflet-control:has(.locate-btn),html[data-mode=public] body.papp .locate-btn.leaflet-control{display:none!important}
-  html[data-mode=public] body.papp .leaflet-top.leaflet-left{top:92px}
-  html[data-mode=public] body.papp .mappop{top:92px;max-height:calc(100% - 92px - var(--tabH) - var(--scrubH,52px) - 24px)}
+  html[data-mode=public] body.papp .leaflet-top.leaflet-left{top:124px}
+  html[data-mode=public] body.papp .mappop{top:134px;max-height:calc(100% - 134px - var(--tabH) - var(--scrubH,52px) - 24px)}
   html[data-mode=public] body.papp .mapwrap>.clickcard:not([hidden]){display:block;position:absolute;left:10px;right:10px;top:auto;width:auto;max-width:none;bottom:calc(var(--tabH) + var(--scrubH,52px) + 14px);max-height:42dvh;z-index:1001;border-radius:18px}
   /* the layer panel: a sheet above the tab capsule, the area menus at its top */
   html[data-mode=public] body.papp .legend{bottom:calc(var(--tabH) + 8px);max-height:min(70dvh,calc(100dvh - var(--hdrH) - var(--tabH) - 24px))}
@@ -2286,7 +2297,7 @@ header.hdr-tighter .brand h1{display:none}
       <button type="button" class="mt-btn" id="mGps" aria-label="My location · ตำแหน่งของฉัน" title="My location"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg></button>
       <button type="button" class="mt-btn" id="mLayers" aria-label="Layers · ชั้นข้อมูล" title="Layers"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></button>
     </div>
-    <div class="mleg" id="mLegPill" aria-hidden="true"><b>PM<sub>2.5</sub></b><i></i><span>0 · 15 · 25 · 37.5 · 75+</span></div>
+    <div class="mleg" id="mLegPill" aria-hidden="true"><div class="ml-h"><b>PM₂.₅ (µg/m³)</b><span data-th="เกณฑ์คุณภาพอากาศไทย">Thai air quality levels</span></div><i></i><div class="ml-t"></div></div>
     <section id="hereBox" class="herebox mappop" hidden aria-live="polite"></section>
     <section id="warnPop" class="mappop warnpop" hidden role="dialog" aria-labelledby="warnPopT"></section>
     <!-- hides / shows the side panel (page code: initSideToggle) -->
@@ -6616,6 +6627,11 @@ for(const id of ['warnkm']) $(id).addEventListener('change',()=>{computeReceptor
 // keep the view inside the chosen region: panning stops at its edge and zooming out stops when the whole region is in view
 // space taken by the controls that float over the map, so the region is fitted into the clear part
 function mapPads(){const sc=document.querySelector('.scrub'), h=sc?sc.offsetHeight+14:60;
+  // phone app (public page): keep the region clear of the floating top bar and colour key, and of the time bar and tab bar below
+  if(window.PAPP?.active()&&document.body.dataset.view==='map'){ const W=document.querySelector('.mapwrap').getBoundingClientRect(); let top=48, bot=h;
+    for(const id of ['mTop','mLegPill']){ const r=$(id)?.getBoundingClientRect(); if(r&&r.height) top=Math.max(top,r.bottom-W.top+8); }
+    const r=sc?.getBoundingClientRect(); if(r&&r.height) bot=Math.max(bot,W.bottom-r.top+8);
+    return {paddingTopLeft:L.point(12,Math.round(top)), paddingBottomRight:L.point(12,Math.round(bot))}; }
   return {paddingTopLeft:L.point(12,48), paddingBottomRight:L.point(12,h)};}
 function lockRegion(){
   const R=regionShape(), b=R?R.bbox:REGIONS.msea.bbox, B=L.latLngBounds([[b[1],b[0]],[b[3],b[2]]]);
@@ -7207,7 +7223,10 @@ if(!PUBLIC){ const pane=document.getElementById('pane-method');
 // Ask is the SEA-HAF chat; More holds my places and About. The values are the page's own (totalAt, wxAt, rainAt), never a copy.
 window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar'); if(!PUBLIC||!P_||!home||!bar) return null;
   const mq=matchMedia('(max-width:860px)'), B=document.body, origSet=P_.set, aside=document.querySelector('aside'), areabar=document.querySelector('.areabar');
-  const H={view:'home', seg:'warn', sel:'here', here:null, asking:false};
+  const H={view:'home', seg:'warn', sel:'here', here:null, asking:false, staleFit:true};
+  // a region fit made while the map tab is hidden used the wrong padding (no top bar, colour key or time bar in view): it is
+  // made again when the map tab opens, unless the map was moved since (by the reader or by the page, e.g. to a chosen place)
+  { const fit0=fitRegion; fitRegion=function(){ fit0(); H.staleFit=H.view!=='map'; }; map.on('movestart',()=>{ H.staleFit=false; }); }
   const on=()=>mq.matches;
   const mark=()=>bar.querySelectorAll('[data-go]').forEach(b=>{ const v=b.dataset.go==='warn'?'warn':b.dataset.go, a=v===H.view; b.classList.toggle('on',a); a?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'); });
   const panes=show=>document.querySelectorAll('aside .pane').forEach(p=>{ p.hidden=!show.includes(p.id.slice(5)); });
@@ -7223,7 +7242,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     else if(v==='more'){ panes(['set','about']); pushSt(); }
     else if(v==='ask'){ chatToggle(true); }
     if(v!=='warn'&&!$('sumPop').hidden&&H.seg==='sum') $('sumPop').hidden=true;
-    if(v==='map'){ mapBar(); if(was!=='map') setTimeout(()=>map.invalidateSize(),60); }
+    if(v==='map'){ mapBar(); if(was!=='map') setTimeout(()=>{ map.invalidateSize(); if(H.staleFit) fitRegion(); },60); }
     mark(); document.dispatchEvent(new CustomEvent('hsw:view',{detail:v})); }
   // Alerts: warnings | hotspots | today's summary
   function pushSt(){ const el=$('mPushSt'); if(!el) return; const on=typeof pushIsOn==='function'&&pushIsOn(), n=(S.myPts||[]).length;
@@ -7248,7 +7267,36 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     new MutationObserver(()=>{ if(!on()) return; if(!box.hidden&&H.view!=='ask') setView('ask'); else if(box.hidden&&H.view==='ask') setView('home'); }).observe(box,{attributes:true,attributeFilter:['hidden']}); };
   // ---- the map's floating bar: area and layer (opens the layer panel), my location, layers
   const lyName=()=>{ const r=document.querySelector('.layerpick input[name=layer]:checked'), t=r?.closest('label')?.querySelector('span')?.textContent||''; return t.replace(/\s*\(.*$/,'').trim(); };
-  function mapBar(){ $('mAreaTxt').textContent=[regionLabel(),lyName()].filter(Boolean).join(' · '); $('mLegPill').hidden=!gridMode()&&layerMode()!=='fire'; }
+  function mapBar(){ $('mAreaTxt').textContent=[regionLabel(),lyName()].filter(Boolean).join(' · '); mapLeg(); }
+  // the map's colour key, full width under the top bar: title and unit, the colour bar, the scale numbers under it. The colours are
+  // the map's own (rampCss with the same stops as the desktop key); the PM2.5 ticks are spaced evenly and the bar is drawn on that
+  // axis, so each number sits under its own colour; 37.5 (above it: orange, PCD) is marked. Layers without a colour key hide it.
+  function mapLeg(){ const el=$('mLegPill'); if(!el) return; const ly=layerMode(), u=unitMode();
+    const grad=(axis,S_)=>{ const pts=[]; for(let q=0;q<=48;q++){ const x=q/48; let v=axis[axis.length-1][0];
+        for(let k=1;k<axis.length;k++) if(x<=axis[k][1]){ const [v0,x0]=axis[k-1],[v1,x1]=axis[k]; v=v0+(v1-v0)*(x-x0)/Math.max(1e-9,x1-x0); break; }
+        pts.push(`${rampCss(v,S_)} ${(x*100).toFixed(1)}%`); } return `linear-gradient(to right,${pts.join(',')})`; };
+    const even=(vals,labs)=>vals.map((v,k)=>[v,k/(vals.length-1),labs?labs[k]:String(v)]);
+    let title, sub, bg, ticks, hi=null;
+    if(ly==='total'||ly==='fine'||ly==='fire'){
+      if(u.startsWith('us')){ const A=[[0,0],[9,1/6],[35.4,2/6],[55.4,3/6],[125.4,4/6],[225.4,5/6],[325.4,1]];
+        title=T('US AQI','AQI สหรัฐฯ'); sub=T('US EPA levels','เกณฑ์ EPA สหรัฐฯ'); bg=grad(A,US_STOPS); ticks=A.map(([,x],k)=>[0,x,['0','50','100','150','200','300','500'][k]]); hi='100'; }
+      else { const A=even([0,15,25,37.5,75,150]);
+        bg=grad(A.map(([v,x])=>[v,x]),THAI_STOPS);
+        if(u.startsWith('th')){ title=T('Thai AQI','AQI ไทย'); ticks=A.map(([v,x],k)=>[v,x,['0','25','50','100','200',''][k]]); hi='100'; }
+        else { title=(ly==='fire'?T('Fire smoke ','ควันไฟ '):'')+(u==='ug24'?T('PM₂.₅ 24-h mean (µg/m³)','PM₂.₅ เฉลี่ย 24 ชม. (µg/m³)'):'PM₂.₅ (µg/m³)');
+          ticks=A.map(([v,x])=>[v,x,v===150?'150+':String(v)]); hi='37.5'; }
+        sub=T('Thai air quality levels','เกณฑ์คุณภาพอากาศไทย'); } }
+    else if(ly==='rain'){ const C=RAIN_SCALE.slice(1).map(([,c])=>c), n=C.length;
+      title=T('Rain (mm/h)','ฝน (มม./ชม.)'); sub=T('Hourly rain','ฝนรายชั่วโมง');
+      bg=`linear-gradient(to right,${C.map((c,k)=>`${c} ${(k/n*100).toFixed(1)}% ${((k+1)/n*100).toFixed(1)}%`).join(',')})`;
+      ticks=['0.1','0.5','1','2','5','10+'].map((t,k)=>[0,k/n,t]); }
+    else if(ly==='temp'){ title=T('Temperature (°C)','อุณหภูมิ (°C)'); sub=T('2 m above ground','ที่ความสูง 2 ม.');
+      bg=`linear-gradient(to right,${TEMP_STOPS.map(([v,c])=>`${c} ${((v-5)/35*100).toFixed(1)}%`).join(',')})`;
+      ticks=[5,10,15,20,25,30,35,40].map(v=>[v,(v-5)/35,String(v)]); }
+    else { el.hidden=true; return; }
+    el.hidden=false;
+    el.innerHTML=`<div class="ml-h"><b>${esc(title)}</b><span>${esc(sub)}</span></div><i style="background:${bg}"></i><div class="ml-t">`+
+      ticks.map(([,x,t],k)=>!t?'':`<span${t===hi?' class="hi"':''} style="left:${(x*100).toFixed(2)}%;transform:translateX(${k===0?'0':k===ticks.length-1?'-100%':'-50%'})">${esc(t)}</span>`).join('')+'</div>'; }
   const openLayers=()=>{ if(!B.classList.contains('leg-open')||$('legend').hidden) $('btnLegToggle')?.click(); };
   $('mAreaPill').onclick=openLayers; $('mLayers').onclick=openLayers;
   $('mGps').onclick=()=>document.querySelector('.locate-btn')?.click();

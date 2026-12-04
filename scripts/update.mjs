@@ -1259,13 +1259,15 @@ async function main() {
   } catch (e) { use2 = false; log(`PM2.5 correction v2 failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=PM2.5 correction v2::${e.message}`); }
   // CAMS 24-h mean ending at hour j (as logged in the forecast log's cams24 column, which is written only where the station has its
   // 24-h forecast mean, fc24), for the hindcast expert: applied on the same rows it is scored on
+  // (owner, 4 Dec 2026). Those are also the rows it was trained for: hindcast_train.mjs keeps only rows with the measured 24-h mean
+  // at issue (obs24_last), and in the logs cams24 is empty exactly where obs24_last is (18 % of the corrected rows, 20 Nov - 3 Dec)
   const rawM24 = (arr, j) => { let su = 0, n = 0; for (let q = j - 23; q <= j; q++) { const v = q >= 0 ? arr?.[q] : null; if (v != null) { su += v; n++; } } return n >= 18 ? su / n : null; };
   if (mlOn) {
     let nAdj = 0;
     outStations.forEach((o, i) => {
       const s = stations[i]; if (isAvg24(s) || !o.corrA) return;
       const corrV1 = o.corrA.map((v, j) => { if (v == null || j <= jNow || (hours[j] - t0) / HOUR > MLCFG.applyMaxLeadH) return v;
-        const f = feats(s, i, j), q = mlCorrection(state, { ...f, lead: (hours[j] - t0) / HOUR, F: v, cams: o.raw[j], cams24: rawM24(o.raw, j), tValid: hours[j], lat: s.lat, lon: s.lon, x: null }, season);
+        const f = feats(s, i, j), q = mlCorrection(state, { ...f, lead: (hours[j] - t0) / HOUR, F: v, cams: o.raw[j], cams24: o.fc24 ? rawM24(o.raw, j) : null, tValid: hours[j], lat: s.lat, lon: s.lon, x: null }, season);
         return r1(Math.max(0, (v + 1) * Math.exp(q) - 1)); });
       corr1Of.set(s.id, corrV1); const corrM = use2 && corr2Of.has(s.id) ? corr2Of.get(s.id) : corrV1;   // published: v2 while its check passes, else the live correction; both are logged
       // 24-h means for the AQI: measured hours up to now, ML-corrected forecast after, blended with persistence as before

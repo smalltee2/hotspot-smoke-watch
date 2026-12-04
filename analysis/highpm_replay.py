@@ -5,10 +5,10 @@ Usage:  python3 highpm_replay.py <folder holding the logs, searched recursively>
 Needs:  pandas, numpy, scikit-learn.   Reads fcst-*.csv, obs-*.csv, a4t-*.csv (per-run, daily or monthly files).
 
 1. Verification by lead at reference monitors (hourly-reporting stations): persistence, raw CAMS, before ML, page (ML).
-2. What the hours >= 37.5 ug/m3 are: stations, time of day, episode length, each step's mean on them.
+2. What the hours above 37.5 ug/m3 (Thai PCD orange from 37.6) are: stations, time of day, episode length, each step's mean on them.
 3. Walk-forward replay (train on days before the test day only): a correction with the page's inputs, the same plus station
    history (same hour yesterday and the day before, 24-h maximum, 72-h 90th percentile, 7-day mean at that hour), and that one
-   trained on the concentration instead of ln(PM+1). Scores: RMSE, bias, r, hours >= 37.5 caught, false alarms, CSI.
+   trained on the concentration instead of ln(PM+1). Scores: RMSE, bias, r, hours > 37.5 caught, false alarms, CSI.
 Writes highpm_report.md, highpm_by_lead.csv, highpm_replay.csv, highpm_replay_by_month.csv into the output folder.
 """
 import sys, os, glob, numpy as np, pandas as pd
@@ -58,12 +58,12 @@ d = m[(m.mon == 1) & (m.basis == 'h') & m.lead_h.isin(LEADS + [48])].copy()
 d['day'] = (d.tv + pd.Timedelta(hours=7)).dt.normalize(); d['hloc'] = (d.tv + pd.Timedelta(hours=7)).dt.hour; d['month'] = d.day.dt.strftime('%Y-%m')
 R = []; P = R.append
 P(f'# High-PM2.5 diagnosis and replay\n\nLogs: {d.ti.min():%Y-%m-%d %H:%M} to {d.ti.max():%Y-%m-%d %H:%M} UTC, {d.ti.nunique()} issue hours, {d.day.nunique()} days; '
-  f'{d.station_id.nunique()} hourly reference monitors; {len(d)} forecast-measurement pairs.\nMeasured: mean {d.obs.mean():.1f}, p90 {d.obs.quantile(.9):.1f}, max {d.obs.max():.0f} ug/m3; hours >= {THR}: {(d.obs >= THR).mean() * 100:.1f} %.\n')
-P('Hours >= 37.5 by month (lead 24): ' + ', '.join(f'{k}: {int(v)}' for k, v in d[(d.lead_h == 24) & (d.obs >= THR)].groupby('month').size().items()) + '\n')
+  f'{d.station_id.nunique()} hourly reference monitors; {len(d)} forecast-measurement pairs.\nMeasured: mean {d.obs.mean():.1f}, p90 {d.obs.quantile(.9):.1f}, max {d.obs.max():.0f} ug/m3; hours > {THR}: {(d.obs > THR).mean() * 100:.1f} %.\n')
+P('Hours > 37.5 by month (lead 24): ' + ', '.join(f'{k}: {int(v)}' for k, v in d[(d.lead_h == 24) & (d.obs > THR)].groupby('month').size().items()) + '\n')
 def sc(x, o):
     ok = x.notna() & o.notna(); x, o = x[ok], o[ok]
     if len(x) < 30: return None
-    e = x - o; hi = o >= THR; f = x >= THR; hit = int((hi & f).sum()); fa = int((~hi & f).sum()); mi = int((hi & ~f).sum())
+    e = x - o; hi = o > THR; f = x > THR; hit = int((hi & f).sum()); fa = int((~hi & f).sum()); mi = int((hi & ~f).sum())
     return dict(n=len(x), RMSE=round(float(np.sqrt((e ** 2).mean())), 2), bias=round(float(e.mean()), 2), r=round(float(np.corrcoef(x, o)[0, 1]), 3), caught=hit, high=int(hi.sum()), false=fa,
                 CSI=round(hit / max(1, hit + fa + mi), 3), mean_on_high=round(float(x[hi].mean()), 1) if hi.any() else None)
 def table(rows): return pd.DataFrame(rows).to_markdown(index=False) if hasattr(pd.DataFrame, 'to_markdown') and _tab else pd.DataFrame(rows).to_string(index=False)
@@ -78,15 +78,15 @@ for L in LEADS + [48]:
         if s: rows.append(dict(lead=L, method=name, **s))
 BL = pd.DataFrame(rows); BL.to_csv(os.path.join(out, 'highpm_by_lead.csv'), index=False); P('## 1. By lead (hourly reference monitors, identical rows)\n\n' + table(rows) + '\n')
 # 2. what the high hours are
-t = d[d.lead_h == 24]; h = t[t.obs >= THR]
+t = d[d.lead_h == 24]; h = t[t.obs > THR]
 if len(h):
-    top = h.station_id.value_counts(); o1 = O[O.station_id.isin(d.station_id.unique())].sort_values(['station_id', 't']); o1['hi'] = o1.obs_pm25 >= THR
+    top = h.station_id.value_counts(); o1 = O[O.station_id.isin(d.station_id.unique())].sort_values(['station_id', 't']); o1['hi'] = o1.obs_pm25 > THR
     o1['run'] = (o1.hi != o1.groupby('station_id').hi.shift()).cumsum(); runs = o1[o1.hi].groupby(['station_id', 'run']).size()
-    P(f'## 2. The hours >= {THR}\n\n- {len(h)} of {len(t)} lead-24 pairs; {h.station_id.nunique()} of {t.station_id.nunique()} stations have any; top 10 stations hold {100 * top.head(10).sum() / len(h):.0f} %.\n'
+    P(f'## 2. The hours > {THR}\n\n- {len(h)} of {len(t)} lead-24 pairs; {h.station_id.nunique()} of {t.station_id.nunique()} stations have any; top 10 stations hold {100 * top.head(10).sum() / len(h):.0f} %.\n'
       f'- Episodes: {len(runs)}, median length {runs.median():.0f} h, {100 * runs[runs >= 6].sum() / runs.sum():.0f} % of high hours in episodes of 6 h or more.\n'
       f'- Share by Thai hour (%): ' + ' '.join(f'{k}:{v:.0f}' for k, v in (h.hloc.value_counts(normalize=True).sort_index() * 100).items()) + '\n'
       f'- Mean on high hours (lead 24): measured {h.obs.mean():.1f}, CAMS {h.cams_raw.mean():.1f}, before ML {h.preML.mean():.1f}, page {h.page.mean():.1f}, persistence {h.obs_last.mean():.1f}\n\nTop stations (lead 24):\n')
-    st = t.groupby('station_id').agg(n=('obs', 'size'), obs=('obs', 'mean'), cams=('cams_raw', 'mean'), page=('page', 'mean'), high=('obs', lambda s: int((s >= THR).sum())), p95=('obs', lambda s: s.quantile(.95))).sort_values('high', ascending=False).head(12).round(1).reset_index()
+    st = t.groupby('station_id').agg(n=('obs', 'size'), obs=('obs', 'mean'), cams=('cams_raw', 'mean'), page=('page', 'mean'), high=('obs', lambda s: int((s > THR).sum())), p95=('obs', lambda s: s.quantile(.95))).sort_values('high', ascending=False).head(12).round(1).reset_index()
     P(table(st.to_dict('records')) + '\n')
     bands = pd.cut(t.obs, [0, 15, 25, 37.5, 50, 75, 1e4], labels=['0-15', '15-25', '25-37.5', '37.5-50', '50-75', '>75'])
     P('Mean by measured band (lead 24):\n\n' + table(t.groupby(bands, observed=True).agg(n=('obs', 'size'), measured=('obs', 'mean'), cams=('cams_raw', 'mean'), before_ML=('preML', 'mean'), page=('page', 'mean'), persistence=('obs_last', 'mean')).round(1).reset_index().to_dict('records')) + '\n')
@@ -118,11 +118,11 @@ try:
     else:
         rows = [dict(lead=L, method=n, **s) for L in LEADS for n, c in M if (s := sc(t[t.lead_h == L][c], t[t.lead_h == L].obs))]
         pd.DataFrame(rows).to_csv(os.path.join(out, 'highpm_replay.csv'), index=False)
-        P(f'## 3. Replay (walk-forward, trained on the 35 days before each test day)\n\nTest rows {len(t)}, test days {t.day.nunique()} ({t.day.min():%Y-%m-%d} to {t.day.max():%Y-%m-%d}), hours >= {THR}: {int((t.obs >= THR).sum())}; measured mean on them {t.obs[t.obs >= THR].mean():.1f}.\n\n' + table(rows) + '\n')
+        P(f'## 3. Replay (walk-forward, trained on the 35 days before each test day)\n\nTest rows {len(t)}, test days {t.day.nunique()} ({t.day.min():%Y-%m-%d} to {t.day.max():%Y-%m-%d}), hours > {THR}: {int((t.obs > THR).sum())}; measured mean on them {t.obs[t.obs > THR].mean():.1f}.\n\n' + table(rows) + '\n')
         rows = [dict(month=mo, lead=L, method=n, **s) for mo, tm in t.groupby('month') for L in [1, 24] for n, c in M if (s := sc(tm[tm.lead_h == L][c], tm[tm.lead_h == L].obs))]
         pd.DataFrame(rows).to_csv(os.path.join(out, 'highpm_replay_by_month.csv'), index=False); P('By month, leads 1 and 24:\n\n' + table(rows) + '\n')
         # each test day: does the best replay catch at least as many high hours as the page, with no more false alarms? (the gate that would switch the page)
-        g = t[t.lead_h == 24].groupby('day').apply(lambda x: pd.Series({'high': int((x.obs >= THR).sum()), 'page_hit': int(((x.page >= THR) & (x.obs >= THR)).sum()), 'new_hit': int(((x.gb_new_value >= THR) & (x.obs >= THR)).sum()), 'page_fa': int(((x.page >= THR) & (x.obs < THR)).sum()), 'new_fa': int(((x.gb_new_value >= THR) & (x.obs < THR)).sum()), 'page_rmse': float(np.sqrt(((x.page - x.obs) ** 2).mean())), 'new_rmse': float(np.sqrt(((x.gb_new_value - x.obs) ** 2).mean()))}))
+        g = t[t.lead_h == 24].groupby('day').apply(lambda x: pd.Series({'high': int((x.obs > THR).sum()), 'page_hit': int(((x.page > THR) & (x.obs > THR)).sum()), 'new_hit': int(((x.gb_new_value > THR) & (x.obs > THR)).sum()), 'page_fa': int(((x.page > THR) & (x.obs < THR)).sum()), 'new_fa': int(((x.gb_new_value > THR) & (x.obs < THR)).sum()), 'page_rmse': float(np.sqrt(((x.page - x.obs) ** 2).mean())), 'new_rmse': float(np.sqrt(((x.gb_new_value - x.obs) ** 2).mean()))}))
         P(f'Per test day (lead 24): replay (+history, value scale) has lower RMSE than the page on {int((g.new_rmse < g.page_rmse).sum())} of {len(g)} days; catches at least as many high hours on {int((g.new_hit >= g.page_hit).sum())}; total caught {int(g.new_hit.sum())} vs {int(g.page_hit.sum())}, false alarms {int(g.new_fa.sum())} vs {int(g.page_fa.sum())}.\n')
 except ImportError: P('## 3. Replay skipped: scikit-learn is not installed (pip install scikit-learn)\n')
 open(os.path.join(out, 'highpm_report.md'), 'w').write('\n'.join(R)); print('\n'.join(R))

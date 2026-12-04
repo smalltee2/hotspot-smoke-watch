@@ -59,8 +59,8 @@ export async function onRequestPost({ request, env }) {
     await env.KV.put(tk, String(nt + 1), { expirationTtl: 86400 });
     const jwk = JSON.parse((await env.KV.get('push:vapid')) || 'null'); if (!jwk) return reply(c, 'not ready', 503);
     const en = sub.lang === 'en', st = await send(sub, en
-      ? { title: 'SEA-HAF: test alert', body: 'Alerts work on this phone. You will get one when PM2.5 where you are is forecast to reach orange (37.5 µg/m³), and another when it gets there.', lang: 'en', url: './' }
-      : { title: 'SEA-HAF: ทดสอบการแจ้งเตือน', body: 'การแจ้งเตือนใช้ได้แล้วบนมือถือเครื่องนี้ จะแจ้งเมื่อพยากรณ์ฝุ่นที่ตำแหน่งของคุณถึงระดับสีส้ม (37.5 µg/m³) และอีกครั้งเมื่อถึงเวลานั้น', lang: 'th', url: './' },
+      ? { title: 'SEA-HAF: test alert', body: 'Alerts work on this phone. You will get one when PM2.5 where you are is forecast to reach orange (above 37.5 µg/m³), and another when it gets there.', lang: 'en', url: './' }
+      : { title: 'SEA-HAF: ทดสอบการแจ้งเตือน', body: 'การแจ้งเตือนใช้ได้แล้วบนมือถือเครื่องนี้ จะแจ้งเมื่อพยากรณ์ฝุ่นที่ตำแหน่งของคุณถึงระดับสีส้ม (เกิน 37.5 µg/m³) และอีกครั้งเมื่อถึงเวลานั้น', lang: 'th', url: './' },
       jwk, 'https://sea-haf.pages.dev');
     if (st === 404 || st === 410) { await drop(env, ep); return reply(c, 'subscription ended', 410); }
     return st >= 200 && st < 300 ? reply(c, 'sent') : reply(c, 'push service HTTP ' + st, 502);

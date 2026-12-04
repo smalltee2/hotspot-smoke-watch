@@ -46,7 +46,8 @@ test('check: v2 is published only when it is at least as good on hits, false-ala
   // 200 high hours: live catches 50, v2 100; false alarms 30 each; the rest low and equal
   const P = [...many(50, 40, 45, 50), ...many(50, 30, 45, 50), ...many(50, 30, 30, 100), ...many(20, 40, 40, 30), ...many(10, 11, 10, 25000)];
   let k = highScore(P); assert.equal(k.high, 200); assert.equal(k.hit1, 50); assert.equal(k.hit2, 100); assert.ok(k.fa2 < k.fa1); assert.ok(k.rmse2 <= k.rmse1); assert.equal(k.decided, true); assert.equal(k.ok, true);
-  assert.equal(highScore(P.map(([o, a, b]) => [o, b, a])).ok, false);            // the other way round: fewer hits
+  assert.equal(highScore(P.map(([o, a, b]) => [o, b, a])).ok, false);
+  k = highScore([[37.5, 37.5, 37.5], [37.6, 37.6, 37.5]]); assert.equal(k.high, 1); assert.equal(k.hit1, 1); assert.equal(k.hit2, 0);   // 37.5 is yellow, orange starts at 37.6            // the other way round: fewer hits
   assert.equal(highScore([...P, ...many(10, 10, 60, 300)]).ok, false);           // many more false alarms
   assert.equal(highScore([...P, ...many(10, 10, 36, 4000)]).ok, false);          // same hits and false alarms, larger error
   k = highScore(P.slice(0, 500)); assert.equal(k.decided, false); assert.equal(k.ok, false);   // too few rows: not decided, live correction kept

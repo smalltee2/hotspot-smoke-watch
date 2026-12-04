@@ -9,7 +9,7 @@ test('Thai PCD bands: upper edges belong to the lower band', () => {
 test('sums and scores: band, error, bias, high hours caught and false alarms', () => {
   const a = NEW();
   addPair(a, 10, 12);    // same band (0), −2
-  addPair(a, 40, 50);    // both >= 37.5: caught, same band (3), −10
+  addPair(a, 40, 50);    // both above 37.5: caught, same band (3), −10
   addPair(a, 40, 20);    // false alarm, +20
   addPair(a, 30, 45);    // missed high hour, −15
   const s = scores(a);
@@ -17,6 +17,10 @@ test('sums and scores: band, error, bias, high hours caught and false alarms', (
   assert.equal(s.obsMean, (12 + 50 + 20 + 45) / 4);
   assert.equal(s.high, 2); assert.equal(s.caught, 1); assert.equal(s.warned, 2); assert.equal(s.falseAlarms, 1);
   assert.equal(scores(a, 5), null);
+});
+test('high hours follow the Thai PCD bands: 37.5 is still yellow, orange starts at 37.6', () => {
+  const a = NEW(); addPair(a, 37.5, 37.5); addPair(a, 37.6, 37.6);
+  const s = scores(a, 1); assert.equal(s.high, 1); assert.equal(s.caught, 1); assert.equal(s.warned, 1);
 });
 test('log rows: hourly reference monitors only, three horizons, window, one row per station × lead × hour', () => {
   const H = 3600e3, tEnd = Date.parse('2026-11-18T05:00Z'), iso = t => new Date(t).toISOString().slice(0, 16) + 'Z';

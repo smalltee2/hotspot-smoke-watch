@@ -46,7 +46,13 @@ See `README.md` for the method and data sources.
 - Same methods, new inputs (owner, 4 Dec 2026): the verified system (CAMS PM2.5, ECMWF IFS weather) is the reference. A new data set
   under test (SILAM, GEOS-FP, CAMS 5 days, AIFS ENS, ...) goes through all the same methods by the same code, only the input changes:
   the same corrections with its own state and fitted weights (zero until fitted), the same gates, the same page code and the same
-  scoring on the same station-hours. No model-only copies or shortcuts; where a step truly cannot apply, say why in a comment.
+  scoring on the same station-hours. No model-only copies or shortcuts. The methods stay on a scientific basis (owner, 4 Dec 2026): a
+  step is left out only where the new input already contains what the step adds or the step has no physical meaning for it, with
+  the reason in a comment. Example: the fire steps (assimilation and the puff model's fire input) are for CAMS only; SILAM and
+  GEOS-FP carry their own fire emissions and get neither.
+- High PM2.5 means above 37.5 µg/m³ (owner, 4 Dec 2026), as in the Thai PCD bands on values to 0.1: 37.5 is still yellow, orange
+  starts at 37.6. Scores, gates, alerts and the page all compare with `> 37.5`; don't write `>= 37.5` in new code. Results logged
+  or quoted before that date counted 37.5 itself as high.
 - Fix without asking (owner, 29 Nov 2026): what does not change the forecast system or the core of the pipeline (bugs in logging,
   checks of the logs, fit and analysis scripts, docs, comments, page texts and layout, tests, workflow upkeep) is decided on
   scientific grounds and fixed directly (PR, merge, check the next run), then reported. Changes to the forecast or a correction
@@ -68,7 +74,7 @@ See `README.md` for the method and data sources.
   workflow's Actions-cache path list: it changes the cache key and the next run starts without its state.
 - PM2.5 correction v2 (`scripts/ml2.mjs`) is a candidate run beside the live correction (`scripts/ml.mjs`): station-history inputs
   and a µg/m³ target, logged as `correctedML2` (the live one as `correctedML1`; `correctedML` is whichever is published).
-  `pmHighCheck` publishes v2 only while it catches at least as many hours >= 37.5 µg/m³, with no larger false-alarm share and
+  `pmHighCheck` publishes v2 only while it catches at least as many hours above 37.5 µg/m³, with no larger false-alarm share and
   no larger RMSE, over 14 days. Don't switch it on by hand or loosen the check to make it pass; judge PM2.5 changes by high hours
   caught and false alarms as well as RMSE (`analysis/highpm_replay.py` reruns the diagnosis on any copy of the logs).
 - Station climatology (`scripts/climatology.mjs`, `.github/workflows/climatology.yml`, built once by hand) writes `data/static/pm-clim.json`,

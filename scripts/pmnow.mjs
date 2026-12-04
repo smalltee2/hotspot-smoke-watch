@@ -12,7 +12,7 @@
 //     14 days to 27 Nov, leads 1–6 h): caught 1270 → 1638 of 5154, but false alarms 48.8 → 50.6 % and RMSE 7.99 → 8.11, so that
 //     version failed the check below; version B (PMNOW) replaced it.
 // Published only while its daily check over the last 14 days passes (pmNowCheck): it must catch at least as many hours
-// >= 37.5 µg/m³ as the forecast without it, with no larger share of false alarms and no larger RMSE; else it is logged only.
+// above 37.5 µg/m³ as the forecast without it, with no larger share of false alarms and no larger RMSE; else it is logged only.
 import fs from 'node:fs/promises';
 import { highScore, listFiles, parseCSV, fileDay, ML2 } from './ml2.mjs';
 

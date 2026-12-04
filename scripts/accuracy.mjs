@@ -10,7 +10,7 @@
 //   colour band right   share of hours whose forecast falls in the same Thai PCD band as the measurement (15 / 25 / 37.5 / 75)
 //   typical error       mean absolute error, µg/m³
 //   tendency            mean forecast − measured (bias), µg/m³, with the mean measured value to judge its size
-//   high hours          hours measured >= 37.5 µg/m³ that the forecast also put >= 37.5 (caught), and the forecasts >= 37.5 that
+//   high hours          hours measured above 37.5 µg/m³ (Thai PCD orange starts at 37.6) that the forecast also put above 37.5 (caught), and the forecasts above 37.5 that
 //                       were not (false alarms)
 //   R²                  square of Pearson's r between the paired hourly forecasts and measurements (agreement of the ups and downs)
 //   MAPE                mean |F − O| / O, in %, over the hours measured >= ACC.mapeMin µg/m³ (below that a 1-µg/m³ miss is tens of %)
@@ -36,13 +36,13 @@ const parse = txt => { const L = txt.trim().split('\n'); if (L.length < 2) retur
   return L.slice(1).map(l => { const v = l.split(','), o = {}; h.forEach((k, i) => o[k] = v[i]); return o; }); };
 export const band = v => { let i = 0; while (i < ACC.bands.length && v > ACC.bands[i]) i++; return i; };
 
-// sums kept per station and window: [n, sum |F − O|, sum (F − O), sum O, same band, O >= thr, F >= thr, both >= thr,
+// sums kept per station and window: [n, sum |F − O|, sum (F − O), sum O, same band, O > thr, F > thr, both > thr,
 //   sum F, sum F², sum O², sum F·O (for r and R²), n with O >= mapeMin, sum |F − O| / O over those (for MAPE)]
 export const COLS = ['n', 'sumAbsErr', 'sumErr', 'sumObs', 'sameBand', 'obsHigh', 'fcHigh', 'caught', 'sumF', 'sumF2', 'sumO2', 'sumFO', 'nMape', 'sumApe'];
 export const NEW = () => COLS.map(() => 0);
 export function addPair(a, f, o) {
   a[0]++; a[1] += Math.abs(f - o); a[2] += f - o; a[3] += o; a[4] += band(f) === band(o);
-  const oh = o >= ACC.thr, fh = f >= ACC.thr; a[5] += oh; a[6] += fh; a[7] += oh && fh;
+  const oh = o > ACC.thr, fh = f > ACC.thr; a[5] += oh; a[6] += fh; a[7] += oh && fh;
   a[8] += f; a[9] += f * f; a[10] += o * o; a[11] += f * o;
   if (o >= ACC.mapeMin) { a[12]++; a[13] += Math.abs(f - o) / o; }
 }

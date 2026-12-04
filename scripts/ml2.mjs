@@ -97,7 +97,7 @@ export function predict2(st, f, obs, id, tIssue, tValid) {
 /** Scores of two forecasts against the same measurements, for the check and its tests. */
 export function highScore(pairs, thr = ML2.thr) {   // pairs: [[obs, live, v2], …]
   const c = { n: 0, high: 0, hit1: 0, fc1: 0, hit2: 0, fc2: 0, se1: 0, se2: 0 };
-  for (const [o, a, b] of pairs) { const hi = o >= thr; c.n++; c.high += hi; if (a >= thr) { c.fc1++; c.hit1 += hi; } if (b >= thr) { c.fc2++; c.hit2 += hi; } c.se1 += (a - o) ** 2; c.se2 += (b - o) ** 2; }
+  for (const [o, a, b] of pairs) { const hi = o > thr; c.n++; c.high += hi; if (a > thr) { c.fc1++; c.hit1 += hi; } if (b > thr) { c.fc2++; c.hit2 += hi; } c.se1 += (a - o) ** 2; c.se2 += (b - o) ** 2; }
   const fa = k => (c['fc' + k] - c['hit' + k]) / Math.max(1, c['fc' + k]), rm = k => Math.sqrt(c['se' + k] / Math.max(1, c.n));
   const decided = c.n >= ML2.minRows && c.high >= ML2.minHigh;
   return { n: c.n, high: c.high, hit1: c.hit1, hit2: c.hit2, fa1: +fa(1).toFixed(3), fa2: +fa(2).toFixed(3), rmse1: +rm(1).toFixed(3), rmse2: +rm(2).toFixed(3), decided,
@@ -106,7 +106,7 @@ export function highScore(pairs, thr = ML2.thr) {   // pairs: [[obs, live, v2], 
 
 /** The daily check: over the last `days` verified days of the forecast log, at hourly reference monitors and leads <= 24 h,
  *  v2 (column correctedML2) against the live correction (correctedML1; correctedML or correctedA in rows without it) on the same
- *  rows. v2 is published only while it catches at least as many hours >= 37.5 µg/m³, with no larger share of false alarms and no
+ *  rows. v2 is published only while it catches at least as many hours above 37.5 µg/m³, with no larger share of false alarms and no
  *  larger RMSE; otherwise the live correction stays (or returns) by itself. */
 export async function pmHighCheck(histDir, dayEnd, obs, days = ML2.checkDays, since = 0) {   // since: rows issued before it (older v2 inputs) are not counted
   const from = Math.max(dayEnd - days * 864e5, since), files = (await listFiles(histDir)).filter(f => /fcst-\d{8}T\d{2}\.csv$/.test(f) && fileDay(f) >= from - 3 * 864e5 && fileDay(f) < dayEnd).sort(), pairs = [];

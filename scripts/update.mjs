@@ -78,7 +78,7 @@ const CFG = {
   // shadow test (owner, 29 Nov 2026): kfSlow's Q 0.002 gives a steady gain of 0.11, a memory of ~9 fire-free hours, not weeks. The
   // shadow runs a second slow filter with a memory of ~2 weeks (gain 1/336 per hour: Q/R = K²/(1−K)), a second fire assimilation on
   // its innovations and a second kfA (kfAW), logged only as correctedAW in fcst-*.csv beside correctedA. It changes nothing published;
-  // kfSlow takes this Q only if, over 14 days at the hourly reference monitors, correctedAW catches at least as many hours >= 37.5
+  // kfSlow takes this Q only if, over 14 days at the hourly reference monitors, correctedAW catches at least as many hours above 37.5
   // with no larger false-alarm share and no larger RMSE than correctedA. CAMS only (SILAM has no assimilation).
   kfSlowW: { Q: 1.3e-6, R: 0.15, P0: 0.5, maxGapH: 168 },
   assimilate: true,              // fire-emission assimilation; both pages forecast with it (the developer page can switch it off)
@@ -92,7 +92,7 @@ const CFG = {
   // Pull of long-lead forecasts toward the station climatology (data/static/pm-clim.json): ln(B+1) = (1−w)·ln(F+1) + w·ln(C+1),
   // w by lead, separately for CAMS and SILAM. Zero (no effect) until scripts/fit_clim_blend.mjs has been run on the climfc-*.csv
   // logs below (about 2 weeks; data/history for CAMS, data/history/silam for SILAM) and its weights pasted here unchanged. The
-  // fit keeps a weight only where it catches at least as many hours >= 37.5 µg/m³ with no larger false-alarm share; don't hand-tune.
+  // fit keeps a weight only where it catches at least as many hours above 37.5 µg/m³ with no larger false-alarm share; don't hand-tune.
   // Applied by scripts/climblend.mjs to the published series of the hourly reference monitors (not to the map, and not to the logs).
   climBlend: { cams: [[24, 0], [48, 0], [72, 0], [96, 0]], silam: [[24, 0], [48, 0], [72, 0], [96, 0], [120, 0]], geos: [[24, 0], [48, 0], [72, 0], [96, 0], [120, 0], [240, 0]] },
   climLogLeads: [24, 36, 48, 60, 72, 84, 96, 108, 120],   // h; logged every 3 h at the hourly reference monitors (climfc-*.csv)
@@ -1032,9 +1032,7 @@ async function main() {
   //     modelled fire smoke, so persistent burning-season smoke is not absorbed into it.
   let assim = null, assimW = null;
   const SHADOW = CFG.assimilate && !SIL; state.kfSlowW ||= {}; state.kfAW ||= {}; state.incFcW ||= {};
-  // SILAM / GEOS-FP: no assimilation (no observations, so no increment), but the same prior fire smoke as the CAMS run, the `fire`
-  // input of the PM2.5 correction (the same method, only the model differs; audit 4 Dec 2026: it was 0 in their logs)
-  if ((CFG.assimilate || SIL) && met && hot.length) {
+  if (CFG.assimilate && met && hot.length) {
     let M = null, hots = null, aobsW = [];
     try {
       M = loadModel();
@@ -1049,9 +1047,9 @@ async function main() {
           const raw = kind === '24' ? mean24T(C.times, C.st[i], t) : interpT(C.times, C.st[i], kind === 'hm' ? t - HOUR / 2 : t); if (raw == null) continue;
           aobs.push({ id: s.id, lat: s.lat, lon: s.lon, t, y: v, c: (raw + 1) * Math.exp(bs) - 1, kind });
           if (SHADOW) aobsW.push({ id: s.id, lat: s.lat, lon: s.lon, t, y: v, c: (raw + 1) * Math.exp(state.kfSlowW[s.id]?.b || 0) - 1, kind }); } });
-      assim = assimilateFires({ M, hots, W: { times: met.times, sample: (la, lo, t) => sampleMet(met, la, lo, t) }, obs: SIL ? [] : aobs, now, kappa: state.assimKappa || undefined, log });
+      assim = assimilateFires({ M, hots, W: { times: met.times, sample: (la, lo, t) => sampleMet(met, la, lo, t) }, obs: aobs, now, kappa: state.assimKappa || undefined, log });
       assim.at = now;
-      if (assim.status === 'ok') state.assimKappa = assim.kappaNext; else if (!SIL) log(`fire assimilation: ${assim.status}`);
+      if (assim.status === 'ok') state.assimKappa = assim.kappaNext; else log(`fire assimilation: ${assim.status}`);
       if (assim.diag) log(`fire model at the monitors (last ${assim.cfg.windowH} h): ${assim.diag.nObs} observations, modelled fire smoke >= 0.1 µg/m³ at ${assim.diag.n01}, >= 1 at ${assim.diag.n1}, highest ${assim.diag.maxF}; ${assim.diag.nSrc} fire clusters, FRP total ${assim.diag.frp} MW`);
     } catch (e) { log(`fire assimilation failed: ${e.message}`); assim = null; }
     // shadow: the same assimilation on innovations without the slow bias of the weeks-long filter (logged only; never stops the run)
@@ -1201,7 +1199,7 @@ async function main() {
         state.ml2 ||= { nFeat: NAMES2.length, since: now };
         const rec2 = ENG2.dailyLearn(state.ml2, rows2From(rows, obsH), { now, dayStart, dayEnd, label: 'PM2.5 v2', log });
         const k = state.ml2.check = await pmHighCheck(path.join(DATA, 'history'), dayEnd, obsH, ML2.checkDays, state.ml2.since || 0);
-        const m = `PM2.5 correction v2 check (${k.days} d, ${k.n} station-hours at hourly reference monitors, ${k.high} at >= ${ML2.thr}): caught ${k.hit2} v2 vs ${k.hit1} live, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'too few rows yet, live correction kept' : k.ok ? 'v2 published' : 'live correction kept'}`;
+        const m = `PM2.5 correction v2 check (${k.days} d, ${k.n} station-hours at hourly reference monitors, ${k.high} above ${ML2.thr}): caught ${k.hit2} v2 vs ${k.hit1} live, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'too few rows yet, live correction kept' : k.ok ? 'v2 published' : 'live correction kept'}`;
         log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=PM2.5 correction v2::${m}`);
         mlRec.v2 = { ...rec2, check: k }; await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `ml-${yday.replace(/-/g, '')}.json`), mlRec);
       } catch (e) { log(`PM2.5 correction v2 daily learning failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=PM2.5 correction v2::${e.message}`); }
@@ -1210,7 +1208,7 @@ async function main() {
         state.pmNow ||= { since: now };
         const obsN = await loadObsHourly(path.join(DATA, 'history'), dayEnd - (PMNOW.checkDays + 2) * 864e5);
         const k = state.pmNow.check = await pmNowCheck(path.join(DATA, 'history'), dayEnd, obsN, PMNOW.checkDays);
-        const m = `PM2.5 nowcast check (${k.days} d, ${k.n} station-hours at leads 1–${PMNOW.maxLeadH} h, ${k.high} at >= 37.5): all rebuilt on the hours each run really had, with the current definition; caught ${k.hit2} with vs ${k.hit1} without, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'not enough days of rows yet, logged only' : k.ok ? 'published' : 'logged only'}`;
+        const m = `PM2.5 nowcast check (${k.days} d, ${k.n} station-hours at leads 1–${PMNOW.maxLeadH} h, ${k.high} above 37.5): all rebuilt on the hours each run really had, with the current definition; caught ${k.hit2} with vs ${k.hit1} without, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'not enough days of rows yet, logged only' : k.ok ? 'published' : 'logged only'}`;
         log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=PM2.5 nowcast::${m}`);
         if (mlRec) { mlRec.nowcast = k; await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `ml-${yday.replace(/-/g, '')}.json`), mlRec); }
       } catch (e) { log(`PM2.5 nowcast check failed: ${e.message}`); }
@@ -1221,7 +1219,7 @@ async function main() {
         const fitRows = await diurnalRows(path.join(DATA, 'history'), dayEnd - (DIURNAL.winDays + 3) * 864e5, dayEnd, obsD);
         state.diurnal = { fit: diurnalFit(fitRows, dayEnd), fitted: now, nFit: fitRows.length, check: await diurnalCheck(path.join(DATA, 'history'), dayEnd, obsD) };
         const k = state.diurnal.check, ev = [19, 20, 21, 22].map(h => state.diurnal.fit.G[h]);
-        const m = `PM2.5 diurnal shape check (${k.days} d, ${k.n} station-hours at leads 1–${DIURNAL.maxLeadH} h, ${k.high} at >= ${DIURNAL.thr}): caught ${k.hit2} with vs ${k.hit1} without, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'not enough rows yet, logged only' : k.ok ? 'published' : 'logged only'}; fit on ${fitRows.length} rows, shape at 19–22 h ${ev.map(v => (v >= 0 ? '+' : '') + v.toFixed(3)).join(' ')}`;
+        const m = `PM2.5 diurnal shape check (${k.days} d, ${k.n} station-hours at leads 1–${DIURNAL.maxLeadH} h, ${k.high} above ${DIURNAL.thr}): caught ${k.hit2} with vs ${k.hit1} without, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'not enough rows yet, logged only' : k.ok ? 'published' : 'logged only'}; fit on ${fitRows.length} rows, shape at 19–22 h ${ev.map(v => (v >= 0 ? '+' : '') + v.toFixed(3)).join(' ')}`;
         log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=PM2.5 diurnal shape::${m}`);
         if (mlRec) { mlRec.diurnal = k; await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `ml-${yday.replace(/-/g, '')}.json`), mlRec); }
       } catch (e) { log(`PM2.5 diurnal shape check failed: ${e.message}`); }
@@ -1267,7 +1265,7 @@ async function main() {
     outStations.forEach((o, i) => {
       const s = stations[i]; if (isAvg24(s) || !o.corrA) return;
       const corrV1 = o.corrA.map((v, j) => { if (v == null || j <= jNow || (hours[j] - t0) / HOUR > MLCFG.applyMaxLeadH) return v;
-        const f = feats(s, i, j), q = mlCorrection(state, { ...f, lead: (hours[j] - t0) / HOUR, F: v, cams: o.raw[j], cams24: o.fc24 ? rawM24(o.raw, j) : null, tValid: hours[j], lat: s.lat, lon: s.lon, x: null }, season);
+        const f = feats(s, i, j), q = mlCorrection(state, { ...f, lead: (hours[j] - t0) / HOUR, F: v, cams: o.raw[j], cams24: rawM24(o.raw, j), tValid: hours[j], lat: s.lat, lon: s.lon, x: null }, season);
         return r1(Math.max(0, (v + 1) * Math.exp(q) - 1)); });
       corr1Of.set(s.id, corrV1); const corrM = use2 && corr2Of.has(s.id) ? corr2Of.get(s.id) : corrV1;   // published: v2 while its check passes, else the live correction; both are logged
       // 24-h means for the AQI: measured hours up to now, ML-corrected forecast after, blended with persistence as before
@@ -1461,8 +1459,7 @@ async function main() {
     generated: now, camsIssued: C.at, bbox: CFG.bbox, runlog: RUNLOG,
     method: { kf: CFG.kf, biasLeadEfoldH: CFG.biasLeadEfoldH, rk: { ...CFG.rk, lowcost: { use: LCc.use, a: LCc.a, b: LCc.b, windowD: LCc.windowD, minDays: LCc.minDays } } },
     model: SIL ? { name: MNAME, run: SILRUN?.run, runs: SILRUN?.runs, source: SILRUN?.source } : { name: 'CAMS' },
-    rk, rkA, assim: SIL ? null : assimSummary(assim),   // SILAM / GEOS-FP: prior fire smoke only, no assimilation to show
-     ml: state.ml ? { active: mlOn, weights: state.ml.weights, lastDay: state.ml.lastDay, experts: Object.keys(state.ml.models || {}).concat(season ? ['season'] : []), last: mlRec, field: mlField,
+    rk, rkA, assim: assimSummary(assim), ml: state.ml ? { active: mlOn, weights: state.ml.weights, lastDay: state.ml.lastDay, experts: Object.keys(state.ml.models || {}).concat(season ? ['season'] : []), last: mlRec, field: mlField,
       v2: state.ml2?.weights ? { published: use2, weights: state.ml2.weights, check: state.ml2.check || null } : null } : null, dem: dem ? { file: 'data/static/elev.json', step: dem.step, source: dem.source } : null,
     t2down: t2Info,
     aifs: aifsInfo,

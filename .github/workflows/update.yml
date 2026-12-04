@@ -77,9 +77,14 @@ jobs:
         run: |
           [ -n "$GSMAP_USER" ] || exit 0
           sudo apt-get -qq install -y sshpass >/dev/null || echo "::warning title=GSMaP::sshpass not installed"
-          mkdir -p ~/.ssh; ssh-keyscan -t ecdsa hokusai.eorc.jaxa.jp 2>/dev/null > kh || true
-          if [ "$(ssh-keygen -lf kh 2>/dev/null | awk '{print $2}')" = "SHA256:kkL3TavqWMH/An1zfx3nL20SrWZfgivga+K6Ro+UIY8" ]; then cat kh >> ~/.ssh/known_hosts; else echo "::warning title=GSMaP::server key not as expected, observed rain skipped"; fi
-          rm -f kh
+          # the warning says which it is: no answer from the server, or a key other than the pinned one (its fingerprints are
+          # printed: public values). A new key is never trusted by the run; pin it here only after the owner has confirmed it.
+          mkdir -p ~/.ssh; ssh-keyscan -T 15 hokusai.eorc.jaxa.jp 2>/dev/null > khall || true
+          grep ' ecdsa-sha2-' khall > kh || true
+          if [ "$(ssh-keygen -lf kh 2>/dev/null | awk '{print $2}')" = "SHA256:kkL3TavqWMH/An1zfx3nL20SrWZfgivga+K6Ro+UIY8" ]; then cat kh >> ~/.ssh/known_hosts
+          elif [ ! -s khall ]; then echo "::warning title=GSMaP::no answer from the server on port 22, observed rain skipped"
+          else echo "::warning title=GSMaP::server key not the pinned one, observed rain skipped; keys seen: $(ssh-keygen -lf khall 2>/dev/null | awk '{print $4 " " $2}' | tr '\n' ' ')"; fi
+          rm -f kh khall
 
       - name: SILAM forecast (FMI open data, NetCDF-4 read in Python; a new run about once a day, kept on the history branch)
         if: steps.restore.outcome == 'success'

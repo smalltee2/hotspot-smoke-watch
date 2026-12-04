@@ -160,11 +160,11 @@ async function main() {
   // a second model is scored on the station-hours CAMS has too (the same issue hour, station, lead), and CAMS is scored on the
   // model's station-hours beside it (camsSame), so the two are compared on the same sample whatever the length of their logs
   const fcSel = f => /fcst-\d{8}T\d{2}\.csv$/.test(f) && fileT(f) >= tEnd - (ACC.month.days * 24 + 49) * H, rk = r => `${r.station_id}|${r.valid_utc}|${r.lead_h}`;
-  const camsRows = new Map(); if (MODEL) for (const f of files.filter(fcSel)) camsRows.set(path.basename(f), parse(await fs.readFile(f, 'utf8')));
+  const camsFile = new Map(); if (MODEL) for (const f of files.filter(fcSel)) camsFile.set(path.basename(f), f);   // read one at a time below: all of them at once ran out of memory
   for (const f of fcFiles.filter(fcSel)) {
     const recent = fileT(f) >= tEnd - (ACC.days * 24 + 49) * H, t17 = /T17\.csv$/.test(f); if (!recent && !t17) continue;   // older: only the 17 UTC runs (day means)
     let rows = parse(await fs.readFile(f, 'utf8'));
-    if (MODEL) { const C = camsRows.get(path.basename(f)) || [], ck = new Set(C.map(rk)), mk = new Set(rows.map(rk)); rows = rows.filter(r => ck.has(rk(r)));
+    if (MODEL) { const cf = camsFile.get(path.basename(f)), C = cf ? parse(await fs.readFile(cf, 'utf8')) : [], ck = new Set(C.map(rk)), mk = new Set(rows.map(rk)); rows = rows.filter(r => ck.has(rk(r)));
       const Cs = C.filter(r => mk.has(rk(r))); if (t17) scoreDays(Cs, obs, tEnd, isMon, outCams); if (recent) scoreRows(Cs, obs, tEnd, isMon, outCams); }
     if (t17) { scoreDays(rows, obs, tEnd, isMon, out); scoreDays(rows, obs, tEnd, isMon, outLc, false); }
     if (!recent) continue;
@@ -192,7 +192,7 @@ async function main() {
   if (MODEL && !stations.length) { console.log(`accuracy (${MODEL}): no scored monitors yet`); return; }
   await fs.writeFile(path.join(OUTD, 'accuracy.json'), JSON.stringify(doc));
   const part = (k, list = stations) => { const a = NEW(); for (const s of list) s[k].forEach((v, i) => a[i] += v); const S = scores(a);
-    return S ? `${{ s: 'next hours', l: 'next day', d2: 'two days ahead', y1: 'daily mean 24 h ahead', y2: 'daily mean 48 h ahead', m1: `calendar days (${ACC.month.days} d) 24 h ahead`, m2: `calendar days (${ACC.month.days} d) 48 h ahead` }[k]} ${S.n} pairs, R² ${S.r2 == null ? '–' : S.r2.toFixed(2)}, NRMSE ${S.nrmse == null ? '–' : S.nrmse.toFixed(0) + ' %'}, MAPE ${S.mape == null ? '–' : S.mape.toFixed(0) + ' %'}, colour band right ${(S.bandRight * 100).toFixed(0)} %, typical error ${S.mae.toFixed(1)} µg/m³, bias ${S.bias.toFixed(1)}, hours >= ${ACC.thr} caught ${S.caught} of ${S.high}, false alarms ${S.falseAlarms} of ${S.warned}` : `${k}: none`; };
+    return S ? `${{ s: 'next hours', l: 'next day', d2: 'two days ahead', y1: 'daily mean 24 h ahead', y2: 'daily mean 48 h ahead', m1: `calendar days (${ACC.month.days} d) 24 h ahead`, m2: `calendar days (${ACC.month.days} d) 48 h ahead` }[k]} ${S.n} pairs, R² ${S.r2 == null ? '–' : S.r2.toFixed(2)}, NRMSE ${S.nrmse == null ? '–' : S.nrmse.toFixed(0) + ' %'}, MAPE ${S.mape == null ? '–' : S.mape.toFixed(0) + ' %'}, colour band right ${(S.bandRight * 100).toFixed(0)} %, typical error ${S.mae.toFixed(1)} µg/m³, bias ${S.bias.toFixed(1)}, hours above ${ACC.thr} caught ${S.caught} of ${S.high}, false alarms ${S.falseAlarms} of ${S.warned}` : `${k}: none`; };
   const msg = `${stations.length} monitors, ${ACC.days} days to ${k13(tEnd)}Z; ${part('s')}; ${part('l')}; ${part('d2')}; ${part('y1')}; ${part('y2')}; ${part('m1')}; ${part('m2')} (${((Date.now() - t00) / 1e3).toFixed(1)} s)`;
   console.log(`accuracy${MODEL ? ` (${MODEL})` : ''}: ` + msg);
   console.log(`accuracy, low-cost sensors (apart): ${lowcost.length} sensors; ${part('s', lowcost)}; ${part('l', lowcost)}; ${part('y1', lowcost)}; ${part('m1', lowcost)}`);

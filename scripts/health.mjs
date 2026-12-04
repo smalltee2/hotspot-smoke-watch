@@ -1,6 +1,7 @@
 // Health of every part of the system at the end of an hourly run (owner, 4 Dec 2026). Reads the parts from scripts/checklist.json
 // (the one list of what "the whole system" is), and for each part checks what the list says a healthy run leaves behind: a file
-// written within maxAgeH hours, and/or a line in the CAMS run's log (data/runlog.json). Writes data/health.json (published with
+// written within maxAgeH hours, a log file of data/history with a recent stamp in its name (hist), and/or a line in the CAMS run's
+// log (data/runlog.json). Writes data/health.json (published with
 // the site) and one warning naming the parts that are not healthy; a part with a `known` outage is listed but not warned about
 // every hour. It never fails the run and changes nothing in the forecast.
 // `node scripts/health.mjs steps` is the last step of the run: it reads how every step ended (STEPS = the workflow's steps context)
@@ -9,12 +10,22 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-/** state of one part: { id, ok, why } ; files = path -> mtime (ms) or undefined, lines = the run's log lines */
-export function checkPart(p, files, lines, now) {
+/** names a history log may have within its age limit: tpl = path under data/history with {YM} (2026-12), {YMD} (20261204) and
+ *  {HH} (05), filled for every hour from 7 h ahead (files named by the Thai date) back to maxAgeH hours ago, newest first */
+export function histNames(tpl, now, maxAgeH) {
+  const out = new Set();
+  for (let t = now + 7 * 3600e3; t >= now - maxAgeH * 3600e3; t -= 3600e3) { const iso = new Date(t).toISOString();
+    out.add(tpl.replace('{YM}', iso.slice(0, 7)).replace('{YMD}', iso.slice(0, 10).replace(/-/g, '')).replace('{HH}', iso.slice(11, 13))); }
+  return [...out];
+}
+/** state of one part: { id, ok, why } ; files = path -> mtime (ms) or undefined, lines = the run's log lines,
+ *  has = path under data/history -> whether that file is there (for the part's hist logs: [{ f: template, h: maxAgeH }]) */
+export function checkPart(p, files, lines, now, has = () => false) {
   const why = [];
+  for (const h of p.hist || []) if (!histNames(h.f, now, h.h).some(has)) why.push(`no ${h.f} of the last ${h.h} h`);
   if (p.file) { const t = files(p.file); if (t == null) why.push(`${p.file} missing`); else if (now - t > p.maxAgeH * 3600e3) why.push(`${p.file} is ${Math.round((now - t) / 3600e3)} h old (limit ${p.maxAgeH} h)`); }
   if (p.runlog) { const re = new RegExp(p.runlog); if (!lines) why.push('no run log'); else if (!lines.some(l => re.test(l))) why.push(`no log line /${p.runlog}/`); }
-  return { id: p.id, what: p.what, checked: !!(p.file || p.runlog), ok: !why.length, ...(why.length ? { why: why.join('; ') } : {}), ...(p.known ? { known: p.known } : {}) };
+  return { id: p.id, what: p.what, checked: !!(p.file || p.runlog || p.hist?.length), ok: !why.length, ...(why.length ? { why: why.join('; ') } : {}), ...(p.known ? { known: p.known } : {}) };
 }
 
 /** end of the run: parts whose step did not end in success; steps = the workflow's `steps` context ({ id: { outcome } }) */
@@ -41,7 +52,8 @@ if (import.meta.url === `file://${process.argv[1]}` && process.argv[2] === 'step
     const mt = new Map(); for (const p of list.parts) if (p.file) mt.set(p.file, await fs.stat(path.join(ROOT, p.file)).then(s => s.mtimeMs, () => null));
     const rl = await fs.readFile(path.join(ROOT, 'data', 'runlog.json'), 'utf8').then(JSON.parse, () => null);
     const lines = rl && now - rl.at < 2 * 3600e3 ? rl.log : null;   // an older log is the last run's: this run's CAMS step did not finish
-    const res = list.parts.map(p => checkPart(p, f => mt.get(f), lines, now)), bad = res.filter(r => r.checked && !r.ok), fresh = bad.filter(r => !r.known);
+    const there = new Set(); for (const p of list.parts) for (const h of p.hist || []) for (const f of histNames(h.f, now, h.h)) if (await fs.access(path.join(ROOT, 'data', 'history', f)).then(() => true, () => false)) there.add(f);
+    const res = list.parts.map(p => checkPart(p, f => mt.get(f), lines, now, f => there.has(f))), bad = res.filter(r => r.checked && !r.ok), fresh = bad.filter(r => !r.known);
     for (const r of res) if (r.checked) console.log(`${r.ok ? 'ok  ' : r.known ? 'known' : 'BAD '} ${r.id}: ${r.ok ? r.what : r.why}${!r.ok && r.known ? ` (${r.known})` : ''}`);
     console.log(`health: ${res.filter(r => r.checked && r.ok).length} of ${res.filter(r => r.checked).length} checked parts healthy${bad.length ? `; not healthy: ${bad.map(r => r.id).join(', ')}` : ''}`);
     if (fresh.length && process.env.GITHUB_ACTIONS) console.log(`::warning title=System health::${fresh.length} part(s) not healthy: ${fresh.map(r => `${r.id} (${r.why})`).join('; ')}`);

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { checkPart, checkSteps } from './health.mjs';
+import { checkPart, checkSteps, histNames } from './health.mjs';
 
 const list = JSON.parse(fs.readFileSync(new URL('./checklist.json', import.meta.url), 'utf8'));
 const yml = fs.readFileSync(new URL('../.github/workflows/update.yml', import.meta.url), 'utf8');
@@ -14,6 +14,13 @@ test('every script and glass module is in a part of the checklist (or listed as 
     ...fs.readdirSync(new URL('../glass/', import.meta.url)).filter(f => /\.mjs$/.test(f) && !/\.test\.mjs$/.test(f)).map(f => 'glass/' + f)];
   assert.deepEqual(all.filter(f => !have.has(f)), [], 'add these to scripts/checklist.json');
   for (const f of have) assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), `${f} is in the checklist but not in the repository`);
+});
+test('every page, Cloudflare function, analysis script and other workflow is in the checklist too', () => {
+  const have = new Set([...list.parts.flatMap(p => p.code), ...Object.keys(list.notInTheRun)]), ls = (d, re) => fs.readdirSync(new URL('../' + d, import.meta.url)).filter(f => re.test(f)).map(f => d + f);
+  const all = [...ls('', /\.html$|^sw\.js$|^map3d\.mjs$/), ...ls('cloudflare/pages/functions/', /\.js$/), ...ls('cloudflare/pages/functions/api/', /\.js$/), ...ls('analysis/', /\.py$/),
+    ...ls('scripts/checks/', /\.(py|mjs)$/), ...ls('.github/workflows/', /\.yml$/).filter(f => !f.endsWith('/update.yml'))];
+  assert.ok(all.length > 15);
+  assert.deepEqual(all.filter(f => !have.has(f)), [], 'add these to scripts/checklist.json');
 });
 test('every step of update.yml belongs to a part, and every part names a real step', () => {
   const ignore = /^(Checkout|Set up|Setup|Install)/i;
@@ -40,7 +47,20 @@ test('every part with a step has the id of that step, and every part but the cha
   const idOf = new Map(); let name = null;
   for (const l of yml.split('\n')) { const n = l.match(/^ {6}- name: (.+)$|^ {8}name: (.+)$/), i = l.match(/^ {6}- id: (\S+)|^ {8}id: (\S+)/); if (/^ {6}- /.test(l)) name = null; if (n) name = n[1] || n[2]; if (i && name) idOf.set(name, i[1] || i[2]); }
   for (const p of list.parts) { if (p.step) { const s = steps.find(x => x.includes(p.step)); assert.equal(idOf.get(s), p.stepId, `${p.id}: step "${s}" has id ${idOf.get(s)}`); }
-    assert.ok(p.file || p.runlog || p.stepId || p.id === 'chat', `${p.id} has nothing a run can be checked by`); }
+    assert.ok(p.file || p.runlog || p.hist || p.stepId || p.id === 'chat', `${p.id} has nothing a run can be checked by`); }
+});
+test('history logs: names by stamp, the newest within its age limit', () => {
+  const now = Date.UTC(2026, 11, 4, 5, 30), H = 3600e3;
+  assert.deepEqual(histNames('{YM}/fcst-{YMD}T{HH}.csv', now, 2).filter(f => f <= '2026-12/fcst-20261204T05.csv').slice(0, 3), ['2026-12/fcst-20261204T05.csv', '2026-12/fcst-20261204T04.csv', '2026-12/fcst-20261204T03.csv']);
+  assert.ok(histNames('{YM}/ml-{YMD}.json', Date.UTC(2026, 11, 1, 20), 40).includes('2026-11/ml-20261130.json'));   // across a month
+  assert.ok(histNames('{YM}/ensout-{YMD}.csv', Date.UTC(2026, 11, 3, 17, 30), 30).includes('2026-12/ensout-20261204.csv'));   // named by the Thai date
+  const p = { id: 'x', what: 'w', hist: [{ f: '{YM}/fcst-{YMD}T{HH}.csv', h: 2 }, { f: 'silam/{YM}/ml-{YMD}.json', h: 40 }] };
+  const have = new Set(['2026-12/fcst-20261204T04.csv', 'silam/2026-12/ml-20261203.json']);   // a run before the logging minute: the hour before counts
+  assert.equal(checkPart(p, () => null, null, now, f => have.has(f)).ok, true);
+  assert.match(checkPart(p, () => null, null, now + 2 * H, f => have.has(f)).why, /no \{YM\}\/fcst-.* of the last 2 h/);
+  assert.match(checkPart(p, () => null, null, now + 48 * H, f => have.has(f)).why, /ml-.* of the last 40 h/);
+  assert.equal(checkPart(p, () => null, null, now).checked, true);
+  for (const q of list.parts) for (const h of q.hist || []) { assert.ok(h.h > 0 && /\{YMD\}/.test(h.f), q.id); assert.ok(!h.f.startsWith('data/'), `${q.id}: hist names are under data/history`); }
 });
 test('checkSteps: a step that failed without failing the run, a skipped step', () => {
   const parts = [{ id: 'a', stepId: 's1' }, { id: 'b', stepId: 's1' }, { id: 'c', stepId: 's2' }, { id: 'd', stepId: 's3' }, { id: 'e', stepId: 'healthend' }, { id: 'f' }];

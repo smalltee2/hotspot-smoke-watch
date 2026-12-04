@@ -368,7 +368,7 @@ jobs:
           echo "::warning title=Cloudflare::deploy to Cloudflare Pages failed 3 times; the next run tries again"; exit 1
       # PM2.5 alerts on the phone (scripts/push.mjs, owner 3 Dec 2026): the built site is opened in headless Chrome (preinstalled on
       # the runner) to read the highest PM2.5 of the next 6 h at each subscribed 5-km cell as the page shows it, and Web Push alerts
-      # go to those that reach 37.5 µg/m³. Subscriptions are in Cloudflare D1, the VAPID key in Cloudflare KV. Never stops the run.
+      # go to those above 37.5 µg/m³ (Thai PCD orange starts at 37.6). Subscriptions are in Cloudflare D1, the VAPID key in Cloudflare KV. Never stops the run.
       - name: PM2.5 alerts (Web Push)
         id: push
         # only after a successful deploy: an alert must say what the live page says (audit 4 Dec 2026)

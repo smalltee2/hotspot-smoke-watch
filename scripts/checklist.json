@@ -1,5 +1,5 @@
 {
- "about": "The parts of the system (owner, 4 Dec 2026). scripts/health.mjs checks them at the end of every hourly run; the daily check reads this list, and scripts/checklist.test.mjs fails when a script or a workflow step is in no part. A new part is not finished until it has its line here. Fields: step = part of the name of its step in update.yml; file + maxAgeH = a file the run must have written within that many hours; runlog = a line the CAMS run must have logged (data/runlog.json); known = an outage already reported (shown, not warned every hour). stepId = the id of that step: at the end of the run its outcome must be success (a step that may fail without failing the run is caught here).",
+ "about": "The parts of the system (owner, 4 Dec 2026). scripts/health.mjs checks them at the end of every hourly run; the daily check reads this list, and scripts/checklist.test.mjs fails when a script or a workflow step is in no part. A new part is not finished until it has its line here. Fields: step = part of the name of its step in update.yml; file + maxAgeH = a file the run must have written within that many hours; hist = logs under data/history the runs must have written: f = the name with {YM} / {YMD} / {HH} for the stamp, h = how many hours old the newest may be (an hourly log 2, a 3-hourly one 4, a daily one 40); runlog = a line the CAMS run must have logged (data/runlog.json); known = an outage already reported (shown, not warned every hour). stepId = the id of that step: at the end of the run its outcome must be success (a step that may fail without failing the run is caught here). The pages, the Cloudflare functions, the analysis scripts and the other workflows are in the list too (code of a part, or notInTheRun).",
  "parts": [
   {
    "id": "state",
@@ -24,7 +24,7 @@
   },
   {
    "id": "stations",
-   "what": "station list and measurements: OpenAQ, Air4Thai (hourly, Bangkok, live feed)",
+   "what": "station list and measurements: OpenAQ, Air4Thai (hourly, Bangkok, live feed); the hour's obs and fcst logs",
    "code": [
     "scripts/update.mjs",
     "scripts/stationlist.mjs"
@@ -33,17 +33,34 @@
    "file": "data/latest.json",
    "maxAgeH": 2,
    "runlog": "^OpenAQ latest.*: [1-9]\\d* stations",
-   "stepId": "cams"
+   "stepId": "cams",
+   "hist": [
+    {
+     "f": "{YM}/obs-{YMD}T{HH}.csv",
+     "h": 2
+    },
+    {
+     "f": "{YM}/fcst-{YMD}T{HH}.csv",
+     "h": 2
+    }
+   ]
   },
   {
    "id": "a4t",
    "what": "Air4Thai hourly measurements",
    "code": [
-    "scripts/update.mjs"
+    "scripts/update.mjs",
+    "scripts/certs/air4thai-chain.pem"
    ],
    "step": "Fetch data, correct forecast, write JSON",
    "runlog": "^Air4Thai hourly: [1-9]\\d*/\\d+ stations",
-   "stepId": "cams"
+   "stepId": "cams",
+   "hist": [
+    {
+     "f": "{YM}/a4t-{YMD}.csv",
+     "h": 40
+    }
+   ]
   },
   {
    "id": "obsqc",
@@ -76,7 +93,13 @@
    ],
    "step": "Fetch data, correct forecast, write JSON",
    "runlog": "^radar: \\d+ frames listed",
-   "stepId": "cams"
+   "stepId": "cams",
+   "hist": [
+    {
+     "f": "{YM}/rainfc-{YMD}.csv",
+     "h": 30
+    }
+   ]
   },
   {
    "id": "gauges",
@@ -119,6 +142,21 @@
    "stepId": "cams"
   },
   {
+   "id": "rainobs",
+   "what": "observed-rain archive at the gauges and stations (gauges, radar, PARDIG, GSMaP; the truth of the rain fits and gates)",
+   "code": [
+    "scripts/update.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "hist": [
+    {
+     "f": "{YM}/rainobs-{YMD}.csv",
+     "h": 40
+    }
+   ],
+   "stepId": "cams"
+  },
+  {
    "id": "t2",
    "what": "temperature downscaling",
    "code": [
@@ -140,7 +178,17 @@
    ],
    "step": "Fetch data, correct forecast, write JSON",
    "runlog": "^weather ML field:",
-   "stepId": "cams"
+   "stepId": "cams",
+   "hist": [
+    {
+     "f": "{YM}/wxf-{YMD}T{HH}.csv",
+     "h": 2
+    },
+    {
+     "f": "{YM}/mlwx-{YMD}.json",
+     "h": 40
+    }
+   ]
   },
   {
    "id": "aifs",
@@ -154,7 +202,13 @@
    "file": "data/aifs-ens.json",
    "maxAgeH": 2,
    "runlog": "^AIFS ENS \\(developer page\\): run",
-   "stepId": "aifs"
+   "stepId": "aifs",
+   "hist": [
+    {
+     "f": "{YM}/wxfai-{YMD}T{HH}.csv",
+     "h": 2
+    }
+   ]
   },
   {
    "id": "fires",
@@ -200,6 +254,32 @@
    "file": "data/ml-field.json",
    "maxAgeH": 2,
    "runlog": "^ML correction applied at [1-9]\\d* hourly stations",
+   "stepId": "cams",
+   "hist": [
+    {
+     "f": "{YM}/ml-{YMD}.json",
+     "h": 40
+    }
+   ]
+  },
+  {
+   "id": "clim",
+   "what": "station climatology loaded (inputs of correction v2, the climatology blend and the long-range logs)",
+   "code": [
+    "scripts/climatology.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^station climatology: [1-9]\\d* monitors",
+   "stepId": "cams"
+  },
+  {
+   "id": "hindcast",
+   "what": "hindcast expert of correction v1 loaded (CAMS run; given weight only by the daily scoring, 18 Dec - 30 Apr)",
+   "code": [
+    "scripts/hindcast.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^hindcast expert loaded",
    "stepId": "cams"
   },
   {
@@ -215,6 +295,44 @@
    "stepId": "cams"
   },
   {
+   "id": "climfc",
+   "what": "long-lead log of the published forecast beside the station climatology (every 3 h; read by fit_clim_blend.mjs and the long-lead test)",
+   "code": [
+    "scripts/update.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "hist": [
+    {
+     "f": "{YM}/climfc-{YMD}T{HH}.csv",
+     "h": 4
+    },
+    {
+     "f": "silam/{YM}/climfc-{YMD}T{HH}.csv",
+     "h": 4
+    },
+    {
+     "f": "geos/{YM}/climfc-{YMD}T{HH}.csv",
+     "h": 4
+    }
+   ],
+   "stepId": "cams"
+  },
+  {
+   "id": "warnscore",
+   "what": "daily warning score (warnings, watch list, persistence, raw model)",
+   "code": [
+    "scripts/warnscore.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "hist": [
+    {
+     "f": "{YM}/warn-{YMD}.json",
+     "h": 40
+    }
+   ],
+   "stepId": "cams"
+  },
+  {
    "id": "rk",
    "what": "map correction (residual kriging)",
    "code": [
@@ -222,7 +340,13 @@
    ],
    "step": "Fetch data, correct forecast, write JSON",
    "runlog": "^RK: [1-9]\\d* inputs",
-   "stepId": "cams"
+   "stepId": "cams",
+   "hist": [
+    {
+     "f": "{YM}/map-{YMD}T{HH}.csv",
+     "h": 2
+    }
+   ]
   },
   {
    "id": "pmmean",
@@ -232,7 +356,13 @@
    ],
    "step": "Fetch data, correct forecast, write JSON",
    "runlog": "^daily / weekly / monthly mean maps:",
-   "stepId": "cams"
+   "stepId": "cams",
+   "hist": [
+    {
+     "f": "{YM}/pmday-{YMD}.json",
+     "h": 30
+    }
+   ]
   },
   {
    "id": "iqair",
@@ -253,7 +383,13 @@
    "step": "Fetch data, correct forecast, write JSON",
    "file": "data/cams5/latest.json",
    "maxAgeH": 2,
-   "stepId": "cams"
+   "stepId": "cams",
+   "hist": [
+    {
+     "f": "{YM}/cams5-{YMD}T{HH}.csv",
+     "h": 4
+    }
+   ]
   },
   {
    "id": "verify",
@@ -298,7 +434,17 @@
     "scripts/silam_chain.mjs"
    ],
    "step": "SILAM through the same chain",
-   "stepId": "silam"
+   "stepId": "silam",
+   "hist": [
+    {
+     "f": "silam/{YM}/fcst-{YMD}T{HH}.csv",
+     "h": 2
+    },
+    {
+     "f": "silam/{YM}/ml-{YMD}.json",
+     "h": 40
+    }
+   ]
   },
   {
    "id": "geos",
@@ -319,7 +465,17 @@
     "scripts/silam_chain.mjs"
    ],
    "step": "GEOS-FP through the same chain",
-   "stepId": "geos"
+   "stepId": "geos",
+   "hist": [
+    {
+     "f": "geos/{YM}/fcst-{YMD}T{HH}.csv",
+     "h": 2
+    },
+    {
+     "f": "geos/{YM}/ml-{YMD}.json",
+     "h": 40
+    }
+   ]
   },
   {
    "id": "ecpr",
@@ -340,7 +496,13 @@
     "scripts/longlead.mjs"
    ],
    "step": "Long-lead correction, shadow test",
-   "stepId": "longlead"
+   "stepId": "longlead",
+   "hist": [
+    {
+     "f": "{YM}/llfc-{YMD}T{HH}.csv",
+     "h": 4
+    }
+   ]
   },
   {
    "id": "ensoutlook",
@@ -349,7 +511,13 @@
     "scripts/ensoutlook.mjs"
    ],
    "step": "Two-week stagnation outlook",
-   "stepId": "ensoutlook"
+   "stepId": "ensoutlook",
+   "hist": [
+    {
+     "f": "{YM}/ensout-{YMD}.csv",
+     "h": 30
+    }
+   ]
   },
   {
    "id": "longrange",
@@ -428,8 +596,14 @@
   },
   {
    "id": "site",
-   "what": "site built: pages, redesign, glass menu, service worker",
+   "what": "site built: the pages (developer, classic, redesign, performance, guide), 3-D view, glass menu, service worker",
    "code": [
+    "index.html",
+    "index_modern.html",
+    "perf.html",
+    "guide.html",
+    "sw.js",
+    "map3d.mjs",
     "scripts/build_modern.mjs",
     "scripts/lockpage.mjs",
     "glass/boot.mjs",
@@ -441,8 +615,15 @@
   },
   {
    "id": "deploy",
-   "what": "Cloudflare Pages deploy",
-   "code": [],
+   "what": "Cloudflare Pages deploy, with the Pages Functions (chat feedback and labels, push subscriptions)",
+   "code": [
+    "cloudflare/pages/functions/_common.js",
+    "cloudflare/pages/functions/api/export.js",
+    "cloudflare/pages/functions/api/feedback.js",
+    "cloudflare/pages/functions/api/generated.js",
+    "cloudflare/pages/functions/api/label.js",
+    "cloudflare/pages/functions/api/suggest.js"
+   ],
    "step": "Deploy to Cloudflare Pages",
    "stepId": "deploy"
   },
@@ -450,7 +631,10 @@
    "id": "push",
    "what": "PM2.5 alerts on the phone",
    "code": [
-    "scripts/push.mjs"
+    "scripts/push.mjs",
+    "sw.js",
+    "cloudflare/pages/functions/api/push.js",
+    "cloudflare/pages/functions/_webpush.js"
    ],
    "step": "PM2.5 alerts (Web Push)",
    "stepId": "push"
@@ -486,6 +670,16 @@
   "scripts/prclim.py": "prclim.yml",
   "scripts/fit_clim_blend.mjs": "fit, run by a scheduled task",
   "scripts/fit_rain_blend.py": "fit, run monthly by a scheduled task",
-  "scripts/hindcast_train.mjs": "trained once"
+  "scripts/hindcast_train.mjs": "trained once",
+  "analysis/highpm_replay.py": "analysis, run by hand on a copy of the logs",
+  "analysis/fire_input_test.py": "analysis, run by a scheduled task (15 Feb 2027) on the history branch logs",
+  ".github/workflows/chat-train.yml": "weekly (Monday 03:23 Bangkok): chat classifier training",
+  ".github/workflows/climatology.yml": "station climatology, built once by hand (data/static/pm-clim.json)",
+  ".github/workflows/cloudflare-setup.yml": "run once by hand: Pages project, D1, KV",
+  ".github/workflows/emission-grid.yml": "run by hand: EDGAR emission grid",
+  ".github/workflows/lapse-check.yml": "one-off, runs when it or its script changes: Open-Meteo lapse-rate check",
+  ".github/workflows/population-grid.yml": "run by hand: WorldPop grid of the 3-D view",
+  ".github/workflows/prclim.yml": "by hand, or when it or scripts/prclim.py changes: CHELSA rain climatology factors",
+  "scripts/checks/openmeteo_lapse.py": "lapse-check.yml"
  }
 }

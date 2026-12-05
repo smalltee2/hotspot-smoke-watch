@@ -1973,6 +1973,15 @@
    "monitor": false,
    "seen": "2026-12-05"
   },
+  "5024214": {
+   "name": "Sukontasawat19 ",
+   "lat": 13.8335,
+   "lon": 100.6222,
+   "cc": "TH",
+   "provider": "AirGradient",
+   "monitor": false,
+   "seen": "2026-12-05"
+  },
   "5092510": {
    "name": "Kasetsart University",
    "lat": 13.8557,

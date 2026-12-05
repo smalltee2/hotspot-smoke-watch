@@ -23,8 +23,14 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { dropSpikes } from './obsqc.mjs';
 
-export const PUSH = { thr: 37.5, gapH: 6, ttl: 3 * 3600, subject: 'https://sea-haf.pages.dev', site: 'https://sea-haf.pages.dev/' };
+export const PUSH = {
+  thr: 37.5, gapH: 6, ttl: 3 * 3600, subject: 'https://sea-haf.pages.dev', site: 'https://sea-haf.pages.dev/',
+  nearKm: 20, obsMaxAgeH: 2,   // within NC_NEAR_KM (20 km, owner 29 Nov 2026), a fresh reference monitor beats the map
+  a4tList: 'https://air4thai.pcd.go.th/services/getNewAQI_JSON.php',
+  a4tHist: 'https://air4thai.pcd.go.th/webV2/history/api/data.php',
+};
 const b64u = b => Buffer.from(b).toString('base64url'), unb64u = s => Buffer.from(s, 'base64url');
 const hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest();
 
@@ -55,19 +61,26 @@ export function decide(sub, v, now = Date.now()) {
   if (v.max != null && v.max > PUSH.thr) return !(a & 1) && !(a & 2) && since(sub.t_alert) >= gap ? 'ahead' : null;
   return a ? 'rearm' : null;
 }
+/** merge a fresh nearby station measurement (within PUSH.nearKm, <= PUSH.obsMaxAgeH old) into the page's cell values */
+export function mergeLiveObs(v, obs, now = Date.now()) {
+  if (!v || !obs || !Number.isFinite(obs.v) || !Number.isFinite(obs.t)) return v;
+  if (now - obs.t > PUSH.obsMaxAgeH * 3600e3 || obs.t > now + 3600e3) return v;
+  return { ...v, now: Math.round(obs.v * 10) / 10, tNow: obs.t, obs: true, stName: obs.name || '' };
+}
 const hmTH = t => new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
 /** the text of an alert of kind 'now' or 'ahead', in the viewer's language; place: the name of a saved place (else: where you are) */
 export function message(kind, v, lang, place = null) {
   const x = kind === 'now' ? v.now : v.max, val = Math.round(x), red = x >= 75, hm = hmTH(kind === 'now' ? v.tNow : v.t);
   const inH = kind === 'ahead' ? Math.max(1, Math.round((v.t - (v.tNow ?? Date.now())) / 3600e3)) : 0;
   const band = lang === 'en' ? (red ? 'red: affects health' : 'orange: starting to affect health') : (red ? 'สีแดง มีผลกระทบต่อสุขภาพ' : 'สีส้ม เริ่มมีผลกระทบต่อสุขภาพ');
+  const src = kind === 'now' && v.obs ? (lang === 'en' ? ', measured' : ' ตรวจวัดจริง') : '';
   if (lang === 'en') { const at = place ? `at ${place}` : 'where you are';
     return kind === 'now'
-      ? { title: place ? `PM2.5 is high at ${place} now` : 'PM2.5 is high where you are now', body: `Now (${hm}): ${val} µg/m³ (${band}). Cut down time outdoors. Tap to see the map.` }
+      ? { title: place ? `PM2.5 is high at ${place} now` : 'PM2.5 is high where you are now', body: `Now (${hm}${src}): ${val} µg/m³ (${band}). Cut down time outdoors. Tap to see the map.` }
       : { title: `PM2.5 will rise ${at}`, body: `Forecast for ${hm}, in about ${inH} h: ${val} µg/m³ (${band}). Tap to see the map.` }; }
   const at = place ? `ที่ ${place}` : 'ที่ตำแหน่งของคุณ';
   return kind === 'now'
-    ? { title: `ฝุ่น PM2.5 สูงแล้ว${at}`, body: `ขณะนี้ (${hm} น.): ${val} µg/m³ (${band}) ควรลดเวลาทำกิจกรรมกลางแจ้ง แตะเพื่อดูแผนที่` }
+    ? { title: `ฝุ่น PM2.5 สูงแล้ว${at}`, body: `ขณะนี้ (${hm} น.${src}): ${val} µg/m³ (${band}) ควรลดเวลาทำกิจกรรมกลางแจ้ง แตะเพื่อดูแผนที่` }
     : { title: `ฝุ่น PM2.5 จะสูงขึ้น${at}`, body: `พยากรณ์เวลา ${hm} น. (อีกราว ${inH} ชม.): ${val} µg/m³ (${band}) แตะเพื่อดูแผนที่` };
 }
 // ---- Cloudflare (D1 and KV over the REST API; the ids are those of cloudflare/pages/wrangler.toml)
@@ -119,15 +132,60 @@ async function findIn(dir, name, depth = 4) {
   return null;
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-export async function pageValues(siteDir, cells, { timeoutMs = 180e3 } = {}) {
+const kmDist = (la1, lo1, la2, lo2) => { const R = 6371, dLa = (la2 - la1) * Math.PI / 180, dLo = (lo2 - lo1) * Math.PI / 180;
+  const a = Math.sin(dLa / 2) ** 2 + Math.cos(la1 * Math.PI / 180) * Math.cos(la2 * Math.PI / 180) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(a)); };
+const thaiTime = s => { const m = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/.exec(String(s || '').trim());
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 7, +m[5]) : NaN; };
+const thaiYMD = t => new Date(t + 7 * 3600e3).toISOString().slice(0, 10);
+
+/** Fetch the newest spike-checked Air4Thai hourly PM2.5 for subscribed cells within PUSH.nearKm (20 km). Returns Map "lat,lon" -> {v,t,name,km}. */
+async function fetchLiveA4T(cells, now = Date.now()) {
+  const out = new Map();
+  if (!cells.length) return out;
+  const rList = await fetch(PUSH.a4tList, { signal: AbortSignal.timeout(15e3) });
+  if (!rList.ok) throw new Error(`Air4Thai list HTTP ${rList.status}`);
+  const stations = ((await rList.json()).stations || [])
+    .filter(x => (x.stationType || 'GROUND') === 'GROUND' && Number.isFinite(+x.lat) && Number.isFinite(+x.long))
+    .map(x => ({ id: x.stationID, name: x.nameTH || x.nameEN || x.stationID, lat: +x.lat, lon: +x.long }));
+  const cellNear = new Map(), needed = new Set();
+  for (const [la, lo] of cells) {
+    let best = null, dBest = Infinity;
+    for (const s of stations) { const d = kmDist(la, lo, s.lat, s.lon); if (d <= PUSH.nearKm && d < dBest) { best = s; dBest = d; } }
+    if (best) { cellNear.set(`${la},${lo}`, { ...best, km: dBest }); needed.add(best.id); }
+  }
+  if (!needed.size) return out;
+  const ids = [...needed], d0 = thaiYMD(now - 24 * 3600e3), d1 = thaiYMD(now), latest = new Map();
+  for (let i = 0; i < ids.length; i += 40) {
+    const q = `stationID=${ids.slice(i, i + 40).join(',')}&param=PM25&type=hr&sdate=${d0}&edate=${d1}&stime=00&etime=23`;
+    const rH = await fetch(`${PUSH.a4tHist}?${q}`, { signal: AbortSignal.timeout(20e3) });
+    if (!rH.ok) throw new Error(`Air4Thai history HTTP ${rH.status}`);
+    const js = await rH.json();
+    for (const st of js.stations || []) {
+      const rows = [];
+      for (const d of st.data || []) {
+        const v = d.PM25 == null || d.PM25 === '' ? NaN : +d.PM25, t = thaiTime(d.DATETIMEDATA);
+        if (Number.isFinite(v) && v >= 0 && v < 1500 && Number.isFinite(t) && t <= now + 3600e3) rows.push([t, v]);
+      }
+      const kept = dropSpikes(rows.sort((a, b) => a[0] - b[0])).kept;
+      if (kept.length) { const [t, v] = kept[kept.length - 1]; latest.set(st.stationID, { t, v }); }
+    }
+  }
+  for (const [k, s] of cellNear) { const obs = latest.get(s.id); if (obs) out.set(k, { ...obs, name: s.name, km: s.km }); }
+  return out;
+}
+
+export async function pageValues(siteOrUrl, cells, { timeoutMs = 180e3 } = {}) {
   const bin = await chromeBin(); if (!bin) throw new Error('no Chrome found');
-  const srv = await serve(siteDir), port = srv.address().port, prof = await fs.mkdtemp(path.join(os.tmpdir(), 'pushchrome-'));
+  const isUrl = /^https?:\/\//i.test(siteOrUrl);
+  const srv = isUrl ? null : await serve(siteOrUrl);
+  const targetUrl = isUrl ? siteOrUrl : `http://127.0.0.1:${srv.address().port}/index.html`;
+  const prof = await fs.mkdtemp(path.join(os.tmpdir(), 'pushchrome-'));
   const ch = spawn(bin, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${prof}`, 'about:blank'], { stdio: 'ignore' });
   try {
     const t0 = Date.now(); let dport = null;
     while (!dport && Date.now() - t0 < 30e3) { await sleep(300); dport = (await fs.readFile(path.join(prof, 'DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0] || null; }
     if (!dport) throw new Error('Chrome did not start');
-    const tgt = await (await fetch(`http://127.0.0.1:${dport}/json/new?${encodeURIComponent(`http://127.0.0.1:${port}/index.html`)}`, { method: 'PUT' })).json();
+    const tgt = await (await fetch(`http://127.0.0.1:${dport}/json/new?${encodeURIComponent(targetUrl)}`, { method: 'PUT' })).json();
     const ws = new WebSocket(tgt.webSocketDebuggerUrl); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('DevTools connection failed')); });
     let id = 0; const wait = new Map(); ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id); } };
     const call = (method, params) => new Promise(ok => { const i = ++id; wait.set(i, ok); ws.send(JSON.stringify({ id: i, method, params })); });
@@ -138,11 +196,12 @@ export async function pageValues(siteDir, cells, { timeoutMs = 180e3 } = {}) {
     while ((await evalJS('typeof window.SEAHAF_pushCheck', 5e3).catch(() => 'undefined')) !== 'function') { if (Date.now() - t0 > 60e3) throw new Error('the page did not load'); await sleep(500); }
     const v = await evalJS(`window.SEAHAF_pushCheck(${JSON.stringify(cells)})`, Math.max(10e3, timeoutMs - (Date.now() - t0)));
     ws.close(); return v;
-  } finally { ch.kill('SIGKILL'); srv.close(); await fs.rm(prof, { recursive: true, force: true }).catch(() => {}); }
+  } finally { ch.kill('SIGKILL'); if (srv) srv.close(); await fs.rm(prof, { recursive: true, force: true }).catch(() => {}); }
 }
 
 async function main() {
-  const site = process.argv[2] || '_site', cf = await cloudflare();
+  const args = process.argv.slice(2), liveObs = args.includes('--live-obs');
+  const site = args.find(a => !a.startsWith('--')) || '_site', cf = await cloudflare();
   if (!cf) { console.log('push alerts: no Cloudflare secrets or ids; skipped'); return; }
   const jwk = await vapidKey(cf);
   // t_now (time of the last "now" alert) came after the table: add it where it is missing
@@ -155,9 +214,15 @@ async function main() {
     .catch(e => { if (/no such table/i.test(e.message)) return []; throw e; });
   const rows = alertRows(subs, places);
   const keys = [...new Set(rows.map(r => `${r.lat},${r.lon}`))], cells = keys.map(k => k.split(',').map(Number));
-  const vals = await pageValues(site, cells); if (!Array.isArray(vals)) throw new Error('the page had no forecast');
-  const byCell = new Map(keys.map((k, i) => [k, vals[i]]));
-  const n = { now: 0, ahead: 0, rearm: 0, gone: 0, failed: 0, highNow: 0, highAhead: 0 }, now = Date.now(), gone = new Set();
+  const [vals, obsByCell] = await Promise.all([
+    pageValues(site, cells),
+    liveObs ? fetchLiveA4T(cells).catch(e => { console.log(`push alerts: live Air4Thai skipped (${e.message})`); return new Map(); }) : Promise.resolve(new Map()),
+  ]);
+  if (!Array.isArray(vals)) throw new Error('the page had no forecast');
+  const now = Date.now();
+  const byCell = new Map(keys.map((k, i) => [k, mergeLiveObs(vals[i], obsByCell.get(k), now)]));
+  const n = { now: 0, ahead: 0, rearm: 0, gone: 0, failed: 0, highNow: 0, highAhead: 0, obsCells: 0 }, gone = new Set();
+  for (const v of byCell.values()) if (v?.obs) n.obsCells++;
   for (const s of rows) {
     if (gone.has(s.endpoint)) continue;
     const v = byCell.get(`${s.lat},${s.lon}`); if (v?.now > PUSH.thr) n.highNow++; else if (v?.max > PUSH.thr) n.highAhead++;
@@ -178,7 +243,7 @@ async function main() {
       n[d]++; }
     else { n.failed++; console.log(`push alerts: a push service answered HTTP ${r.status}`); }
   }
-  console.log(`push alerts: ${subs.length} subscriptions, ${rows.length - subs.length} saved places, in ${keys.length} cells; ${n.highNow} above ${PUSH.thr} µg/m³ this hour, ${n.highAhead} more in the next 6 h; sent ${n.now} now and ${n.ahead} ahead, re-armed ${n.rearm}, ended ${n.gone}, failed ${n.failed}`);
+  console.log(`push alerts: ${subs.length} subscriptions, ${rows.length - subs.length} saved places, in ${keys.length} cells${liveObs ? ` (${n.obsCells} with live Air4Thai)` : ''}; ${n.highNow} above ${PUSH.thr} µg/m³ this hour, ${n.highAhead} more in the next 6 h; sent ${n.now} now and ${n.ahead} ahead, re-armed ${n.rearm}, ended ${n.gone}, failed ${n.failed}`);
 }
 /** the places to check: each subscription's current location (place null) and its saved places, less those in the location's cell */
 export function alertRows(subs, places) {

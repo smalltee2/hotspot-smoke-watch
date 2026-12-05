@@ -680,6 +680,7 @@
   ".github/workflows/lapse-check.yml": "one-off, runs when it or its script changes: Open-Meteo lapse-rate check",
   ".github/workflows/population-grid.yml": "run by hand: WorldPop grid of the 3-D view",
   ".github/workflows/prclim.yml": "by hand, or when it or scripts/prclim.py changes: CHELSA rain climatology factors",
+  ".github/workflows/push-fast.yml": "every ~15 min (:02, :17, :47): hybrid Web Push alerts (live Air4Thai <= 20 km + live page model)",
   "scripts/checks/openmeteo_lapse.py": "lapse-check.yml"
  }
 }

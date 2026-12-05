@@ -1,11 +1,17 @@
 // PM2.5 alerts on the phone (owner, 3 Dec 2026): Web Push to the viewers who turned alerts on in the my-location box of the page.
-// Run by .github/workflows/update.yml after the site is built (Cloudflare secrets needed; without them it does nothing):
-//   node scripts/push.mjs _site
+// Run (Cloudflare secrets needed; without them it does nothing):
+//   node scripts/push.mjs _site --live-obs                         by .github/workflows/update.yml, after the site is built
+//   node scripts/push.mjs https://sea-haf.pages.dev/ --live-obs    by .github/workflows/push-fast.yml (PR #273), between the hourly
+//                                                                  runs (cron :02, :17, :47), on the deployed page
 // 1. The subscriptions come from the Cloudflare D1 table push_sub (written by cloudflare/pages/functions/api/push.js): push
 //    endpoint, its keys, a 0.05° cell (about 5 km; never the exact position), language, and whether an alert is out.
 // 2. The values come from the page itself: the built site is served on localhost and opened in headless Chrome, and
 //    window.SEAHAF_pushCheck gives PM2.5 at each cell this hour and the highest of the next 6 h, as the my-location box shows it
-//    (no second copy of the map's corrections here, so an alert always says what the page says).
+//    (no second copy of the map's corrections here).
+//    With --live-obs (PR #273) "this hour" is replaced by the newest Air4Thai hourly value (spike-checked, at most PUSH.obsMaxAgeH
+//    old) of the nearest station within PUSH.nearKm of the cell (mergeLiveObs), and the alert names the station. That is the raw
+//    1-h value, not the NowCast the page shows near a station, so such an alert can differ from the page; the next 6 h stay the
+//    page's values.
 // 3. Two kinds of alert above PUSH.thr (37.5 µg/m³; Thai PCD orange starts at 37.6: starting to affect health; owner, 3 Dec 2026): "ahead" when the
 //    next 6 h reach it while this hour is still below, and "now" when this hour reaches it (with or without an earlier "ahead").
 //    Each kind once (bits 1 and 2 of push_sub.alerted); both re-arm when this hour and the next 6 h are all below again, and a kind

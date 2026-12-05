@@ -4,3 +4,4 @@ issued_utc,station_id,rule,decision,hour_utc,value,base,neighbours
 2026-12-05T10:28:36.277Z,a4t:77t,nspike,pending,2026-12-05T09Z,69,20,1
 2026-12-05T11:32:08.511Z,a4t:77t,nspike,dropped,2026-12-05T09Z,69,20,1
 2026-12-05T13:32:29.076Z,a4t:109t,nspike,pending,2026-12-05T12Z,60,10,0
+2026-12-05T14:30:58.057Z,a4t:109t,nspike,dropped,2026-12-05T12Z,60,10,0

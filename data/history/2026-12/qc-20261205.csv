@@ -1,0 +1,2 @@
+issued_utc,station_id,rule,decision,hour_utc,value,base,neighbours
+2026-12-05T06:28:55.836Z,3572814,stuck,stuck,2026-12-05T06Z,0,11.1,7

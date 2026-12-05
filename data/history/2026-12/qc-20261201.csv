@@ -1,0 +1,3 @@
+issued_utc,station_id,rule,decision,hour_utc,value,base,neighbours
+2026-12-01T01:41:12.347Z,a4t:115t,nspike,pending,2026-12-01T00Z,62,20,1
+2026-12-01T23:26:25.486Z,3510962,stuck,stuck,2026-12-01T23Z,0,10.1,4

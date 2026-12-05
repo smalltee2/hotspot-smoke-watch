@@ -15,6 +15,7 @@ on:
 # repository does not grow; the maintainer's computer downloads them every day and keeps the full archive.
 permissions:
   contents: write
+  actions: read    # the health step asks when push-fast.yml last ran (scripts/health.mjs)
 
 concurrency:
   group: hourly-update
@@ -201,6 +202,8 @@ jobs:
         if: always()
         continue-on-error: true
         timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}   # read-only question to the GitHub API: the newest run of a part's own workflow (push-fast.yml)
         run: node scripts/health.mjs
 
       - name: Save working state for the next run

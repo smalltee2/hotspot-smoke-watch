@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { checkPart, checkSteps, histNames } from './health.mjs';
+import { checkPart, checkSteps, checkWorkflow, histNames } from './health.mjs';
 
 const list = JSON.parse(fs.readFileSync(new URL('./checklist.json', import.meta.url), 'utf8'));
 const yml = fs.readFileSync(new URL('../.github/workflows/update.yml', import.meta.url), 'utf8');
@@ -47,7 +47,8 @@ test('every part with a step has the id of that step, and every part but the cha
   const idOf = new Map(); let name = null;
   for (const l of yml.split('\n')) { const n = l.match(/^ {6}- name: (.+)$|^ {8}name: (.+)$/), i = l.match(/^ {6}- id: (\S+)|^ {8}id: (\S+)/); if (/^ {6}- /.test(l)) name = null; if (n) name = n[1] || n[2]; if (i && name) idOf.set(name, i[1] || i[2]); }
   for (const p of list.parts) { if (p.step) { const s = steps.find(x => x.includes(p.step)); assert.equal(idOf.get(s), p.stepId, `${p.id}: step "${s}" has id ${idOf.get(s)}`); }
-    assert.ok(p.file || p.runlog || p.hist || p.stepId || p.id === 'chat', `${p.id} has nothing a run can be checked by`); }
+    assert.ok(p.file || p.runlog || p.hist || p.stepId || (p.workflow && p.wfMaxAgeH > 0 && p.wflog) || p.id === 'chat', `${p.id} has nothing a run can be checked by`);
+    if (p.workflow) { assert.ok(fs.existsSync(new URL('../.github/workflows/' + p.workflow, import.meta.url)), `${p.id}: no workflow ${p.workflow}`); new RegExp(p.wflog); } }
 });
 test('history logs: names by stamp, the newest within its age limit', () => {
   const now = Date.UTC(2026, 11, 4, 5, 30), H = 3600e3;
@@ -67,4 +68,10 @@ test('checkSteps: a step that failed without failing the run, a skipped step', (
   assert.deepEqual(checkSteps(parts, { s1: { outcome: 'success' }, s2: { outcome: 'failure', conclusion: 'success' }, s3: { outcome: 'skipped' } }),
     [{ stepId: 's2', outcome: 'failure', parts: ['c'] }, { stepId: 's3', outcome: 'skipped', parts: ['d'] }]);
   assert.deepEqual(checkSteps(parts, { s1: { outcome: 'success' }, s2: { outcome: 'success' } }), [{ stepId: 's3', outcome: 'did not run', parts: ['d'] }]);
+});
+test('checkWorkflow: a part with a workflow of its own needs a recent successful run', () => {
+  const now = Date.UTC(2026, 11, 5, 14, 35), p = { id: 'push-fast', workflow: 'push-fast.yml', wfMaxAgeH: 2 };
+  assert.equal(checkWorkflow(p, [{ run_started_at: '2026-12-05T13:47:10Z' }, { run_started_at: '2026-12-05T13:17:02Z' }], now), null);
+  assert.match(checkWorkflow(p, [{ run_started_at: '2026-12-05T10:41:51Z' }, { run_started_at: '2026-12-05T02:13:46Z' }], now), /no successful run of push-fast\.yml in the last 2 h \(the newest started 3\.9 h ago\)/);
+  assert.match(checkWorkflow(p, [], now), /none listed/);
 });

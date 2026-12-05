@@ -2,8 +2,9 @@
 //
 // Case: one station and one issue a day (the run issued at WARN.issueHourUTC, 06:28 Thai time; 06:40 until 2 Dec 2026), over the next WARN.aheadH hours.
 // Event: the measured 24-h running mean (>= 18 of 24 hours) goes above 37.5 µg/m³, or an hour above 75, in that window.
-// Warned:  the station forecast passes the page's rule: the forecast 24-h mean (blend24ML at the logged leads 24 and 48 h) above
-//          37.5, or a logged hourly forecast (correctedML) above 75. The page applies the rule to every hour; the logs keep leads
+// Warned:  the station forecast passes the page's rule: the forecast 24-h mean (blend24ML at the logged leads 24 and 48 h; without
+//          it blend24A, else blend24: the series the page shows) above 37.5, or a logged hourly forecast (correctedML, else
+//          correctedA, else corrected) above 75. The page applies the rule to every hour; the logs keep leads
 //          1, 3, 6, 12, 24 and 48 h only, so the hourly part is under-sampled here.
 // Watch:   the same with the 24-h mean above WARN.watch (32.5), the page's watch list.
 // Compared with persistence (the measured 24-h mean at issue above 37.5, the page's "measured" bell) and raw CAMS (cams24 / cams_raw).
@@ -27,9 +28,12 @@ export async function warnScore(histDir, dayEnd, obs, par = WARN) {
       if (r.obs_basis !== 'h' || !String(r.station_id).startsWith('a4t:')) continue;
       const tI = Date.parse(r.issued_utc); if (!(tI >= from && tI < dayEnd)) continue;
       const k = `${r.station_id}|${tI}`; let c = byIssue.get(k); if (!c) { c = { id: String(r.station_id), tI, f24: -1, f1: -1, c24: -1, c1: -1 }; byIssue.set(k, c); }
-      const L = +r.lead_h, num = x => x === '' || x == null ? NaN : +x;
-      if (L === 24 || L === 48) { const a = num(r.blend24ML), b = num(r.cams24); if (a > c.f24) c.f24 = a; if (b > c.c24) c.c24 = b; }
-      const a = num(r.correctedML), b = num(r.cams_raw); if (a > c.f1) c.f1 = a; if (b > c.c1) c.c1 = b;
+      const L = +r.lead_h, num = x => x === '' || x == null ? NaN : +x, pick = (...x) => { for (const v of x) { const n = num(v); if (Number.isFinite(n)) return n; } return NaN; };
+      // the published series, as the page takes it (sCorr / sFc24) and as accuracy.mjs and perf.mjs score it: the learned correction
+      // where there is one, else the assimilated chain, else the Kalman one (a model whose correction has not earned weight yet,
+      // GEOS-FP in its first days, has empty ML columns: its warnings would all count as "not warned")
+      if (L === 24 || L === 48) { const a = pick(r.blend24ML, r.blend24A, r.blend24), b = num(r.cams24); if (a > c.f24) c.f24 = a; if (b > c.c24) c.c24 = b; }
+      const a = pick(r.correctedML, r.correctedA, r.corrected), b = num(r.cams_raw); if (a > c.f1) c.f1 = a; if (b > c.c1) c.c1 = b;
     }
   }
   const mean24 = (id, t) => { let s = 0, n = 0; for (let q = 0; q < 24; q++) { const v = obs.get(`${id}|${t - q * HOUR}`); if (v != null) { s += v; n++; } } return n >= 18 ? s / n : null; };

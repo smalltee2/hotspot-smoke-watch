@@ -1,0 +1,29 @@
+name: Fast PM2.5 push alerts
+
+on:
+  schedule:
+    # Complements update.yml (~:36) so alerts check every ~15 min (:02, :17, :36, :47):
+    # - near an Air4Thai station (<= 20 km): alerts as soon as a fresh spike-checked reading exceeds 37.5 ug/m3
+    # - away from stations: alerts right at the top of the hour (:02) when the live page's model crosses 37.5 ug/m3
+    - cron: '2,17,47 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: push-fast
+  cancel-in-progress: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Hybrid PM2.5 push alerts (live Air4Thai + live page)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/scripts/certs/air4thai-chain.pem
+        run: node scripts/push.mjs https://sea-haf.pages.dev/ --live-obs

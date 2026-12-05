@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { encrypt, vapidHeader, decide, message, alertRows, PUSH } from './push.mjs';
+import { encrypt, vapidHeader, decide, message, alertRows, mergeLiveObs, PUSH } from './push.mjs';
 
 test('RFC 8291 example message', () => {
   const body = encrypt('When I grow up, I want to be a watermelon',
@@ -80,4 +80,18 @@ test('saved places: named messages, the rows checked, and the list the Function 
     ...Array.from({ length: 20 }, (_, i) => ({ name: 'p' + i, lat: 14 + i * 0.1, lon: 100 }))]);
   assert.deepEqual(p[0], { lat: 18.8, lon: 98.95, name: 'bHome/b' });
   assert.equal(p.length, 10); assert.ok(!p.some(q => q.name === 'dup' || q.name === 'far'));
+});
+
+test('hybrid live station observation: fresh overrides model now, stale is ignored, message notes measured', () => {
+  const now = Date.parse('2026-12-05T01:17:00Z'), H = 3600e3;
+  const base = { now: 32.0, tNow: now - 17 * 60e3, max: 35.0, t: now + 2 * H };
+  const freshHigh = mergeLiveObs(base, { v: 44.6, t: now - 30 * 60e3, name: 'Phayao' }, now);
+  assert.equal(freshHigh.now, 44.6); assert.equal(freshHigh.obs, true);
+  assert.equal(decide({ alerted: 0 }, freshHigh, now), 'now');
+  assert.match(message('now', freshHigh, 'th').body, /ตรวจวัดจริง/);
+  assert.match(message('now', freshHigh, 'en').body, /, measured\)/);
+  const freshLow = mergeLiveObs({ ...base, now: 45.0 }, { v: 35.1, t: now - 20 * 60e3, name: 'Phayao' }, now);
+  assert.equal(freshLow.now, 35.1); assert.equal(decide({ alerted: 0 }, freshLow, now), null);
+  const stale = mergeLiveObs(base, { v: 55.0, t: now - 3 * H, name: 'Phayao' }, now);
+  assert.equal(stale.now, 32.0); assert.equal(stale.obs, undefined);
 });

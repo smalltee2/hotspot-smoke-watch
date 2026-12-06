@@ -4795,7 +4795,7 @@ async function saveMapImage(kind,btn){
     if(kind==='h'&&shownMode==='nasa'){ const day=gibsDate(); let im=null;
       for(const ly of [NASA_TC,'VIIRS_NOAA21_CorrectedReflectance_TrueColor','VIIRS_SNPP_CorrectedReflectance_TrueColor']){
         im=await loadImg(wmsUrl(ly,day,[w,so,e,n],Math.min(4000,mapW),Math.min(4000,mapH),'image/jpeg'),true); if(im) break; }
-      if(im){ g.drawImage(im,mx,head,mapW,mapH); credits.push(T(`NASA GIBS (VIIRS true colour, ${day})`,`NASA GIBS (VIIRS สีจริง ${day})`)); }
+      if(im){ g.drawImage(im,mx,head,mapW,mapH); credits.push('NASA GIBS'); }
       else missed.push(T('the NASA image','ภาพ NASA')); }
     if(kind==='h'&&shownMode==='fire'&&plume&&map.hasLayer(plume)){ const b_=plume.getBounds(), im=await loadImg(plume._url,false);
       if(im) drawMerc(im,b_.getWest(),b_.getEast(),mercY(b_.getNorth()),mercY(b_.getSouth())); }
@@ -4834,7 +4834,7 @@ async function saveMapImage(kind,btn){
       for(const f_ of t2){ const [lo,la]=cOf(f_); if(nameAt(admName(f_.properties,2),X(lo),Y(la),18*scA,700,'#1d2321')) nAdm++; }
       for(const f_ of t3){ const [lo,la]=cOf(f_); nameAt(LANG==='th'?f_.properties.th:f_.properties.en,X(lo),Y(la),13.5*scA,500,'#38423e',true); }
       shownKeys.push(['adm',T(`District (bold) and sub-district borders and names, ${provName(pv)}`,`เขตและชื่ออำเภอ (ตัวหนา) และตำบล จ.${provName(pv)}`)]);
-      credits.push(T('district and sub-district borders: Royal Thai Survey Department 2022 via OCHA','เขตอำเภอและตำบล: กรมแผนที่ทหาร 2565 ผ่าน OCHA')); }
+      credits.push(T('RTSD/OCHA','กรมแผนที่ทหาร/OCHA')); }
     else for(const f_ of GEO_P.features){ if(f_.properties.c!=='THA') continue; const [lo,la]=cOf(f_); if(RS&&!inRegion(la,lo)) continue;
       if(nameAt(provLabelText(f_),X(lo),Y(la),(RS?15.5:13.5)*scA,600,'#38423e')) nAdm++; }
     if(kind==='h'){ const sc=scA, INK='#1d2321';
@@ -5049,8 +5049,10 @@ async function saveMapImage(kind,btn){
       g.restore(); };
     g.font=font(400,19); g.textBaseline='alphabetic';
     krows.forEach((row,j)=>{ let x=kx; const y=k0+KH*j; for(const [key,txt,w_] of row){ keyIcon(key,x,y-6); g.font=font(400,19); g.fillStyle=key==='miss'?'#c92a2a':'#38423e'; g.fillText(txt,x+KI,y,w_-KI-6); x+=w_; } });
-    g.font=font(400,18); g.fillStyle='#5d6763';
-    g.fillText(T('Data: CAMS (Copernicus Atmosphere Monitoring Service), Air4Thai (PCD), OpenAQ, ECMWF, NASA FIRMS','ข้อมูล: CAMS (Copernicus Atmosphere Monitoring Service), Air4Thai (กรมควบคุมมลพิษ), OpenAQ, ECMWF, NASA FIRMS')+credits.map(c=>', '+c).join('')+T(' · Borders: World Bank',' · เส้นขอบ: World Bank'),pad,Hh-24,W-2*pad);
+    // the sources in one short, small line (owner, 6 Dec 2026): kept, because the Copernicus licence and CC BY 4.0 (ECMWF open data,
+    // World Bank borders) require attribution when the image is passed on
+    g.font=font(400,13); g.fillStyle='#6b7571';
+    g.fillText('© Copernicus CAMS, ECMWF, '+T('PCD (Air4Thai)','กรมควบคุมมลพิษ')+', OpenAQ, NASA FIRMS'+credits.map(c=>', '+c).join('')+', World Bank',pad,Hh-24,W-2*pad);
     // the file name says what the picture shows, as the title does (owner, 6 Dec 2026): concentration or AQI (Thai / US), hourly or a mean
     const pmFile=kind!=='h'?'PM25-concentration_mean':({ug:'PM25-concentration_hourly',ug24:'PM25-concentration_24h-mean',th:'AQI-Thai_24h-mean',thH:'AQI-Thai_hourly',us:'AQI-US_24h-mean',usH:'AQI-US_hourly'})[unitMode()]||'PM25_hourly';
     const name=`SEA-HAF_${{rain:'rain_hourly',temp:'temperature_hourly',vent:'ventilation_hourly',fire:'PM25-fire_hourly',silam:'SILAM_'+pmFile,unc:'uncertainty_hourly',nasa:'NASA-truecolour'}[kind==='h'?shownMode:'']||pmFile}${RS?'_'+(provKey()?provKey().replace(/\s+/g,'-'):regSub()||$('region').value):''}${stamp?'_'+stamp:''}.png`;

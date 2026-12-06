@@ -43,11 +43,11 @@ test('checkPart: missing or old file, missing log line, known outage', () => {
   assert.equal(checkPart(g, () => now, ['GSMaP: 0 NRT + 0 NOW hours read; 0 hours held'], now).ok, false);
   assert.equal(checkPart(g, () => now, ['GSMaP: 3 NRT + 2 NOW hours read; 40 hours held'], now).ok, true);
 });
-test('every part with a step has the id of that step, and every part but the chat can be checked', () => {
+test('every part with a step has the id of that step, and every part can be checked', () => {
   const idOf = new Map(); let name = null;
   for (const l of yml.split('\n')) { const n = l.match(/^ {6}- name: (.+)$|^ {8}name: (.+)$/), i = l.match(/^ {6}- id: (\S+)|^ {8}id: (\S+)/); if (/^ {6}- /.test(l)) name = null; if (n) name = n[1] || n[2]; if (i && name) idOf.set(name, i[1] || i[2]); }
   for (const p of list.parts) { if (p.step) { const s = steps.find(x => x.includes(p.step)); assert.equal(idOf.get(s), p.stepId, `${p.id}: step "${s}" has id ${idOf.get(s)}`); }
-    assert.ok(p.file || p.runlog || p.hist || p.stepId || (p.workflow && p.wfMaxAgeH > 0 && p.wflog) || p.id === 'chat', `${p.id} has nothing a run can be checked by`);
+    assert.ok(p.file || p.runlog || p.hist || p.stepId || (p.workflow && p.wfMaxAgeH > 0 && p.wflog), `${p.id} has nothing a run can be checked by`);
     if (p.workflow) { assert.ok(fs.existsSync(new URL('../.github/workflows/' + p.workflow, import.meta.url)), `${p.id}: no workflow ${p.workflow}`); new RegExp(p.wflog); } }
 });
 test('history logs: names by stamp, the newest within its age limit', () => {

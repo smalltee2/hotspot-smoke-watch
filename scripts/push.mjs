@@ -243,6 +243,10 @@ async function main() {
   const byCell = new Map(keys.map((k, i) => [k, mergeLiveObs(vals[i], obsByCell.get(k), now)]));
   const n = { now: 0, ahead: 0, rearm: 0, gone: 0, failed: 0, taken: 0, highNow: 0, highAhead: 0, obsCells: 0 }, gone = new Set();
   for (const v of byCell.values()) if (v?.obs) n.obsCells++;
+  // which station and hour each cell's "this hour" came from, beside the page's own value (no location in the log, only the station),
+  // so an alert can be traced when the page reads differently (owner, 6 Dec 2026)
+  keys.forEach((k, i) => { const v = byCell.get(k), o = obsByCell.get(k);
+    if (o) console.log(`push alerts: cell ${i + 1}: live ${v?.obs ? v.now : `${o.v} (not used: older than ${PUSH.obsMaxAgeH} h)`} µg/m³ at ${o.name} (${o.km.toFixed(1)} km, ${hmTH(o.t)} Thai time), page ${vals[i]?.now ?? '–'}`); });
   for (const s of rows) {
     if (gone.has(s.endpoint)) continue;
     const v = byCell.get(`${s.lat},${s.lon}`); if (v?.now > PUSH.thr) n.highNow++; else if (v?.max > PUSH.thr) n.highAhead++;

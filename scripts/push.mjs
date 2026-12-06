@@ -80,17 +80,21 @@ export function mergeLiveObs(v, obs, now = Date.now()) {
 const hmTH = t => new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
 /** the text of an alert of kind 'now' or 'ahead', in the viewer's language; place: the name of a saved place (else: where you are) */
 export function message(kind, v, lang, place = null) {
-  const x = kind === 'now' ? v.now : v.max, val = Math.round(x), red = x >= 75, hm = hmTH(kind === 'now' ? v.tNow : v.t);
+  const x = kind === 'now' ? v.now : v.max, val = Math.round(x), red = x > 75, hm = hmTH(kind === 'now' ? v.tNow : v.t);
   const inH = kind === 'ahead' ? Math.max(1, Math.round((v.t - (v.tNow ?? Date.now())) / 3600e3)) : 0;
   const band = lang === 'en' ? (red ? 'red: affects health' : 'orange: starting to affect health') : (red ? 'สีแดง มีผลกระทบต่อสุขภาพ' : 'สีส้ม เริ่มมีผลกระทบต่อสุขภาพ');
-  const src = kind === 'now' && v.obs ? (lang === 'en' ? ', measured' : ' ตรวจวัดจริง') : '';
+  // a live station value (--live-obs): name it as the station's 1-h value and say why the map can still read lower (it shows the
+  // 12-h NowCast near a monitor, which lags when the air turns bad fast; owner, 6 Dec 2026)
+  const obs = kind === 'now' && v.obs, st = obs && v.stName ? v.stName : '';
+  const src = obs ? (lang === 'en' ? `, measured 1-h value${st ? ' at ' + st : ''}` : ` ค่าวัด 1 ชม.${st ? ' สถานี' + st : ''}`) : '';
+  const lag = obs ? (lang === 'en' ? ' The map shows a 12-h mean, so it can still read lower.' : ' แผนที่แสดงค่าเฉลี่ย 12 ชม. จึงอาจยังต่ำกว่านี้') : '';
   if (lang === 'en') { const at = place ? `at ${place}` : 'where you are';
     return kind === 'now'
-      ? { title: place ? `PM2.5 is high at ${place} now` : 'PM2.5 is high where you are now', body: `Now (${hm}${src}): ${val} µg/m³ (${band}). Cut down time outdoors. Tap to see the map.` }
+      ? { title: place ? `PM2.5 is high at ${place} now` : 'PM2.5 is high where you are now', body: `Now (${hm}${src}): ${val} µg/m³ (${band}). Cut down time outdoors.${lag} Tap to see the map.` }
       : { title: `PM2.5 will rise ${at}`, body: `Forecast for ${hm}, in about ${inH} h: ${val} µg/m³ (${band}). Tap to see the map.` }; }
   const at = place ? `ที่ ${place}` : 'ที่ตำแหน่งของคุณ';
   return kind === 'now'
-    ? { title: `ฝุ่น PM2.5 สูงแล้ว${at}`, body: `ขณะนี้ (${hm} น.${src}): ${val} µg/m³ (${band}) ควรลดเวลาทำกิจกรรมกลางแจ้ง แตะเพื่อดูแผนที่` }
+    ? { title: `ฝุ่น PM2.5 สูงแล้ว${at}`, body: `ขณะนี้ (${hm} น.${src}): ${val} µg/m³ (${band}) ควรลดเวลาทำกิจกรรมกลางแจ้ง${lag} แตะเพื่อดูแผนที่` }
     : { title: `ฝุ่น PM2.5 จะสูงขึ้น${at}`, body: `พยากรณ์เวลา ${hm} น. (อีกราว ${inH} ชม.): ${val} µg/m³ (${band}) แตะเพื่อดูแผนที่` };
 }
 // ---- Cloudflare (D1 and KV over the REST API; the ids are those of cloudflare/pages/wrangler.toml)

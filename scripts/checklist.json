@@ -647,8 +647,7 @@
    ],
    "workflow": "push-fast.yml",
    "wfMaxAgeH": 2,
-   "wflog": "^push alerts: \\d+ subscriptions",
-   "known": "GitHub's schedule hardly starts it: 1 scheduled run between 5 Dec 2026 02:14 and 14:35 UTC, of 37 due (the hourly run has the same trouble and is started by an outside cron); needs an outside trigger, owner's decision"
+   "wflog": "^push alerts: \\d+ subscriptions"
   },
   {
    "id": "chat",

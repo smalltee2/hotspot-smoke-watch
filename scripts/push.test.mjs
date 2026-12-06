@@ -88,8 +88,10 @@ test('hybrid live station observation: fresh overrides model now, stale is ignor
   const freshHigh = mergeLiveObs(base, { v: 44.6, t: now - 30 * 60e3, name: 'Phayao' }, now);
   assert.equal(freshHigh.now, 44.6); assert.equal(freshHigh.obs, true);
   assert.equal(decide({ alerted: 0 }, freshHigh, now), 'now');
-  assert.match(message('now', freshHigh, 'th').body, /ตรวจวัดจริง/);
-  assert.match(message('now', freshHigh, 'en').body, /, measured\)/);
+  assert.match(message('now', freshHigh, 'th').body, /ค่าวัด 1 ชม\. สถานีPhayao\): 45 .*ค่าเฉลี่ย 12 ชม\./);
+  assert.match(message('now', freshHigh, 'en').body, /, measured 1-h value at Phayao\): 45 .*12-h mean/);
+  assert.doesNotMatch(message('now', base, 'th').body, /12 ชม/);   // the page's own value: no note
+  assert.match(message('now', { ...base, now: 75.0 }, 'en').body, /orange/); assert.match(message('now', { ...base, now: 75.1 }, 'en').body, /red/);   // > 75 is red, 75.0 still orange
   const freshLow = mergeLiveObs({ ...base, now: 45.0 }, { v: 35.1, t: now - 20 * 60e3, name: 'Phayao' }, now);
   assert.equal(freshLow.now, 35.1); assert.equal(decide({ alerted: 0 }, freshLow, now), null);
   const at3h = mergeLiveObs(base, { v: 55.0, t: now - 3 * H + 60e3, name: 'Phayao' }, now);   // Air4Thai's hour H at about H+1:10: still used at the :02 check

@@ -2467,16 +2467,16 @@ function nowcast(vals){   // vals[0] = newest hour, vals[k] = k hours before it 
 // measured hour ended less than 4 h ago
 function stNowcast(s){ if(!s?.monitor||s.avg24||!s.obsSeries||!P.data?.hours) return null; const O=s.obsSeries, H=P.data.hours;
   let j=O.length-1; while(j>=0&&O[j]==null) j--; if(j<0||Date.now()-H[j]>4*HR) return null;
-  const v=nowcast(Array.from({length:12},(_,k)=>j-k>=0?O[j-k]:null)); return v==null?null:{v:Math.round(v*10)/10,t:H[j]}; }
+  const v=nowcast(Array.from({length:12},(_,k)=>j-k>=0?O[j-k]:null)); return v==null?null:{v:Math.round(v*10)/10,t:H[j],last:O[j]}; }   // last: the newest measured hour (the phone alerts' "now" near a monitor)
 // short advice for a level (the same as the legend's list)
 const PCD_ADV={aq1:['Outdoor activities as usual.','ทำกิจกรรมกลางแจ้งได้ตามปกติ'],aq2:['Outdoor activities as usual.','ทำกิจกรรมกลางแจ้งได้ตามปกติ'],
   aq3:['Sensitive groups should cut down long, hard outdoor activity.','กลุ่มเสี่ยงควรลดกิจกรรมกลางแจ้งที่ใช้แรงนาน ๆ'],
   aq4:['Spend less time outdoors; sensitive groups stay indoors or wear a mask.','ลดเวลาอยู่กลางแจ้ง กลุ่มเสี่ยงควรอยู่ในอาคารหรือใส่หน้ากาก'],
   aq5:['Avoid outdoor activity; wear an N95 mask outside.','งดกิจกรรมกลางแจ้ง ใส่หน้ากาก N95 เมื่อออกนอกอาคาร']};
 const NC_NEAR_KM=20;
-const NC_TIP=()=>T('NowCast (US EPA): mean of the last 12 measured hours, the newest hours counting more when the air changes fast, so it shows the air now. Warnings use the 24-h mean (the Thai standard).','NowCast (US EPA): ค่าเฉลี่ย 12 ชม. ล่าสุดที่ให้น้ำหนักชั่วโมงล่าสุดมากขึ้นเมื่ออากาศเปลี่ยนเร็ว จึงบอกสภาพอากาศตอนนี้ ส่วนคำเตือนใช้ค่าเฉลี่ย 24 ชม. ตามมาตรฐานไทย');
+const NC_TIP=()=>T('NowCast (US EPA): mean of the last 12 measured hours, the newest hours counting more when the air changes fast, so it shows the air now. Warnings use the 24-h mean (the Thai standard). Phone alerts within 20 km of a monitor use its last measured hour, which reacts sooner than the NowCast.','NowCast (US EPA): ค่าเฉลี่ย 12 ชม. ล่าสุดที่ให้น้ำหนักชั่วโมงล่าสุดมากขึ้นเมื่ออากาศเปลี่ยนเร็ว จึงบอกสภาพอากาศตอนนี้ ส่วนคำเตือนใช้ค่าเฉลี่ย 24 ชม. ตามมาตรฐานไทย การแจ้งเตือนบนมือถือที่อยู่ในระยะ 20 กม. จากสถานีใช้ค่าวัดชั่วโมงล่าสุด จึงเปลี่ยนเร็วกว่า NowCast');
 // the "now" line: value, level and advice
-function ncLine(n,adv=true){ const b=pcdBand(n.v); return `<span class="ncnow" title="${esc(NC_TIP())}"><b>${T('Now','ตอนนี้')}</b> ${fmtN(n.v)} µg/m³ <span class="pill" style="background:var(--${b.key});color:${b.key==='aq1'||b.key==='aq2'||b.key==='aq3'?'#1d2321':'#fff'}">${T(b.en,b.th)}</span>${n.t!=null?` <span class="note">(NowCast, ${T('measured hours to','จากค่าวัดถึง')} ${hm(n.t)})</span>`:''}${adv?` <span class="ncadv">${T(...PCD_ADV[b.key])}</span>`:''}</span>`; }
+function ncLine(n,adv=true){ const b=pcdBand(n.v); return `<span class="ncnow" title="${esc(NC_TIP())}"><b>${T('Now','ตอนนี้')}</b> ${fmtN(n.v)} µg/m³ <span class="pill" style="background:var(--${b.key});color:${b.key==='aq1'||b.key==='aq2'||b.key==='aq3'?'#1d2321':'#fff'}">${T(b.en,b.th)}</span>${n.t!=null?` <span class="note">(NowCast, ${T('measured hours to','จากค่าวัดถึง')} ${hm(n.t)}${n.last!=null?`; ${T('last hour','ชั่วโมงล่าสุด')} ${fmtN(n.last)}`:''})</span>`:''}${adv?` <span class="ncadv">${T(...PCD_ADV[b.key])}</span>`:''}</span>`; }
 // Thai AQI (PCD, from 1 Jun 2023) and US AQI (EPA, PM2.5 breakpoints revised 2024), both defined on 24-h mean PM2.5
 const AQI_TH=[[0,15,0,25],[15.1,25,26,50],[25.1,37.5,51,100],[37.6,75,101,200]];   // above 75.1: 201+, extended at the 101–200 slope
 const AQI_US=[[0,9,0,50],[9.1,35.4,51,100],[35.5,55.4,101,150],[55.5,125.4,151,200],[125.5,225.4,201,300],[225.5,325.4,301,500]];
@@ -7354,7 +7354,9 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
       hero.style.setProperty('--hc',`var(--${b.key})`); $('hAdv').textContent=T(...PCD_ADV[b.key]);
       // where the number comes from: the map this hour, and the nearest reference monitor within 25 km
       let near=null,dk=26; for(const s of P.data.stations||[]){ if(!s.monitor) continue; const d=haversineKm(q.lat,q.lon,s.lat,s.lon); if(d<dk){dk=d;near=s;} }
-      $('hSrc').textContent=T('SEA-HAF map, this hour','แผนที่ SEA-HAF ชั่วโมงนี้')+(near?' · '+T(`monitor ${stName(near)} ${dk.toFixed(1)} km`,`สถานี ${stName(near)} ${dk.toFixed(1)} กม.`):''); }
+      $('hSrc').textContent=T('SEA-HAF map, this hour','แผนที่ SEA-HAF ชั่วโมงนี้')+(near?' · '+T(`monitor ${stName(near)} ${dk.toFixed(1)} km`,`สถานี ${stName(near)} ${dk.toFixed(1)} กม.`):'')+
+        // within 20 km the phone alerts use the monitor's last measured hour: show it, so an alert and this card can be compared
+        ((n=>n&&n.last!=null&&dk<=NC_NEAR_KM?' · '+T(`last hour ${fmtN(n.last)} µg/m³ (${hm(n.t)})`,`ชั่วโมงล่าสุด ${fmtN(n.last)} µg/m³ (${hm(n.t)} น.)`):'')(near&&stNowcast(near))); }
     // weather now
     const w=q?wxAt(q.lat,q.lon,t0):null, r=q?rainAt(q.lat,q.lon,t0):null, ws=w&&w.u10!=null?Math.hypot(w.u10,w.v10):null;
     $('hWxT').textContent=w&&w.t2!=null?Math.round(w.t2)+' °C':'–'; $('hWxR').textContent=r!=null?(r<10?r.toFixed(1):Math.round(r))+' '+T('mm','มม.'):'–';

@@ -1,5 +1,5 @@
 {
- "about": "The parts of the system (owner, 4 Dec 2026). scripts/health.mjs checks them at the end of every hourly run; the daily check reads this list, and scripts/checklist.test.mjs fails when a script or a workflow step is in no part. A new part is not finished until it has its line here. Fields: step = part of the name of its step in update.yml; file + maxAgeH = a file the run must have written within that many hours; hist = logs under data/history the runs must have written: f = the name with {YM} / {YMD} / {HH} for the stamp, h = how many hours old the newest may be (an hourly log 2, a 3-hourly one 4, a daily one 40); runlog = a line the CAMS run must have logged (data/runlog.json); known = an outage already reported (shown, not warned every hour). stepId = the id of that step: at the end of the run its outcome must be success (a step that may fail without failing the run is caught here). The pages, the Cloudflare functions, the analysis scripts and the other workflows are in the list too (code of a part, or notInTheRun).",
+ "about": "The parts of the system (owner, 4 Dec 2026). scripts/health.mjs checks them at the end of every hourly run; the daily check reads this list, and scripts/checklist.test.mjs fails when a script or a workflow step is in no part. A new part is not finished until it has its line here. Fields: step = part of the name of its step in update.yml; file + maxAgeH = a file the run must have written within that many hours; hist = logs under data/history the runs must have written: f = the name with {YM} / {YMD} / {HH} for the stamp, h = how many hours old the newest may be (an hourly log 2, a 3-hourly one 4, a daily one 40); runlog = a line the CAMS run must have logged (data/runlog.json); known = an outage already reported (shown, not warned every hour). workflow + wfMaxAgeH = a part that runs in a workflow of its own (not a step of update.yml): its newest successful run must have started within that many hours (asked from the GitHub API by health.mjs), and wflog = the line its own job log must hold (read by the daily check; the hourly check cannot read another run's log). stepId = the id of that step: at the end of the run its outcome must be success (a step that may fail without failing the run is caught here). The pages, the Cloudflare functions, the analysis scripts and the other workflows are in the list too (code of a part, or notInTheRun).",
  "parts": [
   {
    "id": "state",
@@ -640,6 +640,17 @@
    "stepId": "push"
   },
   {
+   "id": "push-fast",
+   "what": "fast PM2.5 alerts between the hourly runs (push-fast.yml at :02, :17, :47: the live page, and the newest Air4Thai hour within 20 km)",
+   "code": [
+    ".github/workflows/push-fast.yml"
+   ],
+   "workflow": "push-fast.yml",
+   "wfMaxAgeH": 2,
+   "wflog": "^push alerts: \\d+ subscriptions",
+   "known": "GitHub's schedule hardly starts it: 1 scheduled run between 5 Dec 2026 02:14 and 14:35 UTC, of 37 due (the hourly run has the same trouble and is started by an outside cron); needs an outside trigger, owner's decision"
+  },
+  {
    "id": "chat",
    "what": "Ask SEA-HAF: classifier in the page (trained by its own weekly workflow)",
    "code": [
@@ -680,7 +691,6 @@
   ".github/workflows/lapse-check.yml": "one-off, runs when it or its script changes: Open-Meteo lapse-rate check",
   ".github/workflows/population-grid.yml": "run by hand: WorldPop grid of the 3-D view",
   ".github/workflows/prclim.yml": "by hand, or when it or scripts/prclim.py changes: CHELSA rain climatology factors",
-  ".github/workflows/push-fast.yml": "every ~15 min (:02, :17, :47): hybrid Web Push alerts (live Air4Thai <= 20 km + live page model)",
   "scripts/checks/openmeteo_lapse.py": "lapse-check.yml"
  }
 }

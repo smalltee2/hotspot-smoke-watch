@@ -3183,7 +3183,8 @@ function renderHereBox(){
 // ---- PM2.5 alerts on the phone (owner, 3 Dec 2026): Web Push. The viewer turns them on in the my-location box; the page registers
 // sw.js (shows the notification), subscribes with the site's VAPID key and sends the subscription with the location rounded to a
 // 0.05° cell (about 5 km; owner's choice: never the exact position) to the Cloudflare function /api/push (D1 table push_sub).
-// Every hourly run, scripts/push.mjs asks this page itself (window.SEAHAF_pushCheck, in headless Chrome) for PM2.5 at each cell this
+// Every hourly run, and between them push-fast.yml (PR #273; there "this hour" is the newest Air4Thai hour within 20 km where one
+// is fresh), scripts/push.mjs asks this page itself (window.SEAHAF_pushCheck, in headless Chrome) for PM2.5 at each cell this
 // hour and the highest of the next 6 h, as the map shows it, and sends two kinds of alert (owner, 3 Dec 2026): ahead, when the
 // next 6 h go above 37.5 µg/m³ (Thai PCD orange starts at 37.6), and now, when this hour reaches it; each once, again only after the whole 7 hours
 // have been below and at least 6 h after the last one of that kind. The cell follows the viewer: each time the page finds the location

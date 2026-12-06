@@ -4701,7 +4701,7 @@ async function saveMapImage(kind,btn){
         w=c-span/2; e=c+span/2; if(w<G.lon0){ e+=G.lon0-w; w=G.lon0; } if(e>Gx){ w-=e-Gx; e=Gx; } } }
     const t=curT(), i=gIdx(t), dl=x=>new Date(x).toLocaleString(LOC(),{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'});
     const dd=s=>new Date(s+'T12:00:00+07:00').toLocaleDateString(LOC(),{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Bangkok'});
-    let F,fx,fy,cell,title,sub,meta=null,shownPix=null,shownMode='total';
+    let F,fx,fy,cell,title,sub,meta=null,shownPix=null,shownMode='total',pmTitle=false;
     let stamp='';
     if(kind==='h'){
       if(i<0) throw new Error(T('no data at this hour','ไม่มีข้อมูลที่เวลานี้'));
@@ -4716,10 +4716,16 @@ async function saveMapImage(kind,btn){
           return [c[0],c[1],c[2],Math.round(Math.min(255,c[3]*boost)*(fcAt(la,lo)?0.7:1))]; };
         shownMode=mode; }
       F=shownPix||shownMode!=='total'?new Float32Array(fx*fy).fill(NaN):hourField(i,so,w,fx,fy,cell,false);
-      const avgT=avg24()&&!['rain','temp','vent'].includes(mode)?T(', 24-h mean',' ค่าเฉลี่ย 24 ชม.'):'';
+      // the PM2.5 title says what the numbers are (owner, 6 Dec 2026): concentration or AQI, hourly or 24-h mean, Thai (PCD) or US (EPA)
+      const pmWhat=({ug:T('PM2.5 concentration, hourly (µg/m³)','ความเข้มข้น PM2.5 รายชั่วโมง (µg/m³)'),
+        ug24:T('PM2.5 concentration, 24-h mean (µg/m³)','ความเข้มข้น PM2.5 เฉลี่ย 24 ชม. (µg/m³)'),
+        th:T('Thai AQI (PCD), from the 24-h mean PM2.5','AQI ของไทย (กรมควบคุมมลพิษ) จาก PM2.5 เฉลี่ย 24 ชม.'),
+        thH:T('Thai AQI (PCD), from the hourly PM2.5','AQI ของไทย (กรมควบคุมมลพิษ) จาก PM2.5 รายชั่วโมง'),
+        us:T('US AQI (EPA), from the 24-h mean PM2.5','AQI ของสหรัฐฯ (US EPA) จาก PM2.5 เฉลี่ย 24 ชม.'),
+        usH:T('US AQI (EPA), from the hourly PM2.5','AQI ของสหรัฐฯ (US EPA) จาก PM2.5 รายชั่วโมง')})[unitMode()]||T('PM2.5, hourly','PM2.5 รายชั่วโมง');
       title={rain:T('Rain, mm/h','ฝน (มม./ชม.)'),temp:T('Temperature, °C','อุณหภูมิ (°C)'),vent:T('Ventilation index, m²/s','ดัชนีการระบายอากาศ (ม.²/วินาที)'),
-        fire:T('PM2.5 from fire smoke','PM2.5 จากควันไฟ'),silam:T('PM2.5 (SILAM)','PM2.5 (SILAM)')+avgT,unc:T('Map uncertainty','ความไม่แน่นอนของแผนที่'),
-        nasa:T('NASA satellite image (VIIRS true colour)','ภาพดาวเทียม NASA (VIIRS สีจริง)')}[shownMode!=='total'?shownMode:'']||(avgT?T('PM2.5','PM2.5')+avgT:T('PM2.5, hourly','PM2.5 รายชั่วโมง'));
+        fire:T('PM2.5 from fire smoke','PM2.5 จากควันไฟ'),silam:pmWhat+' · SILAM',unc:T('Map uncertainty','ความไม่แน่นอนของแผนที่'),
+        nasa:T('NASA satellite image (VIIRS true colour)','ภาพดาวเทียม NASA (VIIRS สีจริง)')}[shownMode!=='total'?shownMode:'']||pmWhat; pmTitle=shownMode==='total'||shownMode==='fine'||shownMode==='silam';
       sub=(t>Date.now()?T('Forecast for ','พยากรณ์ ณ '):T('Map for ','แผนที่ ณ '))+dl(t)+T(' (Thai time)',' น. (เวลาไทย)');
       stamp=new Date(t+7*HR).toISOString().slice(0,13).replace(/[-T:]/g,'');
     } else {
@@ -4740,8 +4746,8 @@ async function saveMapImage(kind,btn){
       for(let y=0;y<fy;y++) for(let x=0;x<fx;x++){ const q=(y0+y)*D.nx+x0+x; F[y*fx+x]=cnt[q]?acc[q]/cnt[q]/D.scale:NaN; }
       const dLong=s_=>new Date(s_+'T12:00:00+07:00').toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Bangkok'});
       const cover=days.length<want?T(` (data on ${days.length} of ${want} days)`,` (มีข้อมูล ${days.length} จาก ${want} วัน)`):'';
-      if(want===1){ title=T('PM2.5, 24-hour mean','PM2.5 ค่าเฉลี่ย 24 ชั่วโมง'); sub=dLong(from)+T(' (00:00–24:00 Thai time)',' (00:00–24:00 น.)'); }
-      else { title=T(`PM2.5, ${want}-day mean`,`PM2.5 ค่าเฉลี่ย ${want} วัน`); sub=`${dd(from)} – ${dd(to)}`+T(' (Thai time, 00:00 of the first day to 24:00 of the last)',' (00:00 น. วันแรก ถึง 24:00 น. วันสุดท้าย)')+cover; }
+      pmTitle=true; if(want===1){ title=T('PM2.5 concentration, 24-h mean (µg/m³)','ความเข้มข้น PM2.5 เฉลี่ย 24 ชม. (µg/m³)'); sub=dLong(from)+T(' (00:00–24:00 Thai time)',' (00:00–24:00 น.)'); }
+      else { title=T(`PM2.5 concentration, ${want}-day mean (µg/m³)`,`ความเข้มข้น PM2.5 เฉลี่ย ${want} วัน (µg/m³)`); sub=`${dd(from)} – ${dd(to)}`+T(' (Thai time, 00:00 of the first day to 24:00 of the last)',' (00:00 น. วันแรก ถึง 24:00 น. วันสุดท้าย)')+cover; }
       stamp=from.replace(/-/g,'')+(want>1?'-'+to.replace(/-/g,''):'');
       meta=T('mean of the hourly analysis (model + monitors)','ค่าเฉลี่ยของค่าวิเคราะห์รายชั่วโมง (แบบจำลอง + ค่าตรวจวัด)')+` · SEA-HAF · ${T('made','สร้างภาพ')} ${dl(Date.now())}`; }
     // layout: header (logo, title, time), map, legend and credits; size from the area (equirectangular, x shrunk by cos lat)
@@ -4755,7 +4761,7 @@ async function saveMapImage(kind,btn){
     const seen=await new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src='assets/seen-logo.png'; });
     const seenW=seen?Math.round(80*seen.naturalWidth/seen.naturalHeight):0; if(seen) g.drawImage(seen,W-pad-seenW,28,seenW,80);
     const font=(wt,px)=>`${wt} ${px}px "Noto Sans Thai","Sarabun",system-ui,sans-serif`, tx=logo?pad+330:pad, txR=W-pad-(seen?seenW+24:0);
-    g.fillStyle='#1d2321'; g.font=font(700,40); g.fillText(title+(/^PM2\.5/.test(title)?T(' · 3 km resolution',' · ความละเอียด 3 กม.'):'')+(regName_?' · '+regName_:''),tx,66,txR-tx);   // PM2.5 maps: the 0.025° grid (owner, 2 Dec 2026)
+    g.fillStyle='#1d2321'; g.font=font(700,40); g.fillText(title+(pmTitle?T(' · 3 km resolution',' · ความละเอียด 3 กม.'):'')+(regName_?' · '+regName_:''),tx,66,txR-tx);   // PM2.5 maps: the 0.025° grid (owner, 2 Dec 2026)
     g.font=font(500,24); g.fillStyle='#38423e'; g.fillText(sub,tx,104,txR-tx);
     g.font=font(400,20); g.fillStyle='#5d6763'; g.fillText(meta||`SEA-HAF · Southeast Asia Hybrid Air Quality Forecast · ${T('issued','ออกพยากรณ์')} ${dl(P.data.generated)}`,tx,134,txR-tx);
     const X=lon=>mx+(lon-w)/(e-w)*mapW, Y=lat=>head+(n-lat)/(n-so)*mapH;
@@ -5045,7 +5051,9 @@ async function saveMapImage(kind,btn){
     krows.forEach((row,j)=>{ let x=kx; const y=k0+KH*j; for(const [key,txt,w_] of row){ keyIcon(key,x,y-6); g.font=font(400,19); g.fillStyle=key==='miss'?'#c92a2a':'#38423e'; g.fillText(txt,x+KI,y,w_-KI-6); x+=w_; } });
     g.font=font(400,18); g.fillStyle='#5d6763';
     g.fillText(T('Data: CAMS (Copernicus Atmosphere Monitoring Service), Air4Thai (PCD), OpenAQ, ECMWF, NASA FIRMS','ข้อมูล: CAMS (Copernicus Atmosphere Monitoring Service), Air4Thai (กรมควบคุมมลพิษ), OpenAQ, ECMWF, NASA FIRMS')+credits.map(c=>', '+c).join('')+T(' · Borders: World Bank',' · เส้นขอบ: World Bank'),pad,Hh-24,W-2*pad);
-    const name=`SEA-HAF_${{rain:'rain',temp:'temperature',vent:'ventilation',fire:'PM25-fire',silam:'PM25-SILAM',unc:'uncertainty',nasa:'NASA-truecolour'}[shownMode]||'PM25'}_${kind==='h'?'hourly':'mean'}${RS?'_'+(provKey()?provKey().replace(/\s+/g,'-'):regSub()||$('region').value):''}${stamp?'_'+stamp:''}.png`;
+    // the file name says what the picture shows, as the title does (owner, 6 Dec 2026): concentration or AQI (Thai / US), hourly or a mean
+    const pmFile=kind!=='h'?'PM25-concentration_mean':({ug:'PM25-concentration_hourly',ug24:'PM25-concentration_24h-mean',th:'AQI-Thai_24h-mean',thH:'AQI-Thai_hourly',us:'AQI-US_24h-mean',usH:'AQI-US_hourly'})[unitMode()]||'PM25_hourly';
+    const name=`SEA-HAF_${{rain:'rain_hourly',temp:'temperature_hourly',vent:'ventilation_hourly',fire:'PM25-fire_hourly',silam:'SILAM_'+pmFile,unc:'uncertainty_hourly',nasa:'NASA-truecolour'}[kind==='h'?shownMode:'']||pmFile}${RS?'_'+(provKey()?provKey().replace(/\s+/g,'-'):regSub()||$('region').value):''}${stamp?'_'+stamp:''}.png`;
     await new Promise(res=>cv.toBlob(bl=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(bl); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},1000); res(); },'image/png'));
   }catch(err){ alert(T('Could not make the image: ','สร้างภาพไม่ได้: ')+err.message); }
   finally{ btn.disabled=false; btn.textContent=b0; }

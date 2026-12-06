@@ -92,6 +92,8 @@ test('hybrid live station observation: fresh overrides model now, stale is ignor
   assert.match(message('now', freshHigh, 'en').body, /, measured\)/);
   const freshLow = mergeLiveObs({ ...base, now: 45.0 }, { v: 35.1, t: now - 20 * 60e3, name: 'Phayao' }, now);
   assert.equal(freshLow.now, 35.1); assert.equal(decide({ alerted: 0 }, freshLow, now), null);
-  const stale = mergeLiveObs(base, { v: 55.0, t: now - 3 * H, name: 'Phayao' }, now);
+  const at3h = mergeLiveObs(base, { v: 55.0, t: now - 3 * H + 60e3, name: 'Phayao' }, now);   // Air4Thai's hour H at about H+1:10: still used at the :02 check
+  assert.equal(at3h.now, 55.0); assert.equal(at3h.obs, true);
+  const stale = mergeLiveObs(base, { v: 55.0, t: now - 4 * H, name: 'Phayao' }, now);
   assert.equal(stale.now, 32.0); assert.equal(stale.obs, undefined);
 });

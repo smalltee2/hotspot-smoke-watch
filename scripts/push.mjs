@@ -16,6 +16,8 @@
 //    next 6 h reach it while this hour is still below, and "now" when this hour reaches it (with or without an earlier "ahead").
 //    Each kind once (bits 1 and 2 of push_sub.alerted); both re-arm when this hour and the next 6 h are all below again, and a kind
 //    is sent again only PUSH.gapH hours after its last (t_alert for ahead, t_now for now). Ended subscriptions (404/410) are removed.
+//    An alert is claimed in D1 before it is sent (the row changes only if it still holds the state this run read), so the hourly
+//    run and push-fast.yml checking at the same moment cannot both send it; a send that fails puts the state back.
 // 4. Saved places (owner, 3 Dec 2026): the viewer's "My places" (D1 table push_place, at most 10 a subscription, a 0.05° cell and
 //    the name given on the page) get the same alerts, each with its own state and its name in the message. A place in the same
 //    cell as the current location is left to the location's alert.
@@ -33,7 +35,9 @@ import { dropSpikes } from './obsqc.mjs';
 
 export const PUSH = {
   thr: 37.5, gapH: 6, ttl: 3 * 3600, subject: 'https://sea-haf.pages.dev', site: 'https://sea-haf.pages.dev/',
-  nearKm: 20, obsMaxAgeH: 2,   // within NC_NEAR_KM (20 km, owner 29 Nov 2026), a fresh reference monitor beats the map
+  nearKm: 20, obsMaxAgeH: 3,   // within NC_NEAR_KM (20 km, owner 29 Nov 2026), a fresh reference monitor beats the map. 3 h (owner, 6 Dec
+  // 2026; 2 h before): Air4Thai publishes hour H at about H+1:10, so with 2 h the :02 check found no fresh value, "now" fell back to
+  // the page's model and could re-arm and alert again within one episode
   a4tList: 'https://air4thai.pcd.go.th/services/getNewAQI_JSON.php',
   a4tHist: 'https://air4thai.pcd.go.th/webV2/history/api/data.php',
 };
@@ -101,6 +105,12 @@ async function cloudflare() {
       const r = await fetch(`${base}/d1/database/${db}/query`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ sql, params }) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.success) throw new Error(`D1: HTTP ${r.status} ${(j.errors || []).map(e => e.message).join('; ')}`);
       return j.result?.[0]?.results || [];
+    },
+    /** a write; -> the number of rows it changed */
+    async run(sql, params = []) {
+      const r = await fetch(`${base}/d1/database/${db}/query`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ sql, params }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || !j.success) throw new Error(`D1: HTTP ${r.status} ${(j.errors || []).map(e => e.message).join('; ')}`);
+      return j.result?.[0]?.meta?.changes ?? 0;
     },
     async kvGet(k) { const r = await fetch(`${base}/storage/kv/namespaces/${kv}/values/${encodeURIComponent(k)}`, { headers: auth }); if (r.status === 404) return null; if (!r.ok) throw new Error(`KV: HTTP ${r.status}`); return r.text(); },
     async kvPut(k, v) { const r = await fetch(`${base}/storage/kv/namespaces/${kv}/values/${encodeURIComponent(k)}`, { method: 'PUT', headers: auth, body: v }); if (!r.ok) throw new Error(`KV: HTTP ${r.status}`); },
@@ -227,7 +237,7 @@ async function main() {
   if (!Array.isArray(vals)) throw new Error('the page had no forecast');
   const now = Date.now();
   const byCell = new Map(keys.map((k, i) => [k, mergeLiveObs(vals[i], obsByCell.get(k), now)]));
-  const n = { now: 0, ahead: 0, rearm: 0, gone: 0, failed: 0, highNow: 0, highAhead: 0, obsCells: 0 }, gone = new Set();
+  const n = { now: 0, ahead: 0, rearm: 0, gone: 0, failed: 0, taken: 0, highNow: 0, highAhead: 0, obsCells: 0 }, gone = new Set();
   for (const v of byCell.values()) if (v?.obs) n.obsCells++;
   for (const s of rows) {
     if (gone.has(s.endpoint)) continue;
@@ -238,18 +248,24 @@ async function main() {
       : cf.sql(`UPDATE push_place SET ${set} WHERE endpoint = ?1 AND lat = ?${2 + extra.length} AND lon = ?${3 + extra.length}`, [s.endpoint, ...extra, s.lat, s.lon]);
     if (d === 'rearm') { await upd('alerted = 0'); n.rearm++; continue; }
     if (d !== 'now' && d !== 'ahead') continue;
+    // claim the alert before sending it (owner, 6 Dec 2026): the hourly run and push-fast.yml can check at the same time; the row is
+    // changed only while it still holds the state this run read (D1 runs one write at a time), so only one of them sends
+    const iso = new Date(now).toISOString(), was = [s.alerted ?? null, s.t_alert ?? null, s.t_now ?? null];
+    const to = d === 'now' ? [3, was[1], iso] : [(s.alerted | 0) | 1, iso, was[2]];   // 3: no "ahead" after a "now"
+    const swap = (a, b) => { const where = 'endpoint = ?1 AND alerted IS ?5 AND t_alert IS ?6 AND t_now IS ?7';
+      return s.place == null ? cf.run(`UPDATE push_sub SET alerted = ?2, t_alert = ?3, t_now = ?4 WHERE ${where}`, [s.endpoint, ...b, ...a])
+        : cf.run(`UPDATE push_place SET alerted = ?2, t_alert = ?3, t_now = ?4 WHERE ${where} AND lat = ?8 AND lon = ?9`, [s.endpoint, ...b, ...a, s.lat, s.lon]); };
+    if (await swap(was, to) !== 1) { n.taken++; continue; }   // another run has just alerted (or changed) this row
+    const undo = () => swap(to, was).catch(() => {});          // not sent: put the state back, the next check tries again
     const m = message(d, v, s.lang, s.place), body = encrypt(JSON.stringify({ ...m, lang: s.lang, url: './', tag: `sea-haf-pm-${s.lat},${s.lon}` }), s.p256dh, s.auth);
     let r; try {
       r = await fetch(s.endpoint, { method: 'POST', body, headers: { TTL: String(PUSH.ttl), Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: vapidHeader(s.endpoint, jwk, now) }, signal: AbortSignal.timeout(15e3) });
-    } catch (e) { n.failed++; continue; }
+    } catch (e) { n.failed++; await undo(); continue; }
     if (r.status === 404 || r.status === 410) { await cf.sql('DELETE FROM push_sub WHERE endpoint = ?1', [s.endpoint]); await cf.sql('DELETE FROM push_place WHERE endpoint = ?1', [s.endpoint]).catch(() => {}); gone.add(s.endpoint); n.gone++; }
-    else if (r.ok) { const iso = new Date(now).toISOString();
-      if (d === 'now') await upd('alerted = 3, t_now = ?2', [iso]);   // 3: no "ahead" after a "now"
-      else await upd('alerted = alerted | 1, t_alert = ?2', [iso]);
-      n[d]++; }
-    else { n.failed++; console.log(`push alerts: a push service answered HTTP ${r.status}`); }
+    else if (r.ok) n[d]++;
+    else { n.failed++; await undo(); console.log(`push alerts: a push service answered HTTP ${r.status}`); }
   }
-  console.log(`push alerts: ${subs.length} subscriptions, ${rows.length - subs.length} saved places, in ${keys.length} cells${liveObs ? ` (${n.obsCells} with live Air4Thai)` : ''}; ${n.highNow} above ${PUSH.thr} µg/m³ this hour, ${n.highAhead} more in the next 6 h; sent ${n.now} now and ${n.ahead} ahead, re-armed ${n.rearm}, ended ${n.gone}, failed ${n.failed}`);
+  console.log(`push alerts: ${subs.length} subscriptions, ${rows.length - subs.length} saved places, in ${keys.length} cells${liveObs ? ` (${n.obsCells} with live Air4Thai)` : ''}; ${n.highNow} above ${PUSH.thr} µg/m³ this hour, ${n.highAhead} more in the next 6 h; sent ${n.now} now and ${n.ahead} ahead, re-armed ${n.rearm}, ended ${n.gone}, failed ${n.failed}${n.taken ? `, ${n.taken} already sent by another run` : ''}`);
 }
 /** the places to check: each subscription's current location (place null) and its saved places, less those in the location's cell */
 export function alertRows(subs, places) {

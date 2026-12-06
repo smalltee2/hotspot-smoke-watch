@@ -123,7 +123,11 @@ See `README.md` for the method and data sources.
 - ECMWF rain on the page comes from ECMWF open data at 0.25° (`scripts/ecmwf_pr.py`, `data/ecmwf-pr.json`, history `ecpr-*.json`); the pipeline keeps the Open-Meteo rain (the rain blend and weather-ML fits are on it): don't switch the pipeline's rain to the open-data field without refitting.
 - PM2.5 alerts on the phone (owner, 3 Dec 2026): Web Push, `scripts/push.mjs` (run in update.yml after the deploy), `sw.js`,
   `cloudflare/pages/functions/api/push.js` (D1 table `push_sub`). The values come from the page itself in headless Chrome
-  (`window.SEAHAF_pushCheck`), so an alert says what the page says: don't write a second copy of the map's corrections for it. Only a
+  (`window.SEAHAF_pushCheck`), so an alert says what the page says: don't write a second copy of the map's corrections for it. One exception
+  (owner, 6 Dec 2026, on a backtest): with `--live-obs`, "this hour" within 20 km of an Air4Thai station is that station's newest
+  spike-checked 1-h value (at most 3 h old), not the page's 12-h NowCast; as the value of the current hour 1–3 h later it caught
+  significantly more hours above 37.5 with no larger false-alarm share and no larger RMSE (31 Oct–5 Dec, 70–170 thousand pairs,
+  day-block bootstrap). The next 6 h stay the page's values. Only a
   0.05° cell (about 5 km) of the location is stored (owner's choice). The VAPID private key lives in the Cloudflare KV namespace
   (`push:vapid`, made by the first run), never in the repository, a log or chat. The page's test button was removed (owner, 3 Dec 2026); `/api/push` still accepts
   a test request (`functions/_webpush.js`, Web Crypto) only for a subscription already stored, at most 5 a day.

@@ -182,9 +182,10 @@ async function backfillStore(base, dayStart, store) {
 // (Oct-Nov 2026: the corrected rain caught 7 % of rain hours against 31 % uncorrected, at 0.26 of the observed total). So the
 // rain correction reaches the page only while, over the last 14 verified days of the weather log (wxf, the candidate correction
 // in pr_ml), it catches at least as many hours >= 0.5 mm/h of the gauge-adjusted radar (rainobs, a4t rows) as the uncorrected
-// pr_fine, with no larger share of false alarms.
+// pr_fine, with no larger share of false alarms, on >= 2000 station-hours with >= 50 wet ones from >= 7 days (owner, 6 Dec 2026: the
+// same minimum as wxCandCheck; on 5 Dec the AIFS check passed on about 1.5 days of rows, an untrained correction in a tie).
 async function rainDetectCheck(histDir, dayEnd, days = 14, prefix = 'wxf') {   // prefix: the source's weather log (wxf IFS, wxfai AIFS ENS; same columns)
-  const from = dayEnd - days * 864e5, truth = new Map(), c = { n: 0, wet: 0, hit_f: 0, hit_m: 0, fc_f: 0, fc_m: 0 };
+  const from = dayEnd - days * 864e5, truth = new Map(), c = { n: 0, wet: 0, hit_f: 0, hit_m: 0, fc_f: 0, fc_m: 0 }, dset = new Set();
   for (let d = from; d < dayEnd + 864e5; d += 864e5) { const td = thaiDate(d);
     const txt = await fs.readFile(path.join(histDir, td.slice(0, 7), `rainobs-${td.replace(/-/g, '')}.csv`), 'utf8').catch(() => '');
     for (const l of txt.split('\n')) { const v = l.split(','); if (v[1] === 'a4t' && v[10] !== undefined && v[10] !== '' && isFinite(+v[10])) truth.set(`${v[2]}|${v[0]}`, +v[10]); } }
@@ -192,10 +193,10 @@ async function rainDetectCheck(histDir, dayEnd, days = 14, prefix = 'wxf') {   /
     const txt = await fs.readFile(path.join(histDir, iso.slice(0, 7), `${prefix}-${iso.slice(0, 13).replace(/[-:]/g, '')}.csv`), 'utf8').catch(() => '');
     for (const l of txt.split('\n').slice(1)) { const v = l.split(','); if (v.length < 12 || v[9] === '' || v[11] === '') continue;
       const y = truth.get(`${v[2]}|${v[1]}`); if (y === undefined) continue;
-      const wet = y >= 0.5, f = +v[9], m = +v[11]; c.n++; c.wet += wet;
+      const wet = y >= 0.5, f = +v[9], m = +v[11]; c.n++; c.wet += wet; dset.add(v[1].slice(0, 10));
       if (f >= 0.5) { c.fc_f++; c.hit_f += wet; } if (m >= 0.5) { c.fc_m++; c.hit_m += wet; } } }
   const fa = k => (c['fc_' + k] - c['hit_' + k]) / Math.max(1, c['fc_' + k]);
-  return { days, ...c, fa_f: +fa('f').toFixed(3), fa_m: +fa('m').toFixed(3), ok: c.n >= 2000 && c.wet >= 50 && c.hit_m >= c.hit_f && fa('m') <= fa('f') };
+  return { days, ...c, nDays: dset.size, fa_f: +fa('f').toFixed(3), fa_m: +fa('m').toFixed(3), ok: c.n >= 2000 && c.wet >= 50 && dset.size >= 7 && c.hit_m >= c.hit_f && fa('m') <= fa('f') };
 }
 // Observed rain of the page: PARDIG or GSMaP. Scored daily against the ThaiWater gauges of the last 14 days (rainobs gauge rows
 // holding both, 0.1° cells; decided from 3 logged days): PARDIG stays the page's observed rain while it catches at least as many gauge rain hours (>= 0.5 mm/h)
@@ -866,7 +867,7 @@ async function main() {
           if (recs[v]) recs[v].stored = nSt;
         }
         W.st.pr.detect = await rainDetectCheck(path.join(DATA, 'history'), dayEnd, 14, W.prefix);
-        { const k = W.st.pr.detect; log(`${W.name}weather ML rain correction check (${k.days} d, ${k.n} station-hours, ${k.wet} wet): rain hours caught ${k.hit_m} corrected vs ${k.hit_f} uncorrected, false alarms ${Math.round(k.fa_m * 100)} % vs ${Math.round(k.fa_f * 100)} % -> ${k.ok ? 'published' : 'NOT published'}`); }
+        { const k = W.st.pr.detect; log(`${W.name}weather ML rain correction check (${k.days} d, ${k.nDays} with rows, ${k.n} station-hours, ${k.wet} wet): rain hours caught ${k.hit_m} corrected vs ${k.hit_f} uncorrected, false alarms ${Math.round(k.fa_m * 100)} % vs ${Math.round(k.fa_f * 100)} % -> ${k.ok ? 'published' : 'NOT published'}`); }
         for (const v of ['rh', 'ws']) { const k = W.st[v].check = await wxCandCheck(path.join(DATA, 'history'), v, dayEnd, 14, W.prefix);
           log(`${W.name}weather ML ${v === 'rh' ? 'humidity' : 'wind'} candidate check (${k.days} d, ${k.n} station-hours from ${k.nDays} days): ${k.n ? `RMSE ${k.rmse_m} corrected vs ${k.rmse_f} ${W.src}, bias ${k.bias_m} vs ${k.bias_f} -> ${k.ok ? 'would pass' : 'not passed'}` : 'no verified rows yet -> not passed'} (not shown on the page yet)`); }
         W.st.lastDay = ydayW;

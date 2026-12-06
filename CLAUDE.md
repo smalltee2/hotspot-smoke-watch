@@ -34,7 +34,7 @@ See `README.md` for the method and data sources.
    the fit has been run on about 2 weeks of `climfc-*.csv` logs (`data/history` for CAMS, `data/history/silam` for SILAM). Only
    paste in weights the fit printed; it keeps a weight only where high hours caught and false alarms are no worse.
    `scripts/climblend.mjs` applies the weights to the published series of the hourly reference monitors; the logs keep the
-   forecast before the blend, so the fit can be rerun at any time.
+   forecast before the blend, so the fit can be rerun at any time. The first fit was run on 5 Dec 2026 (logs from 21 Nov): CAMS keeps 36–72 h, SILAM all zero.
 
 ## Working notes
 

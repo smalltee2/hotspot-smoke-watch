@@ -15,6 +15,11 @@
 //   R²                  square of Pearson's r between the paired hourly forecasts and measurements (agreement of the ups and downs)
 //   MAPE                mean |F − O| / O, in %, over the hours measured >= ACC.mapeMin µg/m³ (below that a 1-µg/m³ miss is tens of %)
 //   NRMSE               RMSE / mean measured value, in %; the map badges show 100 − NRMSE as "accuracy" (owner, 26 Nov 2026)
+// The published value: correctedPub / blend24Pub where the log has them (from 7 Dec 2026: the series after the climatology blend,
+// CFG.climBlend, which since 5 Dec 2026 moves the CAMS forecast of leads 36-72 h at these monitors; the other columns keep the
+// forecast before the blend, for the fits and gates), else the learned correction, else the assimilated chain, else the Kalman one.
+// On 30 Nov - 7 Dec 2026 the 48-h forecast before the blend scored RMSE 13.9, 84 of 717 high hours caught, false alarms 61 %; the
+// published one RMSE 11.0, 77 of 717, 54 %: without these columns "two days ahead" was not the forecast the page showed.
 // Run: node scripts/accuracy.mjs   (after update.mjs; reads data/latest.json for the station names and places)
 //      node scripts/accuracy.mjs silam|geos   the same for a second model's chain (developer page): its forecast logs
 //      (data/history/<model>/), the same measurements, its page file data/<model>/latest.json; writes data/<model>/accuracy.json
@@ -75,7 +80,7 @@ export function scoreDays(rows, obs, tEnd, isMonitor = () => true, out = new Map
     const mon = r.monitor === '0' ? false : r.monitor === '1' ? true : isMonitor(r.station_id); if (mon !== want) continue;
     const tv = Date.parse(r.valid_utc); if (!(tv > t0 && tv <= tEnd)) continue;
     const key = `${r.station_id}|${L}|${r.valid_utc.slice(0, 13)}`; if (seen.has(key)) continue; seen.add(key);
-    const f24 = first(r.blend24ML, r.blend24A, r.blend24); if (f24 == null) continue;
+    const f24 = first(r.blend24Pub, r.blend24ML, r.blend24A, r.blend24); if (f24 == null) continue;
     let su = 0, n = 0; for (let q = 0; q < 24; q++) { const v = obs.get(`${r.station_id}|${k13(tv - q * H)}`); if (v != null) { su += v; n++; } }
     if (n >= ACC.minHours24) addPair(getSt(out, r.station_id)[k], f24, su / n);
   }
@@ -89,9 +94,9 @@ export function scoreRows(rows, obs, tEnd, isMonitor = () => true, out = new Map
     const tv = Date.parse(r.valid_utc); if (!(tv > t0 && tv <= tEnd)) continue;
     const key = `${r.station_id}|${L}|${r.valid_utc.slice(0, 13)}`; if (seen.has(key)) continue; seen.add(key);
     const get = () => getSt(out, r.station_id);
-    const o = obs.get(`${r.station_id}|${r.valid_utc.slice(0, 13)}`), f = first(r.correctedML, r.correctedA, r.corrected);
+    const o = obs.get(`${r.station_id}|${r.valid_utc.slice(0, 13)}`), f = first(r.correctedPub, r.correctedML, r.correctedA, r.corrected);
     if (hz && o != null && f != null) addPair(get()[hz], f, o);
-    if (dz) { const f24 = first(r.blend24ML, r.blend24A, r.blend24); let su = 0, n = 0;
+    if (dz) { const f24 = first(r.blend24Pub, r.blend24ML, r.blend24A, r.blend24); let su = 0, n = 0;
       for (let q = 0; q < 24; q++) { const v = obs.get(`${r.station_id}|${k13(tv - q * H)}`); if (v != null) { su += v; n++; } }
       if (f24 != null && n >= ACC.minHours24) addPair(get()[dz], f24, su / n); }
   }

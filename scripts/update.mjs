@@ -1015,12 +1015,14 @@ async function main() {
   // shadow archive of the candidate sources (CFG.firmsShadow), same day and hour rule; one request a day, CAMS run only
   if (!SIL) try { const dU = new Date(now - 24 * HOUR).toISOString().slice(0, 10), hf = path.join(DATA, 'history', dU.slice(0, 7), `hotm-${dU.replace(/-/g, '')}.csv`);
     const key = (process.env.FIRMS_MAP_KEY || '').trim();
-    if (key && CFG.firmsShadow.length && new Date(now).getUTCHours() >= 8 && await fs.access(hf).then(() => false, () => true)) {
-      const rowsM = [];
+    // state.hotmAsked: the day already asked with a readable reply. A day without detections writes no file, and the request was then
+    // repeated every hour until midnight (16 a day on 5 and 6 Dec 2026, when FIRMS had almost no MODIS detections left for the area)
+    if (key && CFG.firmsShadow.length && state.hotmAsked !== dU && new Date(now).getUTCHours() >= 8 && await fs.access(hf).then(() => false, () => true)) {
+      const rowsM = []; let asked = true;
       for (const src of CFG.firmsShadow) {
         const txt = await (await get(`https://firms.modaps.eosdis.nasa.gov/api/area/csv/${key}/${src}/${CFG.bbox.join(',')}/${CFG.firmsDays}`, {}, 3, 10000, 20e3)).text();
         const lines = txt.trim().split('\n'), head = lines[0].split(','), ix = k => head.indexOf(k);
-        if (!head.includes('latitude')) { log(`FIRMS shadow ${src}: unexpected reply: ${txt.slice(0, 120).replace(/\s+/g, ' ')}`); continue; }
+        if (!head.includes('latitude')) { log(`FIRMS shadow ${src}: unexpected reply: ${txt.slice(0, 120).replace(/\s+/g, ' ')}`); asked = false; continue; }
         let n = 0;
         for (const l of lines.slice(1)) { const v = l.split(','), tm = String(v[ix('acq_time')]).padStart(4, '0'), d = v[ix('acq_date')];
           if (d !== dU) continue; n++;
@@ -1028,7 +1030,8 @@ async function main() {
             v[ix('confidence')] ?? '', `${src.split('_')[0]}${ix('satellite') >= 0 ? '-' + v[ix('satellite')] : ''}`, ix('daynight') >= 0 ? v[ix('daynight')] : '']); }
         log(`FIRMS shadow ${src}: ${lines.length - 1} in ${CFG.firmsDays} d, ${n} on ${dU}`);
       }
-      if (rowsM.length) { await appendCSV(hf, 'time_utc,lat,lon,frp_mw,conf,sat,daynight', rowsM); log(`shadow hotspot archive ${path.basename(hf)}: ${rowsM.length} detections`); } } }
+      if (rowsM.length) { await appendCSV(hf, 'time_utc,lat,lon,frp_mw,conf,sat,daynight', rowsM); log(`shadow hotspot archive ${path.basename(hf)}: ${rowsM.length} detections`); }
+      if (asked) state.hotmAsked = dU; } }
   catch (e) { log(`shadow hotspot archive failed: ${e.message}`); }
 
   // 3d. fire-emission data assimilation (scripts/assim.mjs): the last ~48 h of measurements correct the emissions of each fire
@@ -1459,12 +1462,12 @@ async function main() {
   // 7. outputs
   // climatology blend (CFG.climBlend): applied to the published copy of the monitors' series only; outStations itself (the logs,
   // the fit and the daily checks read it below) keeps the forecast before the blend. No effect while every weight is zero.
-  let pubStations = outStations;
+  let pubStations = outStations; const pubOf = new Map();   // pubOf: id -> the blended series, for the forecast log's correctedPub / blend24Pub
   { const cTab = CFG.climBlend[MODEL];
     if (climActive(cTab)) { let nSt = 0, nH = 0;
       pubStations = outStations.map(o => { if (!o.monitor || o.avg24) return o; const k = o.corrM ? 'M' : o.corrA ? 'A' : '';
         const r = climBlendSeries(o['corr' + k], o['fc24' + k], hours, jNow, cTab, t => climFeatures(String(o.id), t)[0]); if (!r) return o;
-        nSt++; nH += r.n; return { ...o, ['corr' + k]: r.corr, ...(r.fc24 ? { ['fc24' + k]: r.fc24 } : {}) }; });
+        nSt++; nH += r.n; pubOf.set(o.id, { corr: r.corr, fc24: r.fc24 || o['fc24' + k] }); return { ...o, ['corr' + k]: r.corr, ...(r.fc24 ? { ['fc24' + k]: r.fc24 } : {}) }; });
       log(`climatology blend: ${nSt} monitors, ${nH} forecast hours pulled toward the station climatology (weights ${JSON.stringify(cTab)})`); } }
   const pageOut = {
     generated: now, camsIssued: C.at, bbox: CFG.bbox, runlog: RUNLOG,
@@ -1539,12 +1542,17 @@ async function main() {
       s.fc24 ? m24(s.raw, j) : '', s.fc24 ? m24(s.corr, j) : '', s.fc24?.[j] != null ? s.fc24[j] : '', s.avg24 ? '24' : 'h',
       s.corrA?.[j] ?? '', s.fc24A?.[j] != null ? s.fc24A[j] : '', s.corrM?.[j] ?? '', s.fc24M?.[j] != null ? s.fc24M[j] : '',
       ...(() => { const i = stIndex.get(s.id), f = feats(stations[i], i, j); return FEAT_COLS.map(k => f[k] === '' || f[k] == null ? '' : (typeof f[k] === 'number' ? +f[k].toFixed(3) : f[k])); })(), s.monitor ? 1 : 0,
-      corr1Of.get(s.id)?.[j] ?? '', corr2Of.get(s.id)?.[j] ?? '', preOf.get(s.id)?.[j] ?? '', ncOf.get(s.id)?.[j] ?? '', corrAWOf.get(s.id)?.[j] ?? '', preDSOf.get(s.id)?.[j] ?? '']); }   // the live correction and the candidate v2, whichever is published (correctedML); the series without / with the nowcast
+      corr1Of.get(s.id)?.[j] ?? '', corr2Of.get(s.id)?.[j] ?? '', preOf.get(s.id)?.[j] ?? '', ncOf.get(s.id)?.[j] ?? '', corrAWOf.get(s.id)?.[j] ?? '', preDSOf.get(s.id)?.[j] ?? '',
+      // what the page shows where the climatology blend changed the series (7 Dec 2026): the columns before these keep the forecast
+      // before the blend (the fits, the learning and the gates read those); the scores of the published forecast (accuracy.mjs,
+      // perf.mjs, warnscore.mjs) read these first. Empty for a station the blend does not touch.
+      pubOf.get(s.id)?.corr?.[j] ?? '', pubOf.get(s.id)?.fc24?.[j] ?? '']); }   // the live correction and the candidate v2, whichever is published (correctedML); the series without / with the nowcast
   const fcstFile = path.join(hdir, `fcst-${stamp}.csv`);   // one file per issue hour: a second run in the same hour must not double-count it
-  if (logSlot && await fs.access(fcstFile).then(() => false, () => true)) await appendCSV(fcstFile, 'issued_utc,valid_utc,station_id,lead_h,cams_raw,corrected,cams24,corr24,blend24,obs_basis,correctedA,blend24A,correctedML,blend24ML,' + FEAT_COLS.join(',') + ',monitor,correctedML1,correctedML2,correctedPre,correctedNC,correctedAW,correctedPreDS', fRows);
+  if (logSlot && await fs.access(fcstFile).then(() => false, () => true)) await appendCSV(fcstFile, 'issued_utc,valid_utc,station_id,lead_h,cams_raw,corrected,cams24,corr24,blend24,obs_basis,correctedA,blend24A,correctedML,blend24ML,' + FEAT_COLS.join(',') + ',monitor,correctedML1,correctedML2,correctedPre,correctedNC,correctedAW,correctedPreDS,correctedPub,blend24Pub', fRows);
   else if (logSlot) log(`forecast log for ${stamp} already written this hour`);
-  // long-lead forecasts beside the station climatology, to fit CFG.climBlend (scripts/fit_clim_blend.mjs): the published hourly
-  // forecast F and the climatological mean and 90th percentile of the station for the valid month and hour; every 3 h
+  // long-lead forecasts beside the station climatology, to fit CFG.climBlend (scripts/fit_clim_blend.mjs): the hourly forecast F
+  // before the climatology blend (outStations, not the published copy: the fit must not learn from its own output) and the
+  // climatological mean and 90th percentile of the station for the valid month and hour; every 3 h
   if (newRun && new Date(now).getUTCHours() % 3 === 0) {
     const cRows = [];
     for (const s of outStations) { if (!s.monitor || s.avg24) continue;

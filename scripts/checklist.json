@@ -212,12 +212,34 @@
   },
   {
    "id": "fires",
-   "what": "FIRMS hotspots and land cover",
+   "what": "FIRMS hotspots and land cover; the daily hotspot archive (hot-*.csv, yesterday, written after 08 UTC)",
    "code": [
     "scripts/landcover.mjs"
    ],
    "step": "Fetch data, correct forecast, write JSON",
    "runlog": "^FIRMS VIIRS_NOAA2[01]_NRT: \\d+",
+   "stepId": "cams",
+   "hist": [
+    {
+     "f": "{YM}/hot-{YMD}.csv",
+     "h": 40
+    }
+   ]
+  },
+  {
+   "id": "firms-shadow",
+   "what": "shadow archive of the candidate hotspot source (MODIS_NRT, hotm-*.csv: one request a day after 08 UTC, CAMS run; logged only)",
+   "code": [
+    "scripts/update.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "hist": [
+    {
+     "f": "{YM}/hotm-{YMD}.csv",
+     "h": 40
+    }
+   ],
+   "known": "FIRMS MODIS_NRT has almost no detections for the area since 4 Dec 2026 (6 on 4 Dec, none on 5 and 6 Dec); a day without detections writes no file",
    "stepId": "cams"
   },
   {
@@ -296,7 +318,7 @@
   },
   {
    "id": "climfc",
-   "what": "long-lead log of the published forecast beside the station climatology (every 3 h; read by fit_clim_blend.mjs and the long-lead test)",
+   "what": "long-lead log of the forecast before the climatology blend beside the station climatology (every 3 h; read by fit_clim_blend.mjs and the long-lead test)",
    "code": [
     "scripts/update.mjs"
    ],

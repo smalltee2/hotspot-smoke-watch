@@ -1,5 +1,5 @@
 // Fit of CFG.climBlend (scripts/update.mjs): how much the long-lead PM2.5 forecast should be pulled toward the station
-// climatology, by lead, for one model. Reads the climfc-*.csv logs (published forecast F and climatological mean C at the hourly
+// climatology, by lead, for one model. Reads the climfc-*.csv logs (forecast F before the climatology blend and climatological mean C at the hourly
 // reference monitors) and the measured hourly values (without the instrument spikes the pipeline drops), and for each lead tries w = 0, 0.05, …, 1 on
 //   ln(B+1) = (1−w)·ln(F+1) + w·ln(C+1)
 // A lead keeps w > 0 only when that w lowers the RMSE AND catches at least as many hours above 37.5 µg/m³ as w = 0 AND has no larger

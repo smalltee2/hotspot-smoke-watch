@@ -126,3 +126,13 @@ test('IQAir comparison: a reference monitor is preferred to a nearer low-cost se
   assert.equal(scoreIqair(iq, fc2, pts2.filter(p => p.id !== 'mon'), t - 7 * 864e5, t)[0].station, 'lc');
   assert.equal(scoreIqair(iq, fc2, pts2.filter(p => p.id === 'silent'), t - 7 * 864e5, t)[0].station, 'silent');   // nothing else within reach
 });
+test('the series after the climatology blend (correctedPub / blend24Pub) is scored where the log has it', () => {
+  const H = 3600e3, tEnd = Date.parse('2026-12-07T05:00Z'), iso = t => new Date(t).toISOString().slice(0, 16) + 'Z', obs = new Map();
+  for (let q = 0; q < 24; q++) obs.set(`a|${new Date(tEnd - q * H).toISOString().slice(0, 13)}`, 40);
+  const row = (id, pub, pub24) => ({ station_id: id, lead_h: '48', valid_utc: iso(tEnd), obs_basis: 'h', monitor: '1', correctedML: '20', blend24ML: '20', correctedPub: pub, blend24Pub: pub24 });
+  const m = scoreRows([row('a', '41', '39')], obs, tEnd), a = m.get('a');
+  assert.equal(a.d2[7], 1); assert.equal(a.y2[4], 1); assert.equal(a.y2[1], 1);     // 41 vs 40 caught; 39 vs 40: same band, error 1
+  for (let q = 0; q < 24; q++) obs.set(`b|${new Date(tEnd - q * H).toISOString().slice(0, 13)}`, 40);
+  const b = scoreRows([row('b', '', '')], obs, tEnd).get('b');                       // rows before 7 Dec 2026: empty columns
+  assert.equal(b.d2[7], 0); assert.equal(b.y2[1], 20);
+});

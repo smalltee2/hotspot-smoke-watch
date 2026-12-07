@@ -98,7 +98,7 @@ async function main() {
       if (o1 == null && o24 == null) continue;
       const pI1 = obs.get(`${id}|${r.issued_utc.slice(0, 13)}`), pI24 = basis === '24' ? pI1 : obs24(id, ti), l1 = num(r.obs_last), l24 = num(r.obs24_last);
       const pers1 = l1 != null || l24 != null ? l1 : pI1, pers24 = l1 != null || l24 != null ? (basis === 'h' ? l24 : (l24 ?? l1)) : (basis === 'h' ? pI24 : (pI24 ?? pI1));
-      const sys24 = first(r.blend24ML, r.blend24A, r.blend24), sys1 = first(r.correctedML, r.correctedA, r.corrected);
+      const sys24 = first(r.blend24Pub, r.blend24ML, r.blend24A, r.blend24), sys1 = first(r.correctedPub, r.correctedML, r.correctedA, r.corrected);   // *Pub: after the climatology blend, where it changed the series (logged from 7 Dec 2026)
       const F24 = { cams: num(r.cams24), kalman: num(r.corr24), blend: num(r.blend24), system: sys24, persistence: pers24 };
       PM.pair(day, L, g, '24h', F24, o24, id);
       if (o24 != null && Object.values(F24).every(v => v != null)) {   // add-on effects on the rows where they exist

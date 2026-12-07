@@ -581,7 +581,7 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
 :root{--bellmask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 1.6a1.6 1.6 0 0 1 1.6 1.6v.6a6.6 6.6 0 0 1 5 6.4v4.3l1.9 2.7a.9.9 0 0 1-.7 1.4H4.2a.9.9 0 0 1-.7-1.4l1.9-2.7v-4.3a6.6 6.6 0 0 1 5-6.4v-.6A1.6 1.6 0 0 1 12 1.6zM11 7.2h2l-.3 5.6h-1.4zM12 13.8a1.15 1.15 0 1 0 0 2.3a1.15 1.15 0 1 0 0-2.3zM9.6 19.9h4.8a2.4 2.4 0 0 1-4.8 0z'/%3E%3C/svg%3E")}
 .wbell{display:inline-block;width:1em;height:1em;margin-left:.3em;vertical-align:-.12em;background:#c62828;-webkit-mask:var(--bellmask) center/contain no-repeat;mask:var(--bellmask) center/contain no-repeat;transform-origin:50% 8%;animation:bellring 3s ease-in-out infinite}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .wbell{background:#ff6b6b}}:root[data-theme="dark"] .wbell{background:#ff6b6b}@media (prefers-reduced-motion: reduce){.wbell{animation:none}}.wbell-w{display:inline-flex;align-items:center;justify-content:center;margin-left:.3em;vertical-align:-.12em}.wbell-w .wbell{margin:0;vertical-align:0}.wbell-w.part .wbell{background:#e8590c}.wbell-w.watch .wbell{background:#d4a106;animation:none}.watchh{margin:10px 0 2px;font-size:.85rem}.wbell-w.meas{background:#c62828;border-radius:50%;width:1.3em;height:1.3em;vertical-align:-.25em}.wbell-w.meas .wbell{background:#fff;width:.85em;height:.85em}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .wbell-w.part .wbell{background:#ffa94d}:root:not([data-theme="light"]) .wbell-w.meas .wbell{background:#fff}}:root[data-theme="dark"] .wbell-w.part .wbell{background:#ffa94d}:root[data-theme="dark"] .wbell-w.meas .wbell{background:#fff}.plrow .pcol{flex:1;min-width:0}.plrow .pcol .pn{width:100%}.wbell-note .wbell-w{margin-left:0}.wwhy{font-size:.78rem;color:var(--muted);margin-top:2px;line-height:1.35}.wwhy-go{font:inherit;font-weight:600;color:inherit;background:none;border:0;padding:0;text-decoration:underline dotted;cursor:pointer}.wbell-note{color:#c62828}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .wbell-note{color:#ff6b6b}}:root[data-theme="dark"] .wbell-note{color:#ff6b6b}
 .leaflet-tooltip.dlabel,.leaflet-tooltip.slabel{background:none !important;border:0 !important;box-shadow:none !important;color:var(--muted) !important;padding:0 !important;text-shadow:0 0 3px var(--land,#fff),0 0 3px var(--land,#fff),0 0 2px var(--land,#fff) !important}.leaflet-tooltip.dlabel{font:700 13px/1.15 var(--font-body,system-ui) !important;color:var(--fg) !important}.leaflet-tooltip.slabel{font:500 11.5px/1.15 var(--font-body,system-ui) !important;opacity:1 !important}.leaflet-tooltip.dlabel::before,.leaflet-tooltip.slabel::before{display:none}
-.savepop{max-height:calc(100dvh - 240px);overflow:auto;overscroll-behavior:contain}.savepop .saverange{display:grid;gap:6px;margin:4px 0 6px 22px}.savepop .saverange label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.8rem}.savepop .saverange input[type=date]{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
+.savepop{max-height:calc(100dvh - 240px);overflow:auto;overscroll-behavior:contain}.savepop .saverange{display:grid;gap:6px;margin:4px 0 6px 22px}.savepop .saverange label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.8rem}.savepop .saverange input[type=date],.savepop .saverange select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
 
 /* map pop-ups (owner, 28 Nov 2026): my location and the warnings open over the map from the header strip, slightly see-through,
    with a close button at the top right; they left the side panel */
@@ -3356,6 +3356,23 @@ async function saveMapImage(kind,btn){
         nasa:T('NASA satellite image (VIIRS true colour)','ภาพดาวเทียม NASA (VIIRS สีจริง)')}[shownMode!=='total'?shownMode:'']||pmWhat; pmTitle=shownMode==='total'||shownMode==='fine'||shownMode==='silam';
       sub=(t>Date.now()?T('Forecast for ','พยากรณ์ ณ '):T('Map for ','แผนที่ ณ '))+dl(t)+T(' (Thai time)',' น. (เวลาไทย)');
       stamp=new Date(t+7*HR).toISOString().slice(0,13).replace(/[-T:]/g,'');
+    } else if(kind==='f'){
+      // the daily mean of one Thai day of the forecast (owner, 7 Dec 2026): the hourly PM2.5 the map shows (hourField: model, fire
+      // increment, map correction, ML), averaged over the hours of that day as the day cards do (hours ending 01:00–24:00 Thai
+      // time, a cell needs >= 18 of them), so the picture is the day's mean the page itself forecasts
+      const day=S.saveFcDay; if(!day) throw new Error(T('choose a day.','กรุณาเลือกวัน'));
+      const idx=P.data.hours.map((h,k)=>bkkDay(h-HR)===day?k:-1).filter(k=>k>=0);
+      if(idx.length<18) throw new Error(T(`the forecast has only ${idx.length} hours of ${day}.`,`พยากรณ์มีข้อมูลวันที่ ${day} เพียง ${idx.length} ชั่วโมง`));
+      cell=(e-w)*(n-so)>40?0.05:0.025; fx=Math.ceil((e-w)/cell); fy=Math.ceil((n-so)/cell);
+      btn.textContent=T(`Averaging ${idx.length} hours…`,`กำลังเฉลี่ย ${idx.length} ชั่วโมง…`); await new Promise(r=>setTimeout(r,30));
+      F=new Float32Array(fx*fy); const cnt=new Uint8Array(fx*fy);
+      for(const k of idx){ const Fk=hourField(k,so,w,fx,fy,cell,false); for(let q=0;q<F.length;q++){ const v=Fk[q]; if(v===v){ F[q]+=v; cnt[q]++; } } }
+      for(let q=0;q<F.length;q++) F[q]=cnt[q]>=18?F[q]/cnt[q]:NaN;
+      const ahead=Math.round((Date.parse(day)-Date.parse(bkkDay(P.data.generated)))/864e5);   // counted from the day the forecast was issued
+      const dLong=new Date(day+'T12:00:00+07:00').toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Bangkok'});
+      pmTitle=true; title=T('PM2.5 concentration forecast, daily mean (µg/m³)','พยากรณ์ความเข้มข้น PM2.5 เฉลี่ยรายวัน (µg/m³)');
+      sub=dLong+T(' (00:00–24:00 Thai time)',' (00:00–24:00 น.)')+' · '+(ahead<=0?T('today','วันนี้'):ahead===1?T('tomorrow','พรุ่งนี้'):T(`${ahead} days ahead`,`ล่วงหน้า ${ahead} วัน`));
+      stamp=day.replace(/-/g,'');
     } else {
       // a range of Thai days chosen on the calendar (owner, 27 Nov 2026): the mean of the published day maps (data/pm-days from
       // scripts/pmmean.mjs: each complete day's mean of the hourly analysis), averaged cell by cell over the days that have a value
@@ -3682,7 +3699,7 @@ async function saveMapImage(kind,btn){
     g.font=font(400,13); g.fillStyle='#6b7571';
     g.fillText('© Copernicus CAMS, ECMWF, '+T('PCD (Air4Thai)','กรมควบคุมมลพิษ')+', OpenAQ, NASA FIRMS'+credits.map(c=>', '+c).join('')+', World Bank',pad,Hh-24,W-2*pad);
     // the file name says what the picture shows, as the title does (owner, 6 Dec 2026): concentration or AQI (Thai / US), hourly or a mean
-    const pmFile=kind!=='h'?'PM25-concentration_mean':({ug:'PM25-concentration_hourly',ug24:'PM25-concentration_24h-mean',th:'AQI-Thai_24h-mean',thH:'AQI-Thai_hourly',us:'AQI-US_24h-mean',usH:'AQI-US_hourly'})[unitMode()]||'PM25_hourly';
+    const pmFile=kind==='f'?'PM25-concentration_daily-forecast':kind!=='h'?'PM25-concentration_mean':({ug:'PM25-concentration_hourly',ug24:'PM25-concentration_24h-mean',th:'AQI-Thai_24h-mean',thH:'AQI-Thai_hourly',us:'AQI-US_24h-mean',usH:'AQI-US_hourly'})[unitMode()]||'PM25_hourly';
     const name=`SEA-HAF_${{rain:'rain_hourly',temp:'temperature_hourly',vent:'ventilation_hourly',fire:'PM25-fire_hourly',silam:'SILAM_'+pmFile,unc:'uncertainty_hourly',nasa:'NASA-truecolour'}[kind==='h'?shownMode:'']||pmFile}${RS?'_'+(provKey()?provKey().replace(/\s+/g,'-'):regSub()||$('region').value):''}${stamp?'_'+stamp:''}.png`;
     await new Promise(res=>cv.toBlob(bl=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(bl); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},1000); res(); },'image/png'));
   }catch(err){ alert(T('Could not make the image: ','สร้างภาพไม่ได้: ')+err.message); }
@@ -3693,15 +3710,16 @@ async function saveMapImage(kind,btn){
     const dl=(en,th)=>`<span data-en="${en.replace(/"/g,'&quot;')}" data-th="${th.replace(/"/g,'&quot;')}">${T(en,th)}</span>`;   // both languages: a language switch relabels the panel (applyStaticLang)
     d.innerHTML=`<div class="leaflet-bar"><a role="button" href="#"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></a></div>`+
       `<div class="savepop" hidden><b>${dl('Save the map as an image','บันทึกแผนที่เป็นรูปภาพ')}</b>`+
-      [['h',dl('Hourly (the hour on the time bar)','รายชั่วโมง (เวลาบนแถบเวลา)')],['r',dl('Mean over days I choose (calendar)','ค่าเฉลี่ยตามช่วงวันที่เลือก (ปฏิทิน)')]]
+      [['h',dl('Hourly (the hour on the time bar)','รายชั่วโมง (เวลาบนแถบเวลา)')],['f',dl('Daily mean of a forecast day','ค่าเฉลี่ยรายวันของวันที่พยากรณ์ล่วงหน้า')],['r',dl('Mean over past days I choose (calendar)','ค่าเฉลี่ยตามช่วงวันที่ผ่านมาที่เลือก (ปฏิทิน)')]]
         .map(([k,l],j)=>`<label><input type="radio" name="saveKind" value="${k}"${j?'':' checked'}> ${l}</label>`).join('')+
-      `<div class="saverange" hidden><label>${dl('From','ตั้งแต่วันที่')} <input type="date" class="sr-from"></label><label>${dl('To','ถึงวันที่')} <input type="date" class="sr-to"></label>`+
+      `<div class="saverange sr-fc" hidden><label>${dl('Day','วันที่')} <select class="sr-fday"></select></label></div>`+
+      `<div class="saverange sr-past" hidden><label>${dl('From','ตั้งแต่วันที่')} <input type="date" class="sr-from"></label><label>${dl('To','ถึงวันที่')} <input type="date" class="sr-to"></label>`+
       `<div class="note sr-days" style="font-size:.7rem"></div></div>`+
       `<div class="note" style="font-size:.7rem">${dl('Area: as set in "Area shown" (the whole map, Thailand, a region or a province). Logo, title, time and legend are added. The hourly image shows the data layer chosen and everything switched on under "Show on map" ('+(PUBLIC?'wind as arrows, stations, hotspots, accuracy badges, warning marks, names':'wind as arrows, radar, contours, stations, hotspots, accuracy badges, warning marks, names')+').','พื้นที่: ตามที่ตั้งไว้ใน "พื้นที่แสดงผล" (ทั้งแผนที่ ประเทศไทย ภาค หรือจังหวัด) มีโลโก้ ชื่อ วันเวลา และคำอธิบายสีในภาพ ภาพรายชั่วโมงมีชั้นข้อมูลที่เลือกและทุกอย่างที่เปิดไว้ใน "แสดงบนแผนที่" ('+(PUBLIC?'ลมแสดงเป็นลูกศร สถานี จุดความร้อน ป้ายความแม่นยำ จุดเตือน ชื่อ':'ลมแสดงเป็นลูกศร เรดาร์ เส้นแบ่งระดับ สถานี จุดความร้อน ป้ายความแม่นยำ จุดเตือน ชื่อ')+')')}</div><button type="button" data-en="Save PNG" data-th="บันทึก PNG">${T('Save PNG','บันทึก PNG')}</button></div>`;
     (S.saveRelabel=()=>{ const a=d.querySelector('a'), t=T('Save the map as an image','บันทึกแผนที่เป็นรูปภาพ'); a.title=t; a.setAttribute('aria-label',t); })();
     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
     const pop=d.querySelector('.savepop');
-    const rg=d.querySelector('.saverange'), iF=d.querySelector('.sr-from'), iT=d.querySelector('.sr-to'), note=d.querySelector('.sr-days');
+    const rg=d.querySelector('.sr-past'), rf=d.querySelector('.sr-fc'), sF=d.querySelector('.sr-fday'), iF=d.querySelector('.sr-from'), iT=d.querySelector('.sr-to'), note=d.querySelector('.sr-days');
     const fmtD=x=>new Date(x+'T12:00:00+07:00').toLocaleDateString(LOC(),{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Bangkok'});
     // the calendar: only the stored days can be chosen (min / max); the default is the last 7 stored days
     const fillRange=async()=>{ const IX=await loadPmDays(), ds=(IX.days||[]).map(x=>x.day);
@@ -3711,7 +3729,15 @@ async function saveMapImage(kind,btn){
       const upd=()=>{ if(iF.value>iT.value) iT.value=iF.value; const n=ds.filter(x=>x>=iF.value&&x<=iT.value).length, want=Math.round((Date.parse(iT.value)-Date.parse(iF.value))/864e5)+1;
         S.saveRange={from:iF.value,to:iT.value}; note.textContent=T(`Stored days: ${fmtD(lo)} – ${fmtD(hi)}. Chosen: ${want} day(s), ${n} with data.`,`มีข้อมูลวันที่ ${fmtD(lo)} – ${fmtD(hi)} · เลือก ${want} วัน มีข้อมูล ${n} วัน`); };
       iF.onchange=iT.onchange=upd; upd(); };
-    for(const r_ of d.querySelectorAll('input[name=saveKind]')) r_.addEventListener('change',()=>{ rg.hidden=d.querySelector('input[name=saveKind]:checked').value!=='r'; if(!rg.hidden) fillRange(); });
+    // the forecast days: every Thai day with >= 18 hours in the loaded forecast, today first
+    const fillFc=()=>{ const H_=P.data?.hours||[], c=new Map(); for(const h of H_){ const k=bkkDay(h-HR); c.set(k,(c.get(k)||0)+1); }
+      const today=bkkDay(Date.now()), iss=bkkDay(P.data?.generated||Date.now()), ds=[...c].filter(([k,m])=>k>=today&&m>=18).map(([k])=>k), keep=S.saveFcDay;
+      sF.innerHTML=ds.map((k,j)=>{ const a=Math.round((Date.parse(k)-Date.parse(iss))/864e5); return `<option value="${k}">${fmtD(k)} · ${a===0?T('today','วันนี้'):a===1?T('tomorrow','พรุ่งนี้'):T(`+${a} days`,`ล่วงหน้า ${a} วัน`)}</option>`; }).join('');
+      if(!ds.length) sF.innerHTML=`<option value="">${T('No forecast loaded yet','ยังไม่มีข้อมูลพยากรณ์')}</option>`;
+      sF.value=ds.includes(keep)?keep:(ds[0]||''); S.saveFcDay=sF.value||null; };
+    sF.onchange=()=>{ S.saveFcDay=sF.value||null; };
+    for(const r_ of d.querySelectorAll('input[name=saveKind]')) r_.addEventListener('change',()=>{ const k=d.querySelector('input[name=saveKind]:checked').value;
+      rg.hidden=k!=='r'; rf.hidden=k!=='f'; if(!rg.hidden) fillRange(); if(!rf.hidden) fillFc(); });
     d.querySelector('a').addEventListener('click',ev=>{ ev.preventDefault(); pop.hidden=!pop.hidden; });
     d.querySelector('.savepop button').addEventListener('click',ev=>saveMapImage(d.querySelector('input[name=saveKind]:checked').value,ev.currentTarget));
     return d; }});

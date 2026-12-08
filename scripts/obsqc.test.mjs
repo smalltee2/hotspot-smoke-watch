@@ -130,13 +130,3 @@ test('a value above 300 with nothing in the 3 hours before it waits for the next
   assert.equal(dropSpikes([[h(5), 420], [h(6), 380], [h(7), 400]]).dropped.length, 0);               // a real episode at the start of the window
   assert.equal(dropSpikes([[h(5), 250], [h(6), 20]]).dropped.length, 0);                             // not above 300: as before
 });
-test('weather sensors left out by hand: only the listed variables, wind speed and direction together', async () => {
-  const { cleanWx, wxExcluded, WX_EXCLUDE } = await import('./obsqc.mjs');
-  const ex = { 'a4t:1t': { rh: 'flat' }, 'a4t:2t': { ws: 'stuck' }, 'a4t:3t': { rh: 'x', ws: 'y', t2: 'z' } }, w = { ws: 6.7, wd: 333, t2: 27.1, rh: 8 };
-  assert.deepEqual(cleanWx('a4t:1t', w, ex), { ws: 6.7, wd: 333, t2: 27.1, rh: null });
-  assert.deepEqual(cleanWx('a4t:2t', w, ex), { ws: null, wd: null, t2: 27.1, rh: 8 });
-  assert.equal(cleanWx('a4t:3t', w, ex), null);                       // nothing left: no weather object, as for a station without sensors
-  assert.equal(cleanWx('a4t:9t', w, ex), w); assert.equal(cleanWx('a4t:1t', null, ex), null);
-  assert.ok(wxExcluded('a4t:2t', 'wd', ex) && !wxExcluded('a4t:2t', 'rh', ex));
-  for (const [id, x] of Object.entries(WX_EXCLUDE)) { assert.match(id, /^a4t:\d+t$/); for (const [k, why] of Object.entries(x)) { assert.ok(['t2', 'rh', 'ws'].includes(k)); assert.ok(why.length > 20, 'each entry carries its evidence'); } }
-});

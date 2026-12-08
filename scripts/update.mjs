@@ -23,7 +23,7 @@ import { updateRadar, scoreRadar, mergeRadarIntoMet, nowcast as radarNowcast, we
 import { updateGsmap, mergeIntoMet, webRain, GSCFG } from './gsmap.mjs';
 import { fetchGauges, scoreGauges, gsmapAt, rainFactor } from './thaiwater.mjs';
 import { updatePardig, obsRain } from './pardig.mjs';
-import { dropSpikes, isSpike, latestCheck, resetAfterSpikes, neighbourSpikes, stuckNow, STUCK, SPIKE } from './obsqc.mjs';
+import { dropSpikes, isSpike, latestCheck, resetAfterSpikes, neighbourSpikes, stuckNow, STUCK, SPIKE, cleanWx, WX_EXCLUDE } from './obsqc.mjs';
 import { ENG2, ML2, NAMES2, loadObsHourly, rows2From, predict2, pmHighCheck, setClimatology, climFeatures } from './ml2.mjs';
 import { climActive, climBlendSeries } from './climblend.mjs';
 import { loadSilam, seriesAt } from './silam.mjs';
@@ -354,7 +354,7 @@ async function a4tHourly(codes, d0, d1) {
         if (!(isFinite(v) && v >= 0 && v < 1500 && isFinite(t) && t <= now + HOUR)) continue;
         const ws = num(d.WS), wd = num(d.WD), t2 = num(d.TEMP), rh = num(d.RH);
         const wsOK = isFinite(ws) && ws > 0 && ws < 40 && isFinite(wd) && wd >= 0 && wd <= 360, t2OK = isFinite(t2) && t2 > 5 && t2 < 50, rhOK = isFinite(rh) && rh >= 5 && rh <= 100;
-        const w = wsOK || t2OK || rhOK ? { ws: wsOK ? ws : null, wd: wsOK ? wd : null, t2: t2OK ? t2 : null, rh: rhOK ? rh : null } : null;
+        const w = cleanWx('a4t:' + st.stationID, wsOK || t2OK || rhOK ? { ws: wsOK ? ws : null, wd: wsOK ? wd : null, t2: t2OK ? t2 : null, rh: rhOK ? rh : null } : null);   // faulty sensors left out by hand (obsqc.mjs WX_EXCLUDE)
         rows.push([t, v, w]); }
       const qc = dropSpikes(rows.sort((a, b) => a[0] - b[0]));   // an instrument's isolated spike (scripts/obsqc.mjs)
       for (const r of qc.dropped) { (out.dropped ||= []).push(`${st.stationID} ${new Date(r[0]).toISOString().slice(0, 13)}Z ${r[1]}`); (out.droppedAt ||= []).push({ id: 'a4t:' + st.stationID, t: r[0], v: r[1] }); }
@@ -581,7 +581,7 @@ async function main() {
       // latest measured weather per station (for the ML features "observed weather at issue time")
       state.obsWx ||= {}; let nWx = 0;
       for (const s of a4tSt) { const rows = (a4tH.get(s.id) || []).filter(r => r[2]); const last = rows[rows.length - 1]; if (last && now - last[0] < 6 * HOUR) { state.obsWx[s.id] = { t: last[0], ...last[2] }; nWx++; } else delete state.obsWx[s.id]; }
-      log(`Air4Thai measured weather: ${nWx} stations with a value in the last 6 h`);
+      log(`Air4Thai measured weather: ${nWx} stations with a value in the last 6 h; left out by hand (WX_EXCLUDE): ${Object.entries(WX_EXCLUDE).map(([id, x]) => `${id} ${Object.keys(x).join('+')}`).join(', ') || 'none'}`);
     } catch (e) { log(`Air4Thai hourly unavailable: ${e.message}`); }
   }
   // IQAir real-time AQI at Thai and neighbouring cities (page layer "compared with IQAir"): CAMS run only, 9 cities each hour in

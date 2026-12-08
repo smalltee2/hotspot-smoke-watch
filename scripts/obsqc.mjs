@@ -21,6 +21,28 @@ export const NSPIKE = { backH: 3, minBack: 2, rise: 40, ratio: 3, floor: 10,
 // hours before it (>= minN values) are at or below Z µg/m³ while the stations within R km (>= K of them) have a median of T or
 // more; without such neighbours, the same over isoM hours. A sensor found stuck stays so until it reports a value above Z again.
 export const STUCK = { M: 12, minN: 8, Z: 0.5, share: 0.9, R: 100, K: 2, T: 10, isoM: 48 };
+// Air4Thai weather sensors left out by hand, per variable (owner, 8 Dec 2026), each with the evidence (a4tw-*.csv of 3 Nov - 7 Dec
+// 2026 against the ECMWF value of the hour, lead 1 h, and the nearest stations): faults that read plausible-looking numbers, so the
+// range checks of the intake pass them. Not an automatic run test: the 53t and 69t faults are flat offsets, not identical values
+// (runs of 6 h or more cover 14 % and 75 % of their humidity hours and none of 69t's wind), while identical runs of a day or more
+// are also left by sound sensors (humidity 99-100 % at the southern stations, calm wind). 'ws' covers the wind direction too.
+// The variable is left out at intake (scripts/update.mjs: obsWx, the o_* columns, the weather archive, the page) and when the
+// weather ML reads the older archives (scripts/mlwx.mjs). Remove an entry once the sensor is repaired and agrees with ECMWF and its
+// neighbours again.
+export const WX_EXCLUDE = {
+  'a4t:53t': { rh: 'Chokchai Police Station, Bangkok: RH 24-37 % with no daily cycle every day since 3 Nov (sd 2.6 against ECMWF 13.3, r -0.67), 33 points below a4t:59t 6 km away' },
+  'a4t:69t': { rh: 'Meteorology Center, Phrae: RH 7-12 % every hour since 3 Nov (ECMWF 44-100, bias -70, r -0.45), 62 points below the nearest station',
+               ws: 'Meteorology Center, Phrae: wind 5.4-10 m/s every hour since 3 Nov, day and night (ECMWF 0-3.3, bias +6.0, r 0.07), 6.3 m/s above the nearest station' },
+  'a4t:19t': { ws: 'National Housing Authority Bangplee: wind 1.0 m/s from 0 deg in every one of its 154 hours since its first weather report on 1 Dec (ECMWF 0.2-2.9)' },
+};
+/** true when variable v ('t2', 'rh', 'ws', 'wd') of station id is left out by hand */
+export const wxExcluded = (id, v, ex = WX_EXCLUDE) => !!ex[String(id)]?.[v === 'wd' ? 'ws' : v];
+/** a measured-weather object {ws, wd, t2, rh} with the variables left out by hand set to null; null when nothing is left */
+export function cleanWx(id, w, ex = WX_EXCLUDE) {
+  if (!w || !ex[String(id)]) return w;
+  const o = { ...w }; for (const k of ['ws', 'wd', 't2', 'rh']) if (wxExcluded(id, k, ex)) o[k] = null;
+  return Object.values(o).some(v => v != null) ? o : null;
+}
 const kmApart = (a, b) => 111.32 * Math.hypot((a.lon - b.lon) * Math.cos((a.lat + b.lat) / 2 * Math.PI / 180), a.lat - b.lat);
 const median = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 

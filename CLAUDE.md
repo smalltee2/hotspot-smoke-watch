@@ -65,6 +65,13 @@ See `README.md` for the method and data sources.
   checks of the logs, fit and analysis scripts, docs, comments, page texts and layout, tests, workflow upkeep) is decided on
   scientific grounds and fixed directly (PR, merge, check the next run), then reported. Changes to the forecast or a correction
   (its weights, constants, inputs, the gates and thresholds that decide what is published) still go to the owner first.
+  - Act on abnormal findings (owner, 8 Dec 2026: "อนุมัติ พบสิ่งผิดปกติให้ตัดสินใจและแก้ได้เลย"): when a check finds something
+  abnormal (a faulty sensor or weather station, a broken or shifted input, a correction or weight that the logs show is now doing
+  harm), decide on scientific grounds and fix it directly (PR, merge, check the next run), then report the evidence and what was
+  done. The evidence must be checked numbers (the sensor against its neighbours, a backtest on the logs judged by high hours
+  caught, false-alarm share and RMSE), and "Test before changing a method" still applies: no change that the test shows makes
+  things worse or no better. Fitted weights still come only from their fit scripts (rules 4 and 5). New methods, new data sets
+  on the public page and switches between models are still proposed to the owner first.
 - `data/latest.json`, `data/met.json`, `data/state.json` are not committed: they are carried between runs in the Actions cache, and
   `latest.json` is published to Pages (the meteorology as its compact copy `met-web.json`; `state.json` is not published). Git keeps the per-run CSVs in
   `data/history/` and the static grids in `data/static/`.

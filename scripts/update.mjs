@@ -107,7 +107,15 @@ const CFG = {
   a4t: { list: 'https://air4thai.pcd.go.th/services/getNewAQI_JSON.php', hist: 'https://air4thai.pcd.go.th/webV2/history/api/data.php',
          dedupKm: 1.0, chunk: 40, retryH: 3, types: ['GROUND', 'BKK'] },   // BKK = Bangkok Metropolitan Administration network (not in the hourly history service: read from the
   // live feed, which gives the 24-h mean used for the AQI, so they are handled like the 24-h-mean stations); MOBILE units left out
-  stationListVer: 3,             // bump to force a rebuild of the station list on the next run
+  stationListVer: 4,             // bump to force a rebuild of the station list on the next run
+  // sensors left out of the station list by hand (owner, 8 Dec 2026), each with the evidence: faults the automatic checks
+  // (spike, neighbour, stuck-at-zero, low-cost QC) do not catch because they read plausible values most hours, so their station
+  // forecasts (Kalman, learning) followed the fault. Remove an id once the sensor is repaired and agrees with its neighbours again.
+  excludeStations: {
+    '1236013': 'AirGradient, Some-Ngam, Lampang: daily median 105-143 ug/m3 since 30 Nov (52-64 on 14-18 Nov) against 19-24 at the 4 reference monitors within 40 km; peaks 599 and 893',
+    '6301503': 'AirGradient, Ban Doi Chang, Chiang Rai: daily median 0.3-1.1 ug/m3 on 6-8 Dec (2-4 on 2-3 Dec) against 15-23 at the reference monitor within 40 km',
+    '3510962': 'AirGradient, Viengthong, Bolikhamxai (Laos): daily median 0-2 ug/m3 every day 25 Nov - 8 Dec, dry season; Kalman bias -1.9 (forecast 0.2-0.7)',
+  },
   // station 24-h forecast = w(L)·persistence + (1−w(L))·corrected forecast, L = lead in hours. Least-squares weights fitted on the
   // 2024–26 hindcast replay (all monitors, 24-h means; replay/fit_blend.py) and checked by leave-one-season-out: 1 h 0.97, 3 h 0.94,
   // 6 h 0.89, 12 h 0.78, 24 h 0.68; at 48 h the fitted 0.59 did not beat 0.5 out of season, so 0.5 is kept from 48 h on.
@@ -442,6 +450,7 @@ async function main() {
     try {
       const all = await oaqStations();
       let fresh = all.filter(s => now - s.last < 7 * 24 * HOUR);
+      { const n0 = fresh.length; fresh = fresh.filter(s => !CFG.excludeStations[String(s.id)]); if (n0 > fresh.length) log(`stations left out by hand (CFG.excludeStations): ${n0 - fresh.length}`); }
       state.a4tTried = now;
       try {
         const a4 = (await a4tStations()).filter(s => now - s.last < 7 * 24 * HOUR);

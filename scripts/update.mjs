@@ -94,7 +94,7 @@ const CFG = {
   // logs below (about 2 weeks; data/history for CAMS, data/history/silam for SILAM) and its weights pasted here unchanged. The
   // fit keeps a weight only where it catches at least as many hours above 37.5 µg/m³ with no larger false-alarm share; don't hand-tune.
   // Applied by scripts/climblend.mjs to the published series of the hourly reference monitors (not to the map, and not to the logs).
-  climBlend: { cams: [[24, 0], [36, 0.7], [48, 0.65], [60, 0.7], [72, 0.7], [84, 0]],   // CAMS: fit_clim_blend.mjs, 5 Dec 2026 (21 Nov - 5 Dec logs)
+  climBlend: { cams: [[24, 0], [36, 0.85], [48, 0.8], [60, 0.8], [72, 0.75], [84, 0]],   // CAMS: fit_clim_blend.mjs, refit 8 Dec 2026 (logs to 8 Dec; owner's decision); first fit 5 Dec
                silam: [[24, 0], [48, 0], [72, 0], [96, 0], [120, 0]], geos: [[24, 0], [48, 0], [72, 0], [96, 0], [120, 0], [240, 0]] },
   climLogLeads: [24, 36, 48, 60, 72, 84, 96, 108, 120],   // h; logged every 3 h at the hourly reference monitors (climfc-*.csv)
   // Air4Thai stations on OpenAQ report PM2.5 as a 24-h running mean, not hourly values (verified on Jan–Apr 2026: flat daily cycle,

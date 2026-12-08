@@ -510,6 +510,23 @@
    ]
   },
   {
+   "id": "ensemble",
+   "what": "multi-model PM2.5 ensemble and chance above 37.5 (test, developer page): CAMS + SILAM + GEOS-FP published series stacked at the hourly reference monitors, ensfc log, daily check (ensCheck, exceedCheck); weights and coefficients from scripts/fit_ensemble.mjs",
+   "code": [
+    "scripts/ensemble.mjs"
+   ],
+   "step": "Multi-model ensemble, test",
+   "stepId": "ensemble",
+   "file": "data/ens/latest.json",
+   "maxAgeH": 2,
+   "hist": [
+    {
+     "f": "{YM}/ensfc-{YMD}T{HH}.csv",
+     "h": 4
+    }
+   ]
+  },
+  {
    "id": "ecpr",
    "what": "ECMWF open-data rain of the page",
    "code": [
@@ -726,6 +743,7 @@
   ".github/workflows/lapse-check.yml": "one-off, runs when it or its script changes: Open-Meteo lapse-rate check",
   ".github/workflows/population-grid.yml": "run by hand: WorldPop grid of the 3-D view",
   ".github/workflows/prclim.yml": "by hand, or when it or scripts/prclim.py changes: CHELSA rain climatology factors",
-  "scripts/checks/openmeteo_lapse.py": "lapse-check.yml"
+  "scripts/checks/openmeteo_lapse.py": "lapse-check.yml",
+  "scripts/fit_ensemble.mjs": "fit, run by hand (ENS.blend and ENS.exceed in scripts/ensemble.mjs)"
  }
 }

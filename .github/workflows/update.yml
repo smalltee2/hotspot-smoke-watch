@@ -146,6 +146,15 @@ jobs:
           HSW_HTTP_CACHE: ${{ runner.temp }}/http
         run: node scripts/silam_chain.mjs geos
 
+      # TEST, developer page only (owner, 8 Dec 2026): the members' published station series stacked with weights from
+      # scripts/fit_ensemble.mjs (CAMS only until a band passes), the chance above 37.5 µg/m³, the ensfc log and the daily check
+      - name: Multi-model ensemble, test (CAMS + SILAM + GEOS-FP at the monitors and the chance above 37.5; developer page only; scripts/ensemble.mjs)
+        id: ensemble
+        if: steps.cams.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node scripts/ensemble.mjs
+
       # after the forecast (audit 4 Dec 2026): its long download (about 6 min once a day) can no longer cost the hour's forecast; the
       # run it extracts is used from the next run on (update.mjs writes the page file of the run it used, so the page stays consistent)
       - name: ECMWF AIFS ENS, test (machine-learning ensemble, ECMWF open data; all 51 members of the 00 UTC run to 120 h, once a day, kept on the history branch)
@@ -336,6 +345,7 @@ jobs:
           # the GEOS-FP chain's (test, developer page) and the long-range table of the developer page
           if [ -f data/geos/latest.json ]; then mkdir -p _site/data/geos && cp data/geos/*.json _site/data/geos/; fi
           if [ -f data/cams5/latest.json ]; then mkdir -p _site/data/cams5 && cp data/cams5/latest.json _site/data/cams5/; fi   # the CAMS 5-day layer (test)
+          if [ -f data/ens/latest.json ]; then mkdir -p _site/data/ens && cp data/ens/latest.json _site/data/ens/; fi   # the multi-model ensemble (test, developer page)
           [ -f data/longrange.json ] && cp data/longrange.json _site/data/ || true
           for f in aifs-ens.json aifs-t2corr.json aifs-score.json wx-ml-aifs.json; do [ -f "data/$f" ] && cp "data/$f" _site/data/ || true; done   # AIFS ENS (test, developer page)
           [ -d data/static/prclim ] && cp -r data/static/prclim _site/data/static/ || true

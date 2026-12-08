@@ -193,7 +193,7 @@ async function rainDetectCheck(histDir, dayEnd, days = 14, prefix = 'wxf') {   /
     const txt = await fs.readFile(path.join(histDir, iso.slice(0, 7), `${prefix}-${iso.slice(0, 13).replace(/[-:]/g, '')}.csv`), 'utf8').catch(() => '');
     for (const l of txt.split('\n').slice(1)) { const v = l.split(','); if (v.length < 12 || v[9] === '' || v[11] === '') continue;
       const y = truth.get(`${v[2]}|${v[1]}`); if (y === undefined) continue;
-      const wet = y >= 0.5, f = +v[9], m = +v[11]; c.n++; c.wet += wet; dset.add(v[1].slice(0, 10));
+      const wet = y >= 0.5, f = +v[9], m = +v[11]; c.n++; c.wet += wet; dset.add(thaiDate(Date.parse(v[1])));   // Thai days, as the window is (UTC dates made 14 days read "15 with rows")
       if (f >= 0.5) { c.fc_f++; c.hit_f += wet; } if (m >= 0.5) { c.fc_m++; c.hit_m += wet; } } }
   const fa = k => (c['fc_' + k] - c['hit_' + k]) / Math.max(1, c['fc_' + k]);
   return { days, ...c, nDays: dset.size, fa_f: +fa('f').toFixed(3), fa_m: +fa('m').toFixed(3), ok: c.n >= 2000 && c.wet >= 50 && dset.size >= 7 && c.hit_m >= c.hit_f && fa('m') <= fa('f') };
@@ -292,18 +292,27 @@ async function oaqLatest(stations) {
     log(`OpenAQ latest (bulk): ${vals.size} stations`);
   } catch (e) { log('bulk latest failed:', e.message); }
   if (vals.size < stations.length * 0.3) {
-    const t0 = Date.now();
+    // OpenAQ down (HTTP 500 on every request, 7 Dec 2026 21-22Z): each failed request took 55 s with its retries, the three model
+    // runs spent the 6-min budget each and the job was cancelled at its 25-min limit (no SILAM, GEOS-FP or AIFS ENS that hour).
+    // So: stop after 3 failed requests in a row, and the SILAM / GEOS-FP runs take only the replies the CAMS run got minutes before
+    // (HSW_HTTP_CACHE: the same measurements, the source asked once) instead of asking a server that has just failed again.
+    const t0 = Date.now(); let failed = 0, skipped = 0;
     for (const st of stations) {
       if (vals.has(st.id)) continue;
       if (Date.now() - t0 > CFG.budget.fallbackMin * 60e3) { log(`OpenAQ latest (per location): stopped after ${CFG.budget.fallbackMin} min (time budget)`); break; }
+      if (failed >= 3) { log('OpenAQ latest (per location): stopped after 3 failed requests in a row'); break; }
+      const url = `${OAQ}/locations/${st.id}/latest`;
+      if (HTTPC && SIL && await fs.access(httpFile(url)).then(() => false, () => true)) { skipped++; continue; }
       try {
-        const js = await (await get(`${OAQ}/locations/${st.id}/latest`, { headers: oaqHeaders() })).json();
+        const js = await (await get(url, { headers: oaqHeaders() })).json();
         const m = (js.results || []).find(m => m.sensorsId === st.sensor);
         const t = Date.parse(m?.datetime?.utc || '');
         if (m && isFinite(m.value) && isFinite(t)) vals.set(st.id, { t, v: m.value });
-      } catch (e) { log(`latest ${st.id}: ${e.message}`); }
-      await sleep(1100); // stay under 60 requests/min
+        failed = 0;
+      } catch (e) { failed++; log(`latest ${st.id}: ${e.message}`); }
+      if (!(HTTPC && SIL)) await sleep(1100); // stay under 60 requests/min
     }
+    if (skipped) log(`OpenAQ latest (per location): ${skipped} locations not read by the CAMS run, not asked again`);
     log(`OpenAQ latest (per location): ${vals.size} stations`);
   }
   return vals;

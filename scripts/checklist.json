@@ -74,6 +74,16 @@
    "stepId": "cams"
   },
   {
+   "id": "wxqc",
+   "what": "weather sensor check: Air4Thai temperature, humidity and wind judged daily against ECMWF; a faulty variable is left out until it is normal again",
+   "code": [
+    "scripts/wxqc.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^weather sensor check: left out",
+   "stepId": "cams"
+  },
+  {
    "id": "met",
    "what": "weather: ECMWF IFS (Open-Meteo), page copies met-web and met-traj",
    "code": [

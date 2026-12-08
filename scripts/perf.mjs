@@ -16,6 +16,7 @@
 //          published = after learning (pr_ml); reference = same-hour persistence as for temperature; also daily totals per lead
 // Run: node scripts/perf.mjs [--force]   (skips when data/perf.json is younger than 3 h)
 import { dropSpikesHourKeys } from './obsqc.mjs';
+import { dropFromStateFile } from './wxqc.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -128,8 +129,8 @@ async function main() {
   }
 
   // ================================================================ temperature and rain (Air4Thai stations, from 7 Oct 2026)
-  const tObs = new Map(), rObs = new Map();
-  for (const f of files.filter(f => /a4tw-\d{8}\.csv$/.test(f))) for (const r of parse(await fs.readFile(f, 'utf8'))) { const v = num(r.temp_c); if (v != null && r.hour_end_utc) tObs.set(`${r.station_id}|${r.hour_end_utc.slice(0, 13)}`, v); }
+  const tObs = new Map(), rObs = new Map(), wxDrop = await dropFromStateFile(path.join(DATA, 'state.json'));   // temperatures left out by the weather sensor check (wxqc.mjs)
+  for (const f of files.filter(f => /a4tw-\d{8}\.csv$/.test(f))) for (const r of parse(await fs.readFile(f, 'utf8'))) { const v = num(r.temp_c); if (v != null && r.hour_end_utc && !wxDrop(r.station_id, 't2', Date.parse(r.hour_end_utc))) tObs.set(`${r.station_id}|${r.hour_end_utc.slice(0, 13)}`, v); }
   const rainCheck = {}, rainTruth = {};
   for (const f of files.filter(f => /rainobs-\d{8}\.csv$/.test(f))) for (const r of parse(await fs.readFile(f, 'utf8'))) {
     if (!isFinite(Date.parse(r.hour_end_utc))) continue;   // cut-off or damaged row

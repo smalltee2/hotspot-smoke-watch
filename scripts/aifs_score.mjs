@@ -11,7 +11,7 @@
 // Run: node scripts/aifs_score.mjs [days]   (also once a day from update.mjs; writes data/aifs-score.json)
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { wxExcluded } from './obsqc.mjs';
+import { dropFromStateFile } from './wxqc.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const H = 3600e3, WET6 = 3, MAXAGE_H = 12, n = v => (v === '' || v == null ? NaN : +v);
@@ -50,18 +50,18 @@ export function score(cmp, T, W, R) {
   return out;
 }
 
-export async function scoreAifs(histDir, { days = 35, now = Date.now() } = {}) {
+export async function scoreAifs(histDir, { days = 35, now = Date.now(), drop = () => false } = {}) {
   const from = now - days * 864e5, cmp = [], T = new Map(), W = new Map(), R = new Map(); let runs = 0;
   for (const f of await files(histDir, /^aifscmp-\d{10}\.csv$/)) { const rows = parse(await fs.readFile(f, 'utf8')).filter(r => Date.parse(r.run_utc) >= from); if (rows.length) { runs++; cmp.push(...rows); } }
   for (const f of await files(histDir, /^a4tw-\d{8}\.csv$/)) for (const r of parse(await fs.readFile(f, 'utf8'))) { const t = Date.parse(r.hour_end_utc); if (t < from) continue;
-    if (Number.isFinite(n(r.temp_c)) && !wxExcluded(r.station_id, 't2')) T.set(`${r.station_id}|${t}`, n(r.temp_c)); if (Number.isFinite(n(r.ws_ms)) && !wxExcluded(r.station_id, 'ws')) W.set(`${r.station_id}|${t}`, n(r.ws_ms)); }   // faulty sensors left out (obsqc.mjs WX_EXCLUDE)
+    if (Number.isFinite(n(r.temp_c)) && !drop(r.station_id, 't2', t)) T.set(`${r.station_id}|${t}`, n(r.temp_c)); if (Number.isFinite(n(r.ws_ms)) && !drop(r.station_id, 'ws', t)) W.set(`${r.station_id}|${t}`, n(r.ws_ms)); }   // left out by the weather sensor check (wxqc.mjs)
   for (const f of await files(histDir, /^rainobs-\d{8}\.csv$/)) for (const r of parse(await fs.readFile(f, 'utf8'))) { if (r.kind !== 'a4t') continue; const t = Date.parse(r.hour_end_utc); if (t < from) continue;
     const rd = n(r.radar_mmh), v = Number.isFinite(rd) ? rd : n(r.gsmap_fine); if (Number.isFinite(v)) R.set(`${r.station_id}|${t}`, v); }
   return { generated: now, days, runs, wet6mm: WET6, byDay: score(cmp, T, W, R) };
 }
 
 async function main() {
-  const days = +(process.argv[2] || 35), S = await scoreAifs(path.join(ROOT, 'data', 'history'), { days });
+  const days = +(process.argv[2] || 35), S = await scoreAifs(path.join(ROOT, 'data', 'history'), { days, drop: await dropFromStateFile(path.join(ROOT, 'data', 'state.json')) });
   await fs.writeFile(path.join(ROOT, 'data', 'aifs-score.json'), JSON.stringify(S));
   console.log(`AIFS ENS vs current weather: ${S.runs} runs`);
   for (const d of S.byDay) console.log(`day ${d.day}: t2 (${d.t2.n}) RMSE/bias current ${d.t2.ec.rmse}/${d.t2.ec.bias}, AIFS ${d.t2.ai.rmse}/${d.t2.ai.bias} (raw ${d.t2.aiRaw.rmse}, terrain ${d.t2.aiTerrain.rmse}) °C; ` +

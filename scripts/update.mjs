@@ -23,7 +23,8 @@ import { updateRadar, scoreRadar, mergeRadarIntoMet, nowcast as radarNowcast, we
 import { updateGsmap, mergeIntoMet, webRain, GSCFG } from './gsmap.mjs';
 import { fetchGauges, scoreGauges, gsmapAt, rainFactor } from './thaiwater.mjs';
 import { updatePardig, obsRain } from './pardig.mjs';
-import { dropSpikes, isSpike, latestCheck, resetAfterSpikes, neighbourSpikes, stuckNow, STUCK, SPIKE, cleanWx, WX_EXCLUDE } from './obsqc.mjs';
+import { dropSpikes, isSpike, latestCheck, resetAfterSpikes, neighbourSpikes, stuckNow, STUCK, SPIKE } from './obsqc.mjs';
+import { judgeDays, loadA4tw, loadEcLead1, wxqcDrop, cleanWx, prune as wxqcPrune } from './wxqc.mjs';
 import { ENG2, ML2, NAMES2, loadObsHourly, rows2From, predict2, pmHighCheck, setClimatology, climFeatures } from './ml2.mjs';
 import { climActive, climBlendSeries } from './climblend.mjs';
 import { loadSilam, seriesAt } from './silam.mjs';
@@ -354,7 +355,7 @@ async function a4tHourly(codes, d0, d1) {
         if (!(isFinite(v) && v >= 0 && v < 1500 && isFinite(t) && t <= now + HOUR)) continue;
         const ws = num(d.WS), wd = num(d.WD), t2 = num(d.TEMP), rh = num(d.RH);
         const wsOK = isFinite(ws) && ws > 0 && ws < 40 && isFinite(wd) && wd >= 0 && wd <= 360, t2OK = isFinite(t2) && t2 > 5 && t2 < 50, rhOK = isFinite(rh) && rh >= 5 && rh <= 100;
-        const w = cleanWx('a4t:' + st.stationID, wsOK || t2OK || rhOK ? { ws: wsOK ? ws : null, wd: wsOK ? wd : null, t2: t2OK ? t2 : null, rh: rhOK ? rh : null } : null);   // faulty sensors left out by hand (obsqc.mjs WX_EXCLUDE)
+        const w = wsOK || t2OK || rhOK ? { ws: wsOK ? ws : null, wd: wsOK ? wd : null, t2: t2OK ? t2 : null, rh: rhOK ? rh : null } : null;
         rows.push([t, v, w]); }
       const qc = dropSpikes(rows.sort((a, b) => a[0] - b[0]));   // an instrument's isolated spike (scripts/obsqc.mjs)
       for (const r of qc.dropped) { (out.dropped ||= []).push(`${st.stationID} ${new Date(r[0]).toISOString().slice(0, 13)}Z ${r[1]}`); (out.droppedAt ||= []).push({ id: 'a4t:' + st.stationID, t: r[0], v: r[1] }); }
@@ -528,6 +529,22 @@ async function main() {
     try {
       const got = await a4tHourly(a4tSt.map(s => s.code), thaiDate(now - 48 * HOUR), thaiDate(now));   // ≥ 48 h for the assimilation window
       for (const s of a4tSt) a4tH.set(s.id, got.get(s.code) || []);
+      // weather sensor check (scripts/wxqc.mjs, owner 8 Dec 2026): each station's temperature, humidity and wind judged once per Thai
+      // day against ECMWF (lead 1 h of the forecast logs), on the raw values; a variable is left out while flagged, everywhere downstream
+      // (the filters' weather inputs, obsWx, the o_* columns, the archive, the downscaling, the weather ML). First run: seeded from the archive.
+      try { const hist = path.join(DATA, 'history'), yday = thaiDate(now - 24 * HOUR), ev = [];
+        if (!state.wxqc) { state.wxqc = {}; const from = now - 40 * 864e5;
+          ev.push(...judgeDays(state.wxqc, await loadA4tw(hist, from, now), await loadEcLead1(hist, from, now), thaiDate(now - 48 * HOUR))); }
+        if (state.wxqc.judged !== yday && new Date(now + 7 * HOUR).getUTCHours() >= 3) {   // yesterday complete (published ~20 min late)
+          const raw = new Map(a4tSt.map(s => [s.id, (a4tH.get(s.id) || []).map(r => [r[0], r[2]])]));
+          ev.push(...judgeDays(state.wxqc, raw, await loadEcLead1(hist, now - 72 * HOUR, now), yday)); state.wxqc.judged = yday; }
+        wxqcPrune(state.wxqc, now);
+        const drop = wxqcDrop(state.wxqc); let nOut = 0;
+        for (const s of a4tSt) for (const r of a4tH.get(s.id) || []) { const w = cleanWx(drop, s.id, r[0], r[2]); if (w !== r[2]) { r[2] = w; nOut++; } }
+        const fmt = e => `${e.id} ${e.v} (${e.day}: ${e.s ? `bias ${e.s.b}, range ratio ${e.s.rr}, max diff ${e.s.mx}, run ${e.s.run} h` : ''})`;
+        log(`weather sensor check: left out ${Object.keys(state.wxqc.out || {}).map(k => k.replace('|', ' ')).join(', ') || 'none'} (${nOut} hourly values this run)` +
+          `${ev.filter(e => e.ev === 'flagged').length ? `; flagged ${ev.filter(e => e.ev === 'flagged').map(fmt).join(', ')}` : ''}${ev.filter(e => e.ev === 'restored').length ? `; restored ${ev.filter(e => e.ev === 'restored').map(fmt).join(', ')}` : ''}`); }
+      catch (e) { log(`weather sensor check failed (nothing left out this run): ${e.message}`); }
       // neighbour spike test (scripts/obsqc.mjs, 28 Nov 2026): a jump the stations within 50 km do not share is held until the station's
       // own next hours decide. The hours it drops or still holds leave a4tH here, so the filters, obsHist and the archive never see
       // them. The other hourly stations (their last hours in state.obsHist and the value just fetched) are neighbours only. It does
@@ -581,7 +598,7 @@ async function main() {
       // latest measured weather per station (for the ML features "observed weather at issue time")
       state.obsWx ||= {}; let nWx = 0;
       for (const s of a4tSt) { const rows = (a4tH.get(s.id) || []).filter(r => r[2]); const last = rows[rows.length - 1]; if (last && now - last[0] < 6 * HOUR) { state.obsWx[s.id] = { t: last[0], ...last[2] }; nWx++; } else delete state.obsWx[s.id]; }
-      log(`Air4Thai measured weather: ${nWx} stations with a value in the last 6 h; left out by hand (WX_EXCLUDE): ${Object.entries(WX_EXCLUDE).map(([id, x]) => `${id} ${Object.keys(x).join('+')}`).join(', ') || 'none'}`);
+      log(`Air4Thai measured weather: ${nWx} stations with a value in the last 6 h`);
     } catch (e) { log(`Air4Thai hourly unavailable: ${e.message}`); }
   }
   // IQAir real-time AQI at Thai and neighbouring cities (page layer "compared with IQAir"): CAMS run only, 9 cities each hour in
@@ -873,7 +890,7 @@ async function main() {
     for (const W of WXS) if (thH >= 7 && W.st.lastDay !== ydayW && (roW || thH >= 12)) {
       try {
         const dayStart = Date.parse(ydayW + 'T00:00:00+07:00'), dayEnd = dayStart + 864e5;
-        const D = await loadWxDataset(path.join(DATA, 'history'), wxMeta, { from: dayEnd - 36 * 864e5, to: dayEnd, prefix: W.prefix }), recs = {};
+        const D = await loadWxDataset(path.join(DATA, 'history'), wxMeta, { from: dayEnd - 36 * 864e5, to: dayEnd, prefix: W.prefix, drop: wxqcDrop(state.wxqc) }), recs = {};
         for (const [v, eng, names] of [['t2', T2ENG, T2_NAMES], ['pr', PRENG, PR_NAMES], ['rh', RHENG, RH_NAMES], ['ws', WSENG, WS_NAMES]]) {
           if (W.st[v].lastDay === ydayW) continue;   // already learned this day (a retry after the other variable failed): do not score it twice
           const nSt = await storeWxDay(W.store, v, names, D[v], dayStart, zlib.gzipSync);
@@ -886,7 +903,7 @@ async function main() {
         }
         W.st.pr.detect = await rainDetectCheck(path.join(DATA, 'history'), dayEnd, 14, W.prefix);
         { const k = W.st.pr.detect; log(`${W.name}weather ML rain correction check (${k.days} d, ${k.nDays} with rows, ${k.n} station-hours, ${k.wet} wet): rain hours caught ${k.hit_m} corrected vs ${k.hit_f} uncorrected, false alarms ${Math.round(k.fa_m * 100)} % vs ${Math.round(k.fa_f * 100)} % -> ${k.ok ? 'published' : 'NOT published'}`); }
-        for (const v of ['rh', 'ws']) { const k = W.st[v].check = await wxCandCheck(path.join(DATA, 'history'), v, dayEnd, 14, W.prefix);
+        for (const v of ['rh', 'ws']) { const k = W.st[v].check = await wxCandCheck(path.join(DATA, 'history'), v, dayEnd, 14, W.prefix, wxqcDrop(state.wxqc));
           log(`${W.name}weather ML ${v === 'rh' ? 'humidity' : 'wind'} candidate check (${k.days} d, ${k.n} station-hours from ${k.nDays} days): ${k.n ? `RMSE ${k.rmse_m} corrected vs ${k.rmse_f} ${W.src}, bias ${k.bias_m} vs ${k.bias_f} -> ${k.ok ? 'would pass' : 'not passed'}` : 'no verified rows yet -> not passed'} (not shown on the page yet)`); }
         W.st.lastDay = ydayW;
         await writeJSON(path.join(DATA, 'history', ydayW.slice(0, 7), `${W.rec}-${ydayW.replace(/-/g, '')}.json`), recs);

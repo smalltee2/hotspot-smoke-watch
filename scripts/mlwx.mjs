@@ -14,7 +14,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { makeEngine } from './mlcore.mjs';
 import { seasonOf } from './ml.mjs';
-import { wxExcluded } from './obsqc.mjs';
 
 const HOUR = 3600e3;
 export const WXML = { leads: [3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45, 48], fieldStep: 0.1, rainEps: 0.2, keepDays: 730, maxPerDay: 6000 };
@@ -46,10 +45,11 @@ async function listFiles(dir) { const out = [];
   return out; }
 
 // observations by "id|hour_end_ms": temperature (°C) and rain (mm, 0.025° GSMaP) from the history files
-export async function loadWxObs(histDir) {
+// drop(id, v, tEnd): measurements left out by the weather sensor check (scripts/wxqc.mjs wxqcDrop), also in the older archives
+export async function loadWxObs(histDir, drop = () => false) {
   const files = await listFiles(histDir), T = new Map(), R = new Map(), RH = new Map(), WS = new Map();
   for (const f of files.filter(f => /a4tw-\d{8}\.csv$/.test(f))) for (const r of parseCSV(await fs.readFile(f, 'utf8'))) { const t = Date.parse(r.hour_end_utc), v = n(r.temp_c), h = n(r.rh_pct), w = n(r.ws_ms); if (!isFinite(t)) continue;
-    const k = `${r.station_id}|${t}`, x = vv => !wxExcluded(r.station_id, vv);   // faulty sensors left out by hand (obsqc.mjs WX_EXCLUDE), also in the older archives
+    const k = `${r.station_id}|${t}`, x = vv => !drop(r.station_id, vv, t);
     if (isFinite(v) && x('t2')) T.set(k, v); if (isFinite(h) && h > 0 && h <= 100 && x('rh')) RH.set(k, h); if (isFinite(w) && w >= 0 && w < 40 && x('ws')) WS.set(k, w); }
   for (const f of files.filter(f => /rainobs-\d{8}\.csv$/.test(f))) for (const r of parseCSV(await fs.readFile(f, 'utf8'))) { if (r.kind !== 'a4t') continue; const t = Date.parse(r.hour_end_utc), rd = n(r.radar_mmh), v = isFinite(rd) ? rd : n(r.gsmap_fine); if (isFinite(t) && isFinite(v)) R.set(`${r.station_id}|${t}`, v); }   // truth: the gauge-adjusted radar where a radar sees the station (column radar_mmh, from Oct 2026), GSMaP otherwise
   return { T, R, RH, WS, files };
@@ -59,8 +59,8 @@ const rain6 = (R, id, tEnd) => { let s = 0, k = 0; for (let t = tEnd - 5 * HOUR;
 // training rows for both variables from the forecast logs; meta: Map(id → {lat, lon}); prefix: the log of the IFS weather 'wxf'
 // (default) or of AIFS ENS 'wxfai' (same columns, the *_ecmwf columns holding the AIFS values): same rows, same experts, own store
 export const wxfRe = prefix => new RegExp(`(^|/)${prefix}-(\\d{4})(\\d{2})(\\d{2})T(\\d{2})\\.csv$`);
-export async function loadWxDataset(histDir, meta, { from = 0, to = Infinity, prefix = 'wxf' } = {}) {
-  const { T, R, RH, WS, files } = await loadWxObs(histDir), wxf = files.filter(f => wxfRe(prefix).test(f)).sort(), fc1 = new Map(), fc1h = new Map(), fc1w = new Map(), all = [];
+export async function loadWxDataset(histDir, meta, { from = 0, to = Infinity, prefix = 'wxf', drop } = {}) {
+  const { T, R, RH, WS, files } = await loadWxObs(histDir, drop), wxf = files.filter(f => wxfRe(prefix).test(f)).sort(), fc1 = new Map(), fc1h = new Map(), fc1w = new Map(), all = [];
   for (const f of wxf) for (const r of parseCSV(await fs.readFile(f, 'utf8'))) { r._tI = Date.parse(r.issued_utc); r._tV = Date.parse(r.valid_utc); all.push(r);
     if (r.lead_h === '1') { const k = `${r.station_id}|${r._tV}`; fc1.set(k, n(r.t2_down)); fc1h.set(k, n(r.rh_ecmwf)); fc1w.set(k, n(r.ws_ecmwf)); } }
   const t2 = [], pr = [], rh = [], ws = [];
@@ -119,8 +119,8 @@ export async function loadWxSeason(dir, varName, names, t, gunzip, before = Infi
 /** daily check of a candidate correction (humidity 'rh', wind 'ws'): the logged ECMWF value (<v>_ecmwf) and the corrected one (<v>_ml)
  *  of the last `days` days against the measurement of the valid hour (a4tw-*.csv), on the same station-hours. It would pass with a
  *  lower RMSE and no larger absolute bias over >= 2000 pairs from >= 7 days. */
-export async function wxCandCheck(histDir, v, dayEnd, days = 14, prefix = 'wxf') {
-  const { RH, WS, files } = await loadWxObs(histDir), truth = v === 'rh' ? RH : WS, from = dayEnd - days * 864e5, eF = [], eM = [], dset = new Set();
+export async function wxCandCheck(histDir, v, dayEnd, days = 14, prefix = 'wxf', drop) {
+  const { RH, WS, files } = await loadWxObs(histDir, drop), truth = v === 'rh' ? RH : WS, from = dayEnd - days * 864e5, eF = [], eM = [], dset = new Set();
   for (const f of files.filter(f => wxfRe(prefix).test(f))) { const m = wxfRe(prefix).exec(f), tI = Date.UTC(+m[2], +m[3] - 1, +m[4], +m[5]); if (tI < from - 2 * 864e5 || tI >= dayEnd) continue;
     for (const r of parseCSV(await fs.readFile(f, 'utf8'))) { const tV = Date.parse(r.valid_utc); if (!(tV >= from && tV < dayEnd)) continue;
       const y = truth.get(`${r.station_id}|${tV}`), a = n(r[v + '_ecmwf']), b = n(r[v + '_ml']); if (y == null || !isFinite(a) || !isFinite(b)) continue;

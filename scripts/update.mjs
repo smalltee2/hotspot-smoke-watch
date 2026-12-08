@@ -24,7 +24,7 @@ import { updateGsmap, mergeIntoMet, webRain, GSCFG } from './gsmap.mjs';
 import { fetchGauges, scoreGauges, gsmapAt, rainFactor } from './thaiwater.mjs';
 import { updatePardig, obsRain } from './pardig.mjs';
 import { dropSpikes, isSpike, latestCheck, resetAfterSpikes, neighbourSpikes, stuckNow, STUCK, SPIKE } from './obsqc.mjs';
-import { judgeDays, loadA4tw, loadEcLead1, wxqcDrop, cleanWx, prune as wxqcPrune } from './wxqc.mjs';
+import { judgeDays, loadA4tw, loadEcLead1, wxqcDrop, cleanWx, prune as wxqcPrune, WXQC_REF } from './wxqc.mjs';
 import { ENG2, ML2, NAMES2, loadObsHourly, rows2From, predict2, pmHighCheck, setClimatology, climFeatures } from './ml2.mjs';
 import { climActive, climBlendSeries } from './climblend.mjs';
 import { loadSilam, seriesAt } from './silam.mjs';
@@ -542,7 +542,7 @@ async function main() {
         const drop = wxqcDrop(state.wxqc); let nOut = 0;
         for (const s of a4tSt) for (const r of a4tH.get(s.id) || []) { const w = cleanWx(drop, s.id, r[0], r[2]); if (w !== r[2]) { r[2] = w; nOut++; } }
         const fmt = e => `${e.id} ${e.v} (${e.day}: ${e.s ? `bias ${e.s.b}, range ratio ${e.s.rr}, max diff ${e.s.mx}, run ${e.s.run} h` : ''})`;
-        log(`weather sensor check: left out ${Object.keys(state.wxqc.out || {}).map(k => k.replace('|', ' ')).join(', ') || 'none'} (${nOut} hourly values this run)` +
+        log(`weather sensor check: left out ${Object.keys(state.wxqc.out || {}).map(k => k.replace('|', ' ')).join(', ') || 'none'}; by reference station (WXQC_REF): ${Object.entries(WXQC_REF).map(([id, x]) => `${id} ${Object.keys(x).join('+')}`).join(', ') || 'none'} (${nOut} hourly values this run)` +
           `${ev.filter(e => e.ev === 'flagged').length ? `; flagged ${ev.filter(e => e.ev === 'flagged').map(fmt).join(', ')}` : ''}${ev.filter(e => e.ev === 'restored').length ? `; restored ${ev.filter(e => e.ev === 'restored').map(fmt).join(', ')}` : ''}`); }
       catch (e) { log(`weather sensor check failed (nothing left out this run): ${e.message}`); }
       // neighbour spike test (scripts/obsqc.mjs, 28 Nov 2026): a jump the stations within 50 km do not share is held until the station's

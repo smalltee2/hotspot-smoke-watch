@@ -14,6 +14,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { makeEngine } from './mlcore.mjs';
 import { seasonOf } from './ml.mjs';
+import { wxExcluded } from './obsqc.mjs';
 
 const HOUR = 3600e3;
 export const WXML = { leads: [3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45, 48], fieldStep: 0.1, rainEps: 0.2, keepDays: 730, maxPerDay: 6000 };
@@ -48,7 +49,8 @@ async function listFiles(dir) { const out = [];
 export async function loadWxObs(histDir) {
   const files = await listFiles(histDir), T = new Map(), R = new Map(), RH = new Map(), WS = new Map();
   for (const f of files.filter(f => /a4tw-\d{8}\.csv$/.test(f))) for (const r of parseCSV(await fs.readFile(f, 'utf8'))) { const t = Date.parse(r.hour_end_utc), v = n(r.temp_c), h = n(r.rh_pct), w = n(r.ws_ms); if (!isFinite(t)) continue;
-    const k = `${r.station_id}|${t}`; if (isFinite(v)) T.set(k, v); if (isFinite(h) && h > 0 && h <= 100) RH.set(k, h); if (isFinite(w) && w >= 0 && w < 40) WS.set(k, w); }
+    const k = `${r.station_id}|${t}`, x = vv => !wxExcluded(r.station_id, vv);   // faulty sensors left out by hand (obsqc.mjs WX_EXCLUDE), also in the older archives
+    if (isFinite(v) && x('t2')) T.set(k, v); if (isFinite(h) && h > 0 && h <= 100 && x('rh')) RH.set(k, h); if (isFinite(w) && w >= 0 && w < 40 && x('ws')) WS.set(k, w); }
   for (const f of files.filter(f => /rainobs-\d{8}\.csv$/.test(f))) for (const r of parseCSV(await fs.readFile(f, 'utf8'))) { if (r.kind !== 'a4t') continue; const t = Date.parse(r.hour_end_utc), rd = n(r.radar_mmh), v = isFinite(rd) ? rd : n(r.gsmap_fine); if (isFinite(t) && isFinite(v)) R.set(`${r.station_id}|${t}`, v); }   // truth: the gauge-adjusted radar where a radar sees the station (column radar_mmh, from Oct 2026), GSMaP otherwise
   return { T, R, RH, WS, files };
 }

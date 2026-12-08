@@ -216,7 +216,7 @@ export function exceedCheck(rows, f = ENS) {
 }
 export function exceedText(k) {
   if (!k) return 'no check yet';
-  if (!k.n) return 'no probabilities logged (no band has fitted coefficients)';
+  if (!k.n) return 'no probabilities in the ensfc logs of these days yet';
   return `${k.n} station-hours, ${k.high} above ${ENS.thr}: Brier ${k.brier} vs base rate ${k.baseBrier}; reliability ` + k.bins.filter(b => b.n).map(b => `${b.lo}–${b.hi}: ${Math.round(b.obs * 100)} % observed at ${Math.round(b.p * 100)} % (n ${b.n})${b.ok ? '' : ' NOT RELIABLE'}`).join(', ') +
     ' -> ' + (!k.decided ? 'too few rows or high hours to judge' : k.ok ? 'reliable and better than the base rate' : !k.reliable ? 'not reliable' : 'no better than the base rate');
 }

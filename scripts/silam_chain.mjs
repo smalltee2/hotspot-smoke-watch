@@ -54,9 +54,13 @@ async function main() {
   await fs.symlink(path.join(DATA, 'static'), path.join(RUN, 'static')).catch(() => {});
   for (const f of ['met.json', 'landcover.bin', 'latest.json']) await fs.copyFile(path.join(DATA, f), path.join(RUN, f)).catch(() => {});
   await writeJSON(path.join(RUN, 'state.json'), stateFor(mainState, SKEY));
-  const code = await new Promise(res => { const c = spawn(process.execPath, [path.join(ROOT, 'scripts', 'update.mjs')], { stdio: 'inherit', env: { ...process.env, HSW_MODEL: MODEL, HSW_DATA: RUN } }); c.on('exit', res); c.on('error', () => res(1)); });
+  // timeout: the run is stopped here, a minute before the step's own limit (timeout-minutes: 8 in update.yml). A step that hits its
+  // limit is only marked as ended: this script and its update.mjs kept running beside the next steps (7 Dec 2026 21-22Z, OpenAQ
+  // down: the SILAM run went on under the GEOS-FP step, the GEOS-FP run under the state save and the history commit, and the job
+  // ended with "Terminate orphan process"), writing state and logs while they were being saved.
+  const code = await new Promise(res => { const c = spawn(process.execPath, [path.join(ROOT, 'scripts', 'update.mjs')], { stdio: 'inherit', timeout: 7 * 60e3, env: { ...process.env, HSW_MODEL: MODEL, HSW_DATA: RUN } }); c.on('exit', (code, sig) => res(code ?? sig)); c.on('error', () => res(1)); });
   const sil = code === 0 ? await readJSON(path.join(RUN, 'latest.json'), null) : null, st = await readJSON(path.join(RUN, 'state.json'), null);
-  if (!sil || sil.model?.name !== NAME || !st) { await fs.rm(OUT, { recursive: true, force: true }); await fs.rm(RUN, { recursive: true, force: true }); return warn(`the ${NAME} run failed (exit ${code}); layer off this hour`); }
+  if (!sil || sil.model?.name !== NAME || !st) { await fs.rm(OUT, { recursive: true, force: true }); await fs.rm(RUN, { recursive: true, force: true }); return warn(`the ${NAME} run failed (exit ${code}${code === 'SIGTERM' ? ': stopped after 7 min' : ''}); layer off this hour`); }
   await fs.rm(OUT, { recursive: true, force: true }); await fs.mkdir(OUT, { recursive: true });
   for (const f of ['rk-bias.json', 'rk-bias-A.json', 'ml-field.json']) await fs.copyFile(path.join(RUN, f), path.join(OUT, f)).catch(() => {});
   await writeJSON(path.join(OUT, 'latest.json'), pageDoc(sil, camsLatest, MODEL));

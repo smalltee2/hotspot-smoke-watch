@@ -14,8 +14,10 @@
 //   mx  daily max measured − daily max ECMWF      a sensor heated by the sun (a4t:97t, up to 45 °C on 3-25 Nov)
 //   run longest run of identical hourly values    a stuck sensor (a4t:19t wind 1.0 m/s from 0° for days; a4t:106t 14 m/s on 5-7 Nov);
 //                                                 not counted for humidity >= 98 % or wind <= 0.5 m/s, which sound sensors repeat
-// A pure offset with an intact daily cycle (a4t:96t temperature, about −5 °C, r 0.95) is not judged a fault below WXQC.bad.t2.b:
-// it is what the station terms of the downscaling and the temperature ML carry.
+// A pure offset with an intact daily cycle is not judged a fault below WXQC.bad.t2.absB: against ECMWF alone it cannot be told from
+// ECMWF's own orography (+3.1 °C at a4t:106t) or an urban site (a4t:36t, a4t:105t: daily offsets to 5.8 °C). On the archive a bad-day
+// limit of 5.5 °C would also have caught a4t:96t (16 of its 20 judged days) with no other station flagged, but 5.0 already flags
+// a4t:105t and a4t:36t (26 station-days): too close to sound sensors, so such offsets go through WXQC_REF below instead.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -73,11 +75,22 @@ export function step(Q, id, v, day, vd, s = null, par = WXQC) {
 }
 export function prune(Q, now, par = WXQC) { Q.periods = (Q.periods || []).filter(p => p[3] > now - par.keepDays * 864e5); }
 
+// Variables found faulty against an independent reference station, left out at all times whatever the daily verdicts say (owner,
+// 8 Dec 2026). Each entry names the reference and the evidence; remove it by hand once the sensor is repaired and agrees with the
+// reference again. The automatic check keeps judging these variables (its verdicts are in state.wxqc.days).
+export const WXQC_REF = {
+  'a4t:96t': {   // Le Thai Community Park, Sukhothai (17.006N 99.819E); reference TMD synoptic station Sukhothai, WMO 48376, about 11 km, both lowland (SYNOP via Ogimet, 3 Nov - 8 Dec 2026)
+    t2: '451 hours: -6.26 C against TMD (RMSE 6.36, r 0.95), -5.2 to -7.4 C at every local hour; daily min and max both about 6 C lower every day (7 Dec: TMD 21.3/36.4, 96t 15.0/28.4)',
+    rh: '308 hours: -16.2 % against TMD (RMSE 18.4, r 0.88) although 6 C colder, so a dewpoint about 10 C below TMD (13.7 vs 23.7 C) 11 km apart on flat ground: physically impossible; wind agrees (+0.38 m/s, RMSE 0.75) and is kept',
+  },
+};
 /** (id, v, tEnd) -> true when that measurement is left out: while flagged (from the first bad day of the flag) and in the closed
- *  periods kept WXQC.keepDays (older archives read by the weather ML and the scores). v 'wd' follows 'ws'. */
-export function wxqcDrop(Q) {
+ *  periods kept WXQC.keepDays (older archives read by the weather ML and the scores), and always for the entries of WXQC_REF.
+ *  v 'wd' follows 'ws'. */
+export function wxqcDrop(Q, ref = WXQC_REF) {
   const out = Q?.out || {}, per = Q?.periods || [];
   return (id, v, t) => { const k = v === 'wd' ? 'ws' : v, o = out[`${id}|${k}`];
+    if (ref[id]?.[k]) return true;
     if (o && t > o.since) return true;
     for (const p of per) if (p[0] === id && p[1] === k && t > p[2] && t <= p[3]) return true;
     return false; };

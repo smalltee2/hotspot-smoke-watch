@@ -1093,6 +1093,7 @@ header.hdr-tighter .brand h1{display:none}
       <button class="btn" id="btnPlay" type="button" aria-label="Play forecast">▶</button>
       <div class="slwrap"><input id="slider" type="range" min="0" max="0" value="0" aria-label="Forecast hour"><div class="daybar" id="dayBar"></div></div>
       <div class="t" id="tlabel">–<small>&nbsp;</small></div>
+      <span id="tStatus" hidden></span><button id="btnNow" type="button" hidden>NOW</button><button id="scrubHide" type="button" hidden>HIDE</button>
     </div>
     <div class="busy" id="busy" hidden><div id="busyMsg">Loading…</div></div>
   </div>
@@ -4986,6 +4987,7 @@ function drawPlume(){
 // day bar under the time slider (like Windy): one segment per Thai calendar day, all of the same width (a whole day, as the slider);
 // hours before now shaded; the part of a day without data (end of the forecast, start of the data) hatched, with a line where it ends;
 // the day being shown is highlighted; tapping a day keeps the same hour of the day (or the nearest hour that exists)
+function tbar(){ return !!document.querySelector('.scrub .scrub-top'); }   // the redesigned time bar (index_modern.html)
 function renderDayBar(){
   const bar=$('dayBar'); if(!bar) return; const Ts=S.times; if(!Ts.length){bar.innerHTML='';return;}
   const dk=t=>Math.floor((t+BKK)/864e5), groups=[]; Ts.forEach((t,i)=>{const k=dk(t); let g=groups[groups.length-1]; if(!g||g.k!==k) groups.push(g={k,i0:i,n:0}); g.n++;});
@@ -4993,7 +4995,7 @@ function renderDayBar(){
   bar.innerHTML=groups.map(g=>{ const t=Ts[g.i0], past=Ts.slice(g.i0,g.i0+g.n).filter(x=>x<now-HR/2).length;
     const h0=Math.round(((t+BKK)%864e5)/HR), h1=h0+g.n, pc=h=>(h/24*100).toFixed(1)+'%';   // hours of this day with data: [h0, h1)
     const gap=(h0>0?`<i class="nofc" style="left:0;width:${pc(h0)}"></i>`:'')+(h1<24?`<i class="nofc end" style="left:${pc(h1)};right:0" title="${esc(T('Forecast ends ','พยากรณ์สิ้นสุด ')+new Date(Ts[g.i0+g.n-1]).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'}))}"></i>`:'');
-    const w=(100/nd).toFixed(3), lab=new Date(t).toLocaleDateString(LOC(),{weekday:'short',day:'numeric',timeZone:'Asia/Bangkok'});
+    const w=(100/nd).toFixed(3), lab=g.k===dk(now)?T('Today','วันนี้'):new Date(t).toLocaleDateString(LOC(),{weekday:'short',day:'numeric',...(tbar()&&bar.clientWidth>520?{month:'short'}:{}),timeZone:'Asia/Bangkok'});
     return `<button type="button" data-k="${g.k}" class="${g.k===ck?'on':''}" style="width:${w}%" title="${esc(new Date(t).toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'short',timeZone:'Asia/Bangkok'}))}">${past?`<i class="past" style="left:${pc(h0)};width:${pc(past)}"></i>`:''}${gap}<span>${esc(lab)}</span></button>`; }).join('');
   // a day too narrow for "Wed 25" (phones, many days): only the day number there, or no
   // label when even that does not fit (the button's title still names the day); measured again once the web fonts are in
@@ -5002,6 +5004,9 @@ function renderDayBar(){
       sp.textContent=new Date(Ts[groups.find(g=>g.k===+b.dataset.k).i0]).toLocaleDateString(LOC(),{day:'numeric',timeZone:'Asia/Bangkok'}); }
     if(sp.offsetWidth>b.clientWidth) sp.textContent=''; });
   fit(); document.fonts?.ready.then(()=>{ if(bar.isConnected) fit(); });
+  // the redesigned time bar (owner, 9 Dec 2026): a line at the hour shown, and the bar itself is the scrubber (scrubBar below)
+  if(tbar()){ const b=bar.querySelector(`button[data-k="${ck}"]`); if(b&&cur!=null){ const x=(((cur+BKK)%864e5)/864e5*100).toFixed(2)+'%';
+      b.insertAdjacentHTML('afterbegin',`<i class="fill" style="width:${x}"></i><i class="cur" style="left:${x}"></i>`); } return; }
   bar.querySelectorAll('button').forEach(b=>b.onclick=()=>{ const k=+b.dataset.k, hod=cur!=null?Math.round(((cur+BKK)%864e5)/HR):12;
     let best=-1,bd=1e9; Ts.forEach((t,i)=>{ if(dk(t)!==k) return; const d=Math.abs(Math.round(((t+BKK)%864e5)/HR)-hod); if(d<bd){bd=d;best=i;} });
     if(best>=0){ setSl(best); S.hour=best; redrawTime(); } });
@@ -5010,6 +5015,9 @@ function updateTimeLabel(){
   renderDayBar();
   if(!S.times.length){$('tlabel').innerHTML='–<small>&nbsp;</small>';return;}
   const t=curT(), dh=Math.round((t-Date.now())/36e5);
+  { const st=$('tStatus'), nb=$('btnNow');   // LIVE (the current hour), FCAST +N h, PAST −N h; NOW appears away from the current hour
+    if(st){ st.className='tstat '+(dh===0?'live':dh>0?'fc':'past'); st.textContent=dh===0?T('LIVE','ปัจจุบัน'):dh>0?T(`FCAST +${dh}H`,`พยากรณ์ +${dh} ชม.`):T(`PAST ${dh}H`,`ย้อนหลัง ${-dh} ชม.`); }
+    if(nb&&tbar()) nb.hidden=dh===0; }
   $('tlabel').innerHTML=`${fmtT(t)}<small>${dh===0?T('now','ขณะนี้'):dh>0?T(`+${dh} h forecast`,`พยากรณ์ +${dh} ชม.`):T(`${dh} h (past)`,`${dh} ชม. (ย้อนหลัง)`)}${typeof avg24==='function'&&avg24()&&gridMode()?T(' · 24-h mean',' · เฉลี่ย 24 ชม.'):''}</small>`;
 }
 function showMapOnPhone(){ if(window.PHONEUI?.active()){ PHONEUI.set('peek'); return; } if(matchMedia('(max-width:820px)').matches) document.querySelector('.mapwrap').scrollIntoView({behavior:'smooth',block:'start'}); }
@@ -5378,6 +5386,23 @@ $('csvIn').onchange=async e=>{const f=e.target.files[0]; if(!f) return;
     await runModel(hots,'file');}catch(err){busy(null);banner(`<b>${T('Upload failed.','อัปโหลดไม่สำเร็จ')}</b> ${esc(err.message)}`);} e.target.value='';};
 $('slider').oninput=e=>{ const i=slIdx(+e.target.value); if(i+(S.slOff||0)!==+e.target.value) setSl(i); if(i===S.hour) return; S.hour=i; redrawTime(); };
 let playT=null;
+// ---- redesigned time bar (owner, 9 Dec 2026, after FireMap): status badge, NOW, hide, and the day bar as the scrubber
+function goNow(){ let i=S.times.findIndex(h=>h>=Date.now()-HR/2); if(i<0) i=S.times.length-1; if(i<0) return; setSl(i); if(i!==S.hour){ S.hour=i; redrawTime(); } }
+{ const nb=$('btnNow'); if(nb) nb.onclick=goNow;
+  const sc=document.querySelector('.scrub'), hb=$('scrubHide');
+  const setMin=on=>{ if(!sc||!hb) return; sc.classList.toggle('min',on); hb.setAttribute('aria-expanded',String(!on));
+    hb.textContent=on?T('SHOW ▴','แสดง ▴'):T('HIDE ▾','ซ่อน ▾'); store.set('hsw.scrubMin',on?'1':'0'); };
+  if(hb&&tbar()){ hb.onclick=()=>setMin(!sc.classList.contains('min')); setMin(store.get('hsw.scrubMin')==='1'); }
+  const bar=$('dayBar');
+  if(tbar()&&bar){ let drag=false;
+    const at=e=>{ const b=document.elementFromPoint(e.clientX,Math.max(bar.getBoundingClientRect().top+2,Math.min(e.clientY,bar.getBoundingClientRect().bottom-2)))?.closest('#dayBar button');
+      if(!b) return; const r=b.getBoundingClientRect(), f=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)), t=+b.dataset.k*864e5-BKK+f*864e5;
+      let best=-1,bd=1e18; S.times.forEach((x,i)=>{ const d=Math.abs(x-t); if(d<bd){bd=d;best=i;} });
+      if(best>=0&&best!==S.hour){ setSl(best); S.hour=best; redrawTime(); } };
+    bar.addEventListener('pointerdown',e=>{ drag=true; bar.setPointerCapture(e.pointerId); at(e); });
+    bar.addEventListener('pointermove',e=>{ if(drag) at(e); });
+    for(const ev of ['pointerup','pointercancel']) bar.addEventListener(ev,()=>{ drag=false; });
+    bar.addEventListener('keydown',e=>{ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){ e.preventDefault(); const i=Math.max(0,Math.min(S.times.length-1,S.hour+(e.key==='ArrowRight'?1:-1))); setSl(i); S.hour=i; redrawTime(); } }); } }
 $('btnPlay').onclick=()=>{if(playT){clearInterval(playT);playT=null;$('btnPlay').textContent='▶';return;}
   if(!S.times.length) return; $('btnPlay').textContent='❚❚';
   playT=setInterval(()=>{S.hour=(S.hour+1)%Math.max(1,S.times.length);setSl(S.hour);redrawTime();},450);};

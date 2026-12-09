@@ -1005,7 +1005,7 @@ async function main() {
           if (rows.length && await fs.access(cf).then(() => false, () => true)) { await appendCSV(cf, AIFS_CMP_HEADER, rows); log(`AIFS ENS comparison log ${path.basename(cf)}: ${rows.length} rows`); }
           state.aifs.logged = R.run;
         }
-        if (state.aifs.scored !== thaiDate(now)) { const S = await scoreAifs(path.join(DATA, 'history'), { now }); await writeJSON(path.join(DATA, 'aifs-score.json'), S); state.aifs.scored = thaiDate(now);
+        if (state.aifs.scored !== thaiDate(now)) { const S = await scoreAifs(path.join(DATA, 'history'), { now, drop: wxqcDrop(state.wxqc) });   // without the measurements the weather sensor check leaves out, as the script run by hand does await writeJSON(path.join(DATA, 'aifs-score.json'), S); state.aifs.scored = thaiDate(now);
           state.aifs.score = S.byDay.slice(0, 5); log(`AIFS ENS vs current weather scored: ${S.runs} runs, ${S.byDay.reduce((a, d) => a + d.t2.n, 0)} temperature pairs`); }
         aifsInfo = { file: 'data/aifs-ens.json', run: R.run, members: R.members, t1: R.times[R.times.length - 1], oro: !!R.oro, lapse: T2CFG.lapse, efoldH: T2CFG.efoldH,
           corr: rAi?.file ? 'data/aifs-t2corr.json' : null, tA: rAi?.file?.tA ?? null, cv: rAi?.cv ? { ecmwf: rAi.cv.ecmwf, terrain: rAi.cv.terrain, stations: rAi.cv.stations, n: rAi.cv.n } : null,

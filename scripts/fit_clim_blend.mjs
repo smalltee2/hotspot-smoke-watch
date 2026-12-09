@@ -8,6 +8,9 @@
 // Bangkok) in turn is left out, w is fitted on the other days and applied to it; the pooled out-of-sample forecast must again
 // have a lower RMSE, at least as many high hours caught and no larger false-alarm share than w = 0 on the same rows. A lead that
 // fails it, or has fewer than FIT.minDays days, keeps 0. Paste the printed weights into CFG.climBlend unchanged.
+// When to change CFG.climBlend (owner, 9 Dec 2026): the fit moves from day to day on a few weeks of logs, so a lead is given a weight
+// above zero only when two refits at least 7 days apart both print a weight above zero for it (paste the newer one); a lead
+// whose refit prints 0 goes back to 0 at once.
 // Run: node scripts/fit_clim_blend.mjs [historyDir] [obsDir]
 //   CAMS:  node scripts/fit_clim_blend.mjs data/history data/history
 //   SILAM: node scripts/fit_clim_blend.mjs data/history/silam data/history

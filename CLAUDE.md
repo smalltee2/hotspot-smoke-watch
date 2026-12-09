@@ -34,7 +34,9 @@ See `README.md` for the method and data sources.
    the fit has been run on about 2 weeks of `climfc-*.csv` logs (`data/history` for CAMS, `data/history/silam` for SILAM). Only
    paste in weights the fit printed; it keeps a weight only where high hours caught and false alarms are no worse.
    `scripts/climblend.mjs` applies the weights to the published series of the hourly reference monitors; the logs keep the
-   forecast before the blend, so the fit can be rerun at any time. The first fit was run on 5 Dec 2026 (logs from 21 Nov): CAMS keeps 36–72 h, SILAM all zero; refit 8 Dec 2026 (owner's decision): CAMS 0.85 / 0.8 / 0.8 / 0.75 at 36–72 h.
+   forecast before the blend, so the fit can be rerun at any time. The first fit was run on 5 Dec 2026 (logs from 21 Nov): CAMS keeps 36–72 h, SILAM all zero; refit 8 Dec 2026 (owner's decision): CAMS 0.85 / 0.8 / 0.8 / 0.75 at 36–72 h; refit 9 Dec 2026 (logs 21 Nov–9 Dec, owner's
+   decision): all zero (36/48 h no gain; 60/72 h failed leave-one-day-out). From 9 Dec (owner): a lead gets a weight above zero only
+   when two refits at least 7 days apart both print one for it (paste the newer); a lead whose refit prints 0 goes to 0 at once.
 
 ## Working notes
 

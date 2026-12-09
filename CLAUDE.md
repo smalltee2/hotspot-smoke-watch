@@ -6,7 +6,7 @@ See `README.md` for the method and data sources.
 
 ## Rules
 
-1. **Keys stay only in GitHub Secrets.** `OPENAQ_API_KEY`, `FIRMS_MAP_KEY`, `GSMAP_USER`, `GSMAP_PASS`, `IQAIR_API_KEY`, `CHAT_EXPORT_TOKEN`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `DEV_USER`, `DEV_PASS`
+1. **Keys stay only in GitHub Secrets.** `OPENAQ_API_KEY`, `FIRMS_MAP_KEY`, `GSMAP_USER`, `GSMAP_PASS`, `IQAIR_API_KEY`, `CHAT_EXPORT_TOKEN`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `DEV_USER`, `DEV_PASS`, `RESEND_API_KEY`, `FEEDBACK_TO`
    are read from `process.env` in the workflow. Never write a key, token or password into any file in the repository (code,
    data, workflow YAML, comments, commit messages) or into `data/*.json`.
 
@@ -141,6 +141,10 @@ See `README.md` for the method and data sources.
   (`push:vapid`, made by the first run), never in the repository, a log or chat. The page's test button was removed (owner, 3 Dec 2026); `/api/push` still accepts
   a test request (`functions/_webpush.js`, Web Crypto) only for a subscription already stored, at most 5 a day.
   My places (up to 10) get the same alerts with their names (table `push_place`, a 0.05° cell and the name; owner, 3 Dec 2026).
+- Feedback form and announcements (owner, 9 Dec 2026): `cloudflare/pages/functions/api/contact.js` stores a viewer's message in D1
+  (table `contact`) and e-mails it to the owner through Resend (Pages secrets `RESEND_API_KEY`, `FEEDBACK_TO`, set by
+  `cloudflare-setup.yml` from the GitHub secrets of the same names); the owner's address stays out of the page and the repository.
+  `api/announce.js` keeps the announcements in KV, written on the dev page (EXPORT_TOKEN); the page shows them as text only.
 - Main site: https://sea-haf.pages.dev (Cloudflare Pages); the GitHub Pages backup was switched off (owner, 3 Dec 2026). Public page is `/` (redesign), the original layout is `/classic.html`, the developer page `/dev.html`.
 - The redesign's glass menu frames: styles in `index_modern.html` ("Glass menu frames"), motion in `glass/nav.mjs`, WebGL2 water
   (wide layout only) in `glass/water.mjs`, wired by `glass/boot.mjs`; the workflow publishes these three to `_site/glass/`.

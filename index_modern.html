@@ -1918,6 +1918,25 @@ header.hdr-tighter .brand h1{display:none}
   .h-act small{font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .h-ai{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--ink-soft);font-size:1.05rem}
 }
+/* feedback form and announcements (owner, 9 Dec 2026) */
+.hsw-dlg{width:min(560px,calc(100vw - 32px));max-width:none;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.hsw-dlg::backdrop{background:rgba(0,0,0,.45)}
+.hsw-dlg .dlg-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.hsw-dlg h2{font-size:1.05rem;margin:0}
+.hsw-dlg .dlg-x{font:inherit;font-size:1.5rem;line-height:1;background:none;border:0;color:var(--fg);cursor:pointer;padding:2px 8px;min-width:36px;min-height:36px}
+.hsw-dlg .dlg-b{padding:14px 16px;max-height:min(75vh,640px);overflow:auto}
+.fb-f label,.annadmin label{display:block;margin:0 0 10px;font-size:.88rem}
+.fb-f select,.fb-f textarea,.fb-f input,.annadmin textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+.fb-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.fb-2{grid-template-columns:1fr}}
+.fb-hp{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
+.fb-ctx{margin:0 0 8px;font-size:.8rem}.fb-ctx p{word-break:break-all}
+.fb-a{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.ann-i{border-left:3px solid var(--line);padding:4px 0 4px 10px;margin:0 0 12px}
+.ann-i.warn{border-left-color:var(--ember)}
+.ann-i p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.btn-news{position:relative}
+.news-dot{position:absolute;top:2px;right:2px;width:8px;height:8px;border-radius:50%;background:var(--ember)}
 </style>
 <script type="module" src="glass/boot.mjs"></script>
 </head>
@@ -1940,6 +1959,7 @@ header.hdr-tighter .brand h1{display:none}
     <span id="updated" class="note"></span><div id="toast" role="status" aria-live="polite"></div>
     <a class="btn dev-only" href="perf.html" title="Live model performance: scores, charts and maps, updated every 3 hours"><span class="lbl-long" data-th="ผลการประเมินแบบจำลอง">Model performance</span><span class="lbl-short" data-th="ผลประเมิน">Scores</span></a>
     <button id="btnTour" class="btn btn-tour" type="button" title="A short tour of the page · แนะนำการใช้งานหน้านี้ทีละขั้น"><span data-th="? วิธีใช้งาน">? How to use</span></button>
+    <button id="btnNews" class="btn btn-ico btn-news" type="button" hidden title="Announcements · ประกาศ" aria-label="Announcements · ประกาศ"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg><i id="newsDot" class="news-dot" hidden></i></button><button id="btnFeedback" class="btn btn-ico" type="button" title="Send feedback or report a problem · ส่งความคิดเห็นหรือแจ้งปัญหา" aria-label="Feedback · ส่งความคิดเห็น"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg></button>
     <a class="btn btn-ico public-only" href="dev.html" title="Developer page (sign-in) · หน้าสำหรับผู้พัฒนา (ต้องเข้าสู่ระบบ)" aria-label="Developer page"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a>
     <button id="btnLang" class="btn" type="button" lang="th" title="ภาษาไทย / English">ไทย</button>
     <button id="btnRun" class="btn" type="button" title="Reload the latest data (the page also checks for new data every 3 minutes)"><span class="lbl-long" data-th="รีเฟรช">Refresh</span><span class="lbl-short" data-th="รีเฟรช">Refresh</span></button>
@@ -2157,6 +2177,8 @@ header.hdr-tighter .brand h1{display:none}
       <h3 data-th="วิธีใช้">How to use it</h3>
       <p><button id="aboutA2hs" class="btn" type="button" data-th="📱 เพิ่ม SEA-HAF ลงหน้าจอโทรศัพท์">📱 Add SEA-HAF to your phone</button></p>
       <p><button id="aboutTour" class="btn" type="button" data-th="👆 แนะนำการใช้งานหน้านี้ทีละขั้น">👆 A step-by-step tour of this page</button></p>
+      <p><button id="aboutFeedback" class="btn" type="button" data-th="💬 ส่งความคิดเห็นหรือแจ้งปัญหา">💬 Send feedback or report a problem</button></p>
+      <p><button id="aboutNews" class="btn" type="button" hidden data-th="📢 ประกาศ">📢 Announcements</button></p>
       <p><a id="aboutGuide" class="btn" href="guide.html" data-th="📖 คู่มือการใช้งานฉบับเต็ม (คอมพิวเตอร์และมือถือ) · ดาวน์โหลด PDF ได้">📖 Full user guide (computer and phone) · PDF download</a></p>
       <ul class="note">
         <li data-th="กดปุ่มเป้าเล็งบนแผนที่ เพื่อดูค่าฝุ่นและไฟใกล้ตำแหน่งของคุณ">Tap the target button on the map to see PM<sub>2.5</sub> and nearby fires where you are.</li>
@@ -7309,6 +7331,105 @@ if(!PUBLIC){ const pane=document.getElementById('pane-method');
         try{ const r=await fetch(u,{method:'POST',headers:{...hdr(),'Content-Type':'application/json'},body:JSON.stringify({q:x.q,y:b.dataset.y})}); if(!r.ok) throw 0; row.remove(); j.waiting--; j.labelled++; st.textContent=T(`${j.waiting} waiting, ${j.labelled} labelled so far`,`รอติดหัวข้อ ${j.waiting} ข้อ ติดแล้ว ${j.labelled} ข้อ`); }
         catch(err){ row.querySelectorAll('button').forEach(z=>z.disabled=false); st.textContent=T('Not saved, try again.','บันทึกไม่สำเร็จ ลองอีกครั้ง'); } }; }
     box.querySelector('button').onclick=load; inp.addEventListener('keydown',e=>{ if(e.key==='Enter') load(); }); } }
+// ---- feedback form and announcements (owner, 9 Dec 2026; cloudflare/pages/functions/api/contact.js and announce.js).
+// Feedback: the viewer writes a message (name and address optional); the page adds the context shown in the form (page, area, time
+// shown, map point, language, build) so a report can be followed up; the Function stores it and e-mails it to the developers (the
+// address is a Pages secret, never in the page). Announcements: written on the dev page; a new one opens once by itself (remembered
+// in this browser), all in force are under the megaphone button. Text only: shown with textContent, https links made clickable.
+const FB_API='api/contact', ANN_API='api/announce';
+function hswDialog(title,cls=''){ const d=document.createElement('dialog'); d.className='hsw-dlg '+cls;
+  d.innerHTML=`<div class="dlg-h"><h2></h2><button type="button" class="dlg-x" aria-label="${T('Close','ปิด')}">×</button></div><div class="dlg-b"></div>`;
+  d.querySelector('h2').textContent=title; d.querySelector('.dlg-x').onclick=()=>d.close();
+  d.addEventListener('close',()=>d.remove()); d.addEventListener('click',e=>{ if(e.target===d) d.close(); });
+  document.body.append(d); return d; }
+function fbContext(){ const opt=id=>{ const e=$(id); return e&&e.selectedIndex>=0&&!e.closest('[hidden]')?e.options[e.selectedIndex].text.trim():''; };
+  const area=[opt('region'),opt('provSel')].filter(x=>x&&!/^(all|ทั้ง)/i.test(x)).join(' / ')||opt('region');
+  let tm=''; try{ tm=S.times?.length?fmtT(curT()):''; }catch(e){}
+  return [location.origin+location.pathname+location.hash, area&&T('area: ','พื้นที่: ')+area, tm&&T('time shown: ','เวลาที่แสดง: ')+tm,
+    CLICK?T('map point: ','จุดบนแผนที่: ')+CLICK.lat.toFixed(3)+', '+CLICK.lon.toFixed(3):'', 'lang: '+LANG,
+    'build: '+(document.querySelector('meta[name="build"]')?.content||'-'), innerWidth+'×'+innerHeight].filter(Boolean).join(' · '); }
+function openFeedback(){
+  const d=hswDialog(T('Send feedback to the SEA-HAF team','ส่งความคิดเห็นถึงทีม SEA-HAF'),'fb-dlg'), ctx=fbContext();
+  const K=[['bug',T('Something does not work','ใช้งานไม่ได้ / พบข้อผิดพลาด')],['data',T('A value looks wrong','ค่าฝุ่นหรือข้อมูลดูไม่ถูกต้อง')],['idea',T('Suggestion','ข้อเสนอแนะ')],['question',T('Question','คำถาม')],['other',T('Other','อื่น ๆ')]];
+  d.querySelector('.dlg-b').innerHTML=`<form class="fb-f" novalidate>
+    <label>${T('About','เรื่อง')}<select name="kind">${K.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('')}</select></label>
+    <label>${T('Details','รายละเอียด')} <small>${T('(please be as specific as you can)','(ระบุให้ละเอียดที่สุด เช่น จุดไหน เวลาไหน)')}</small><textarea name="msg" rows="6" maxlength="2000" required></textarea></label>
+    <div class="fb-2"><label>${T('Name (optional)','ชื่อ (ไม่บังคับ)')}<input name="name" maxlength="80" autocomplete="name"></label>
+      <label>${T('E-mail for a reply (optional)','อีเมลสำหรับตอบกลับ (ไม่บังคับ)')}<input name="email" type="email" maxlength="120" autocomplete="email"></label></div>
+    <label class="fb-hp" aria-hidden="true">Website<input name="hp" tabindex="-1" autocomplete="off"></label>
+    <details class="fb-ctx"><summary>${T('Sent with it (to help us find the problem)','ส่งไปด้วย (ช่วยให้หาปัญหาได้เร็วขึ้น)')}</summary><p class="note"></p></details>
+    <p class="note">${T('Goes to the SEA-HAF team only, never published. Your name and address are kept only to reply.','ส่งถึงทีม SEA-HAF เท่านั้น ไม่เผยแพร่ ชื่อและอีเมลใช้เพื่อตอบกลับเท่านั้น')}</p>
+    <div class="fb-st note" role="status" aria-live="polite"></div>
+    <div class="fb-a"><button type="button" class="btn fb-cancel">${T('Cancel','ยกเลิก')}</button><button type="submit" class="btn primary">${T('Send','ส่ง')}</button></div></form>`;
+  const f=d.querySelector('form'), st=d.querySelector('.fb-st'); d.querySelector('.fb-ctx p').textContent=ctx;
+  d.querySelector('.fb-cancel').onclick=()=>d.close();
+  f.onsubmit=async e=>{ e.preventDefault(); const v=Object.fromEntries(new FormData(f)); v.msg=String(v.msg||'').trim();
+    if(v.msg.length<5){ st.textContent=T('Please write a few words first.','กรุณาเขียนรายละเอียดก่อนส่ง'); f.msg.focus(); return; }
+    if(v.email&&!f.email.checkValidity()){ st.textContent=T('That e-mail address does not look right.','รูปแบบอีเมลไม่ถูกต้อง'); f.email.focus(); return; }
+    const sb=f.querySelector('[type=submit]'); sb.disabled=true; st.textContent=T('Sending…','กำลังส่ง…');
+    try{ const r=await fetch(FB_API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({...v,ctx,lang:LANG})});
+      if(r.status===429){ st.textContent=T('Sorry, at most 5 messages a day can be sent from here.','ขออภัย ส่งได้ไม่เกินวันละ 5 ข้อความ'); sb.disabled=false; return; }
+      if(!r.ok) throw new Error(r.status);
+      d.close(); toast(T('Thank you! Your message was sent to the SEA-HAF team.','ขอบคุณครับ ส่งความคิดเห็นถึงทีม SEA-HAF แล้ว'),6000); }
+    catch(err){ sb.disabled=false; st.textContent=T('Could not send. Check the connection and try again.','ส่งไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองใหม่'); } };
+  d.showModal(); f.msg.focus(); }
+// announcements: plain text, with https links clickable
+function annNode(a){ const box=document.createElement('div'); box.className='ann-i'+(a.level==='warn'?' warn':'');
+  const h=document.createElement('small'); h.className='note'; h.textContent=fmtT(Date.parse(a.t))+(a.until?T(' · until ',' · ถึง ')+a.until:''); box.append(h);
+  const p=document.createElement('p'); const txt=(LANG==='th'?a.th||a.en:a.en||a.th)||'';
+  txt.split(/(https:\/\/[^\s<>"]+)/).forEach((s,i)=>{ if(i%2){ const l=document.createElement('a'); l.href=s; l.textContent=s; l.target='_blank'; l.rel='noopener'; p.append(l); } else p.append(s); });
+  box.append(p); return box; }
+const ANN={list:[], seen:new Set(((()=>{ try{ return JSON.parse(localStorage.getItem('hsw.annSeen')||'[]'); }catch(e){ return []; } })()))};
+function annMarkSeen(){ ANN.list.forEach(a=>ANN.seen.add(a.id)); try{ localStorage.setItem('hsw.annSeen',JSON.stringify([...ANN.seen].slice(-50))); }catch(e){} annSync(); }
+function annSync(){ const n=ANN.list.filter(a=>!ANN.seen.has(a.id)).length;
+  for(const id of ['btnNews','aboutNews']){ const b=$(id); if(b) b.hidden=!ANN.list.length; }
+  const dot=$('newsDot'); if(dot) dot.hidden=!n; }
+function openNews(only){ const d=hswDialog(T('Announcements','ประกาศ'),'ann-dlg'), b=d.querySelector('.dlg-b'), L=only||ANN.list;
+  if(!L.length) b.textContent=T('No announcements right now.','ยังไม่มีประกาศในขณะนี้'); else L.forEach(a=>b.append(annNode(a)));
+  const ok=document.createElement('div'); ok.className='fb-a'; ok.innerHTML=`<button type="button" class="btn primary">${T('OK','รับทราบ')}</button>`; ok.querySelector('button').onclick=()=>d.close(); b.append(ok);
+  d.addEventListener('close',annMarkSeen); d.showModal(); }
+async function loadNews(){ try{ const r=await fetch(ANN_API,{cache:'no-cache'}); if(!r.ok) return; ANN.list=(await r.json()).list||[]; }catch(e){ return; }
+  annSync(); const fresh=ANN.list.filter(a=>!ANN.seen.has(a.id));
+  if(fresh.length&&!document.querySelector('dialog[open]')) setTimeout(()=>{ if(!document.querySelector('dialog[open]')) openNews(fresh); },1500); }
+for(const id of ['btnFeedback','aboutFeedback']){ const b=$(id); if(b) b.onclick=openFeedback; }
+for(const id of ['btnNews','aboutNews']){ const b=$(id); if(b) b.onclick=()=>openNews(); }
+if(location.protocol.startsWith('http')) loadNews();
+// --- dev page: write and remove announcements, read the feedback (same key as the labelling queue above: EXPORT_TOKEN)
+if(!PUBLIC){ const pane=document.getElementById('pane-method');
+  if(pane){ const box=document.createElement('div'); box.className='chatlabel annadmin';
+    box.innerHTML=`<h3>${T('Announcements and feedback','ประกาศถึงผู้ใช้ และความคิดเห็นจากผู้ใช้')}</h3>
+      <p class="note">${T('An announcement opens once by itself for every viewer (public pages and this page), then stays under the megaphone button until its last day. Plain text; https links become clickable.','ประกาศจะเด้งขึ้นครั้งเดียวสำหรับผู้ใช้ทุกคน (หน้าสาธารณะและหน้านี้) แล้วอยู่ในปุ่มประกาศ (โทรโข่ง) จนถึงวันสุดท้ายที่กำหนด เป็นข้อความธรรมดา ลิงก์ https กดได้')}</p>
+      <div class="cl-in"><input type="password" autocomplete="off" aria-label="EXPORT_TOKEN" placeholder="${T('key (EXPORT_TOKEN)','รหัส (EXPORT_TOKEN)')}"><button class="btn" type="button" data-a="load">${T('Load','โหลด')}</button></div>
+      <label>${T('Thai','ภาษาไทย')}<textarea rows="3" data-f="th" maxlength="1500"></textarea></label>
+      <label>English<textarea rows="3" data-f="en" maxlength="1500"></textarea></label>
+      <div class="cl-in"><select data-f="level"><option value="info">${T('Notice','แจ้งให้ทราบ')}</option><option value="warn">${T('Important','สำคัญ')}</option></select>
+        <label>${T('Last day','วันสุดท้าย')} <input type="date" data-f="until"></label><button class="btn primary" type="button" data-a="post">${T('Post','เผยแพร่')}</button></div>
+      <div class="cl-st note"></div><div class="ann-list"></div><h3>${T('Feedback from viewers','ความคิดเห็นจากผู้ใช้')}</h3><div class="fb-list"></div>`;
+    pane.prepend(box);
+    const inp=box.querySelector('input[type=password]'), st=box.querySelector('.cl-st'), F=k=>box.querySelector(`[data-f="${k}"]`);
+    try{ inp.value=sessionStorage.getItem('hsw.labelTok')||''; }catch(e){}
+    const hdr=()=>({Authorization:'Bearer '+inp.value.trim(),'Content-Type':'application/json'});
+    const showAnn=list=>{ const el=box.querySelector('.ann-list'); el.textContent=''; if(!list.length){ el.textContent=T('No announcements.','ยังไม่มีประกาศ'); return; }
+      for(const a of list){ const row=annNode(a); const del=document.createElement('button'); del.className='btn'; del.type='button'; del.textContent=T('Remove','ลบ');
+        del.onclick=async()=>{ const r=await fetch(ANN_API,{method:'POST',headers:hdr(),body:JSON.stringify({del:a.id})}); if(r.ok) showAnn((await r.json()).list); else st.textContent=T('Not removed.','ลบไม่สำเร็จ'); };
+        row.append(del); el.append(row); } };
+    async function load(){ try{ sessionStorage.setItem('hsw.labelTok',inp.value.trim()); }catch(e){} st.textContent='…';
+      try{ const [ra,rf]=await Promise.all([fetch(ANN_API,{headers:hdr(),cache:'no-store'}),fetch(FB_API+'?n=60',{headers:hdr(),cache:'no-store'})]);
+        if(rf.status===401){ st.textContent=T('Wrong key.','รหัสไม่ถูกต้อง'); return; }
+        showAnn((await ra.json()).list||[]); const j=await rf.json(), el=box.querySelector('.fb-list'); el.textContent='';
+        st.textContent=j.mail?T('Feedback is e-mailed (Resend).','ความคิดเห็นส่งเข้าอีเมลแล้ว (Resend)'):T('E-mail not set up: add the RESEND_API_KEY and FEEDBACK_TO secrets and run "Cloudflare setup".','ยังไม่ได้ตั้งการส่งอีเมล: เพิ่ม secret RESEND_API_KEY และ FEEDBACK_TO แล้วรัน "Cloudflare setup"');
+        if(!j.rows.length) el.textContent=T('No feedback yet.','ยังไม่มีความคิดเห็น');
+        for(const x of j.rows){ const r=document.createElement('div'); r.className='ann-i'; const h=document.createElement('small'); h.className='note';
+          h.textContent=`#${x.id} · ${fmtT(Date.parse(x.t))} · ${x.kind}${x.name?' · '+x.name:''}${x.email?' · '+x.email:''}${x.mailed?' · ✉':''}`;
+          const p=document.createElement('p'); p.textContent=x.msg; const c=document.createElement('small'); c.className='note'; c.textContent=x.ctx||''; r.append(h,p,c); el.append(r); } }
+      catch(e){ st.textContent=T('Could not load.','โหลดไม่สำเร็จ'); } }
+    box.querySelector('[data-a=load]').onclick=load;
+    box.querySelector('[data-a=post]').onclick=async()=>{ const body={th:F('th').value,en:F('en').value,level:F('level').value,until:F('until').value};
+      if(!body.th.trim()&&!body.en.trim()){ st.textContent=T('Write the announcement first.','เขียนประกาศก่อน'); return; }
+      const r=await fetch(ANN_API,{method:'POST',headers:hdr(),body:JSON.stringify(body)});
+      if(r.status===401){ st.textContent=T('Wrong key.','รหัสไม่ถูกต้อง'); return; }
+      if(!r.ok){ st.textContent=T('Not posted.','เผยแพร่ไม่สำเร็จ'); return; }
+      F('th').value=F('en').value=''; showAnn((await r.json()).list); st.textContent=T('Posted.','เผยแพร่แล้ว'); }; } }
 // ---- phone app, public page (redesigned page: #pane-home, #mSeg, #mTop; screens ≤ 860 px; owner, 4 Dec 2026, after the mobile
 // mock-up): five views on the bottom bar instead of a sheet over the map. body[data-view] = home | map | warn | ask | more.
 // Home answers "how is the air where I am" without a tap (the value, its Thai PCD band (orange above 37.5), advice, the weather and

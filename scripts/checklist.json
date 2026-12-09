@@ -664,14 +664,16 @@
   },
   {
    "id": "deploy",
-   "what": "Cloudflare Pages deploy, with the Pages Functions (chat feedback and labels, push subscriptions)",
+   "what": "Cloudflare Pages deploy, with the Pages Functions (chat feedback and labels, push subscriptions, the feedback form, announcements)",
    "code": [
     "cloudflare/pages/functions/_common.js",
     "cloudflare/pages/functions/api/export.js",
     "cloudflare/pages/functions/api/feedback.js",
     "cloudflare/pages/functions/api/generated.js",
     "cloudflare/pages/functions/api/label.js",
-    "cloudflare/pages/functions/api/suggest.js"
+    "cloudflare/pages/functions/api/suggest.js",
+    "cloudflare/pages/functions/api/contact.js",
+    "cloudflare/pages/functions/api/announce.js"
    ],
    "step": "Deploy to Cloudflare Pages",
    "stepId": "deploy"

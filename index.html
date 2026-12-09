@@ -2034,8 +2034,11 @@ function syncSilamUI(){ for(const [k,id] of Object.entries(ALT_RADIO)){ const el
 // keeps S.hots, the FIRMS window of UTC today + yesterday. HOT_OLD: the older detections of the 48-h view (hotspots.older, map only)
 let HOT_WIN=+store.get('hsw.hotWin')===48?48:24, HOT_OLD=[];
 const hotRows=rows=>(rows||[]).map(([lat,lon,frp,t,conf,sat,igbp])=>({lat,lon,frp,t,igbp:igbp??null,sat:sat||'VIIRS',level:conf==='l'?'l':conf==='h'?'h':'n',pass:`${sat}|${Math.round(t/6e5)}`})).filter(h=>inBox(h.lat,h.lon,REGIONS.msea.bbox));
+// the hotspots of the chosen window (live data): the map layer, the summary counts and the province table (owner, 9 Dec 2026)
+function mapHots(){ if(S.mode!=='live') return S.hots; const now=Date.now(), minc=$('minconf').value;
+  return (HOT_WIN>24?S.hots.concat(HOT_OLD.filter(h=>confOK(h,minc))):S.hots).filter(h=>now-h.t<=HOT_WIN*36e5); }
 function syncHotWin(){ document.querySelectorAll('[data-hotwin]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.hotwin===HOT_WIN))); }
-document.querySelectorAll('[data-hotwin]').forEach(b=>b.addEventListener('click',()=>{ HOT_WIN=+b.dataset.hotwin; store.set('hsw.hotWin',String(HOT_WIN)); syncHotWin(); drawHotspots(); }));
+document.querySelectorAll('[data-hotwin]').forEach(b=>b.addEventListener('click',()=>{ HOT_WIN=+b.dataset.hotwin; store.set('hsw.hotWin',String(HOT_WIN)); syncHotWin(); drawHotspots(); renderSummary(); renderProvinces(); }));
 syncHotWin();
 function pipelineHotspots(d){
   HOT_OLD=hotRows(d.hotspots?.older);
@@ -4455,7 +4458,9 @@ const DL=(en,th)=>`data-en="${esc(en)}" data-th="${esc(th)}"`;   // both languag
 function nearestTown(lat,lon){let best=null,d=1e9;for(const t of TOWNS){const k=haversineKm(lat,lon,t.lat,t.lon);if(k<d){d=k;best=t;}}return {t:best,d};}
 function renderAll(){renderSummary();renderAreaTrend();renderWarnings();renderStations();renderSources();drawTowns();updateTimeLabel();renderAcc();renderLongRange();drawAcc();drawIq();}
 function renderSummary(){
-  const hr=S.hots.filter(h=>inRegion(h.lat,h.lon)), sr=S.sources.filter(c=>inRegion(c.lat,c.lon));
+  // counts of the hotspot window shown on the map (24 or 48 h); groups and FRP grouped from the same hotspots as the model groups
+  // them (0.1° cell × local day); the smoke model itself keeps S.sources
+  const mh=mapHots(), hr=mh.filter(h=>inRegion(h.lat,h.lon)), sr=(mh===S.hots?S.sources:clusterSources(mh,0.1,+$('fuel').value,$('fuelLC').checked,$('fireProf').value!=='const')).filter(c=>inRegion(c.lat,c.lon));
   // groups are per 0.1° cell and local day; count each cell once and take its strongest day
   const cells=new Map(); for(const c of sr){const k=Math.floor(c.lat/0.1)+':'+Math.floor(c.lon/0.1); cells.set(k,Math.max(cells.get(k)||0,c.frp));}
   $('sHot').textContent=hr.length.toLocaleString(); $('sSrc').textContent=cells.size.toLocaleString();
@@ -4844,7 +4849,7 @@ function placeLine(lat,lon){ const pv=provinceOf(lat,lon), d=admAt(2,lat,lon), t
   return [t?admName(t,3):'',d?admName(d,2):'',prov].filter(Boolean).join(LANG==='th'?' ':', '); }
 function renderProvinces(){
   const m=new Map(),now=Date.now();
-  for(const h of S.hots){if(!inRegion(h.lat,h.lon)) continue; if(h.prov===undefined)h.prov=provinceOf(h.lat,h.lon);const k=h.prov?h.prov.n+'|'+h.prov.c:'Outside mapped provinces|';
+  for(const h of mapHots()){if(!inRegion(h.lat,h.lon)) continue; if(h.prov===undefined)h.prov=provinceOf(h.lat,h.lon);const k=h.prov?h.prov.n+'|'+h.prov.c:'Outside mapped provinces|';
     let o=m.get(k);if(!o){o={p:h.prov,n:0,f:0,r:0};m.set(k,o);}o.n++;o.f+=h.frp;if(now-h.t<12*36e5)o.r++;}
   const rows=[...m.values()].sort((a,b)=>b.n-a.n).slice(0,40);
   $('provTable').querySelector('tbody').innerHTML=rows.map(o=>`<tr><td>${o.p?esc(provName(o.p))+(LANG!=='th'&&o.p.th?` <span class="note">${esc(o.p.th)}</span>`:'')+` <span class="note">${CN[o.p.c]||''}</span>`:`<span class="note">${T('Outside mapped provinces','นอกเขตจังหวัดในแผนที่')}</span>`}</td><td class="num">${o.n}</td><td class="num dev-only">${fmtN(o.f)}</td><td class="num">${o.r}</td></tr>`).join('')
@@ -4862,8 +4867,7 @@ function renderSources(){renderProvinces();
 function drawHotspots(){
   hotLayer.clearLayers(); const ember=cssVar('--ember'), ring=cssVar('--fire-ring')||ember;   // ring: the redesign outlines fire points so they read as points, never as a band colour
   const now=Date.now(), big=cssVar('--fire-ring')?4:7, k=cssVar('--fire-ring')?0.6:0.9;     // and keeps them small, so hundreds of detections do not merge into blobs
-  const minc=$('minconf').value, list=HOT_WIN>24&&S.mode==='live'?S.hots.concat(HOT_OLD.filter(h=>confOK(h,minc))):S.hots;
-  for(const h of list){if(!inRegion(h.lat,h.lon)) continue; const age=(now-h.t)/36e5; if(S.mode==='live'&&age>HOT_WIN) continue;
+  for(const h of mapHots()){if(!inRegion(h.lat,h.lon)) continue; const age=(now-h.t)/36e5;
     L.circleMarker([h.lat,h.lon],{radius:2.5+Math.min(big,Math.sqrt(h.frp)*k),weight:1,color:ring,fillColor:ember,fillOpacity:age<12?0.9:0.45,opacity:age<12?0.9:0.45})
      .bindTooltip(()=>{if(h.prov===undefined)h.prov=provinceOf(h.lat,h.lon);return `${h.prov?esc(provName(h.prov))+(LANG!=='th'&&h.prov.th?' ('+esc(h.prov.th)+')':'')+'<br>':''}FRP ${fmtN(h.frp)} MW · ${h.sat} · ${fmtT(h.t)}`;}).addTo(hotLayer);}
 }

@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { isSpike, latestCheck, resetAfterSpikes, dropSpikes, neighbourSpikes, stuckNow, NSPIKE, STUCK } from './obsqc.mjs';
+import { isSpike, latestCheck, resetAfterSpikes, dropSpikes, neighbourSpikes, stuckNow, flatNow, NSPIKE, STUCK } from './obsqc.mjs';
 const H = 3600e3, ser = vals => vals.map((v, i) => [i * H, v]);
 test('the a4t:19t fault of 25 Nov 2026 is dropped, both hours', () => {
   const { kept, dropped } = dropSpikes(ser([50, 54, 33, 904, 998, 37]));
@@ -129,4 +129,16 @@ test('a value above 300 with nothing in the 3 hours before it waits for the next
   assert.deepEqual(dropSpikes([[h(5), 998], [h(9), 600]]).dropped, [[h(5), 998], [h(9), 600]]);       // nothing within 3 hours; the later value waits in its turn
   assert.equal(dropSpikes([[h(5), 420], [h(6), 380], [h(7), 400]]).dropped.length, 0);               // a real episode at the start of the window
   assert.equal(dropSpikes([[h(5), 250], [h(6), 20]]).dropped.length, 0);                             // not above 300: as before
+});
+
+// stuck at a non-zero value (a4t:bkp77t, 25.0 for 34 h, 29 Nov - 1 Dec 2026)
+test('flat: 18 identical hours above zero are stuck, 17 are not, a changed value clears it', () => {
+  const run = (n, v, gapAt = -1) => Array.from({ length: n }, (_, i) => [(i + (i > gapAt && gapAt >= 0 ? 1 : 0)) * H, v]);
+  const now = 40 * H;
+  assert.equal(STUCK.flatH, 18);
+  let f = flatNow({ s: run(18, 25) }, 17 * H); assert.deepEqual([...f], ['s']); assert.equal(f.info.get('s').run, 18); assert.equal(f.info.get('s').kind, 'flat');
+  assert.equal(flatNow({ s: run(17, 6) }, 16 * H).size, 0);                                  // the longest natural run seen (17 h at 6)
+  assert.equal(flatNow({ s: [...run(18, 25), [18 * H, 26]] }, 18 * H).size, 0);               // value changed
+  assert.equal(flatNow({ s: run(18, 25, 8) }, 18 * H).size, 0);                               // a missing hour breaks the run
+  assert.equal(flatNow({ s: run(30, 0) }, 29 * H).size, 0);                                   // zeros are the zero test's
 });

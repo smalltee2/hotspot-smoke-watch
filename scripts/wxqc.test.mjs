@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { dayStats, verdict, step, wxqcDrop, cleanWx, judgeDays, WXQC, WXQC_REF } from './wxqc.mjs';
+import { dayStats, verdict, step, wxqcDrop, wxqcSeasonDrop, cleanWx, judgeDays, WXQC, WXQC_REF } from './wxqc.mjs';
 const H = 3600e3, t0 = Date.parse('2026-12-01T00:00:00+07:00') + H;   // hour ending 01:00 Thai time
 const day = (f, g) => Array.from({ length: 24 }, (_, i) => [t0 + i * H, f(i), g(i)]);
 const cyc = (i, a, m) => m + a * Math.sin((i - 9) / 24 * 2 * Math.PI);
@@ -49,4 +49,17 @@ test('reference list: always left out whatever the verdicts, only the listed var
   assert.ok(drop('a4t:5t', 't2', 0) && drop('a4t:5t', 'rh', 1e13) && !drop('a4t:5t', 'ws', 0) && !drop('a4t:5t', 'wd', 0) && !drop('a4t:6t', 't2', 0));
   assert.ok(wxqcDrop({})('a4t:96t', 't2', 0) && wxqcDrop({})('a4t:96t', 'rh', 0) && !wxqcDrop({})('a4t:96t', 'ws', 0));   // the default list
   for (const [id, x] of Object.entries(WXQC_REF)) { assert.match(id, /^a4t:\d+t$/); for (const [k, why] of Object.entries(x)) { assert.ok(['t2', 'rh', 'ws'].includes(k)); assert.ok(why.length > 40); } }
+});
+
+test('season-store drop: before the first judged day, every row of a station-variable ever flagged', () => {
+  const t0 = Date.parse(WXQC.judgedFrom + 'T00:00:00+07:00'), D = 864e5;
+  const Q = { out: { 'a4t:1t|t2': { since: t0 + 5 * D } }, periods: [['a4t:2t', 'ws', t0 + D, t0 + 3 * D]] };
+  const drop = wxqcSeasonDrop(Q, {});
+  assert.equal(drop('a4t:1t', 't2', t0 - D), true);    // unjudged era, flagged now
+  assert.equal(drop('a4t:1t', 't2', t0 + 2 * D), false); // judged clean then
+  assert.equal(drop('a4t:1t', 't2', t0 + 6 * D), true);  // flagged
+  assert.equal(drop('a4t:2t', 'wd', t0 - D), true);     // closed period, unjudged era; wd follows ws
+  assert.equal(drop('a4t:2t', 'ws', t0 + 4 * D), false);
+  assert.equal(drop('a4t:3t', 't2', t0 - D), false);    // never flagged
+  assert.equal(drop('a4t:1t', 'pr', t0 - D), false);    // rain is not a sensor variable here
 });

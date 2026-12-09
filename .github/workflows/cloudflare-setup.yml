@@ -5,6 +5,8 @@ name: Cloudflare setup
 #   D1 database "sea-haf-db" with the tables of cloudflare/pages/schema.sql (the chat's labelled questions),
 #   KV namespace "sea-haf-kv" (short-lived counters, e.g. the chat's per-day limit),
 #   Pages secret EXPORT_TOKEN (= the CHAT_EXPORT_TOKEN GitHub secret; the weekly chat training reads the questions with it).
+#   Pages secrets RESEND_API_KEY and FEEDBACK_TO (= the GitHub secrets of the same names; the feedback form e-mails the owner
+#   through Resend, functions/api/contact.js; the owner's address stays out of the page and the repository).
 # Then writes the D1 / KV ids (not secrets) into cloudflare/pages/wrangler.toml and commits it. Needs the GitHub secrets
 # CLOUDFLARE_API_TOKEN (account permissions: Cloudflare Pages Edit, D1 Edit, Workers KV Storage Edit) and CLOUDFLARE_ACCOUNT_ID,
 # made by the owner. Nothing is printed of any secret; existing resources are kept as they are.
@@ -22,6 +24,8 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CHAT_EXPORT_TOKEN: ${{ secrets.CHAT_EXPORT_TOKEN }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      FEEDBACK_TO: ${{ secrets.FEEDBACK_TO }}
       PROJECT: sea-haf
       DB_NAME: sea-haf-db
       KV_TITLE: sea-haf-kv
@@ -60,6 +64,12 @@ jobs:
       - name: Pages secret EXPORT_TOKEN (from the CHAT_EXPORT_TOKEN secret)
         if: env.CHAT_EXPORT_TOKEN != ''
         run: cd "$RUNNER_TEMP" && printf '%s' "$CHAT_EXPORT_TOKEN" | npx -y wrangler@4.160.1 pages secret put EXPORT_TOKEN --project-name "$PROJECT"
+      - name: Pages secrets RESEND_API_KEY and FEEDBACK_TO (the feedback form's e-mail)
+        if: env.RESEND_API_KEY != '' && env.FEEDBACK_TO != ''
+        run: |
+          cd "$RUNNER_TEMP"
+          printf '%s' "$RESEND_API_KEY" | npx -y wrangler@4.160.1 pages secret put RESEND_API_KEY --project-name "$PROJECT"
+          printf '%s' "$FEEDBACK_TO" | npx -y wrangler@4.160.1 pages secret put FEEDBACK_TO --project-name "$PROJECT"
       - name: Commit the ids
         run: |
           git config user.name "hotspot-bot"

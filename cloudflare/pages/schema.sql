@@ -64,3 +64,17 @@ CREATE TABLE IF NOT EXISTS push_place (
   t_now    TEXT,
   PRIMARY KEY (endpoint, lat, lon)
 );
+-- The viewers' feedback form (functions/api/contact.js; owner, 9 Dec 2026): the message, its kind, the name and e-mail address the
+-- viewer chose to give (both optional), the page context the form showed before sending, the time, and whether it was e-mailed to
+-- the owner (Resend). Rows older than a year are deleted. Made on first use by the Function as well.
+CREATE TABLE IF NOT EXISTS contact (
+  id     INTEGER PRIMARY KEY AUTOINCREMENT,
+  t      TEXT NOT NULL,
+  kind   TEXT NOT NULL,    -- bug / data / idea / question / other
+  msg    TEXT NOT NULL,    -- 5-2000 characters
+  name   TEXT,
+  email  TEXT,
+  ctx    TEXT,             -- page address, area, time shown, map point, language, build
+  lang   TEXT,
+  mailed INTEGER NOT NULL DEFAULT 0
+);

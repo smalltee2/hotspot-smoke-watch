@@ -640,6 +640,23 @@ header.hdr-tighter .brand h1{display:none}
 .ann-i p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .btn-news{position:relative}
 .news-dot{position:absolute;top:2px;right:2px;width:8px;height:8px;border-radius:50%;background:var(--ember)}
+/* announcements menu (owner, 9 Dec 2026, after NASA FIRMS): announcements, the page tour and the guide under one button */
+.ann-dd{position:fixed;z-index:2500;min-width:220px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:2px}
+.ann-dd[hidden]{display:none}
+.ann-dd>button,.ann-dd>a{all:unset;box-sizing:border-box;display:block;padding:9px 12px;border-radius:7px;color:var(--fg);cursor:pointer;font-size:.9rem;white-space:nowrap}
+.ann-dd>button:hover,.ann-dd>a:hover,.ann-dd>button:focus-visible,.ann-dd>a:focus-visible{background:color-mix(in srgb,var(--fg) 10%,transparent);outline:none}
+.ann-dd #btnTour{display:block!important}
+@media (max-width:860px){.hdr-txt{display:none}}
+/* header, right side (owner, 9 Dec 2026: fewer buttons): one status group (data state · updated · refresh), the announcements menu
+   (announcements, tour, guide, developer page; placed under its button when opened), feedback, language */
+.st-grp{display:inline-flex;align-items:center;gap:6px;padding:2px 2px 2px 4px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--panel) 70%,transparent)}
+.st-grp .chip{border:0;background:transparent;padding:3px 6px}
+.st-grp #updated{white-space:nowrap}
+.st-grp #btnRun{border:0;background:transparent;box-shadow:none;min-height:0;min-width:0;padding:5px;border-radius:50%;opacity:.75;color:var(--fg)}
+.st-grp #btnRun:hover,.st-grp #btnRun:focus-visible{opacity:1;background:color-mix(in srgb,var(--fg) 10%,transparent)}
+.st-grp #btnRun:disabled svg{animation:hsw-spin 1s linear infinite}
+@keyframes hsw-spin{to{transform:rotate(360deg)}}
+.ann-dd hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
 </style>
 </head>
 <body>
@@ -654,14 +671,12 @@ header.hdr-tighter .brand h1{display:none}
     <button id="btnSum" class="btn btn-sum" type="button" title="Forecast summary: today, tomorrow and the next two days"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg><span class="lbl-long" data-th="สรุปพยากรณ์">Forecast summary</span><span class="lbl-short" data-th="สรุป">Summary</span></button>
   </div>
   <div class="status">
-    <span id="modeChip" class="chip">No data</span>
-    <span id="updated" class="note"></span><div id="toast" role="status" aria-live="polite"></div>
+    <span class="st-grp"><span id="modeChip" class="chip">No data</span><span id="updated" class="note"></span><button id="btnRun" class="btn" type="button" title="Reload the latest data · โหลดข้อมูลล่าสุดอีกครั้ง"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span class="vh" data-th="รีเฟรช">Refresh</span></button></span><div id="toast" role="status" aria-live="polite"></div>
     <a class="btn dev-only" href="perf.html" title="Live model performance: scores, charts and maps, updated every 3 hours"><span class="lbl-long" data-th="ผลการประเมินแบบจำลอง">Model performance</span><span class="lbl-short" data-th="ผลประเมิน">Scores</span></a>
-    <button id="btnTour" class="btn btn-tour" type="button" title="A short tour of the page · แนะนำการใช้งานหน้านี้ทีละขั้น"><span data-th="? วิธีใช้งาน">? How to use</span></button>
-    <button id="btnNews" class="btn btn-ico btn-news" type="button" hidden title="Announcements · ประกาศ" aria-label="Announcements · ประกาศ"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg><i id="newsDot" class="news-dot" hidden></i></button><button id="btnFeedback" class="btn btn-ico" type="button" title="Send feedback or report a problem · ส่งความคิดเห็นหรือแจ้งปัญหา" aria-label="Feedback · ส่งความคิดเห็น"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg></button>
-    <a class="btn btn-ico public-only" href="dev.html" title="Developer page (sign-in) · หน้าสำหรับผู้พัฒนา (ต้องเข้าสู่ระบบ)" aria-label="Developer page"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a>
+    <button id="btnNews" class="btn btn-news" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="annMenu" title="Announcements and help · ประกาศและวิธีใช้งาน"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg> <span class="hdr-txt" data-th="ประกาศ ▾">Announcements ▾</span><i id="newsDot" class="news-dot" hidden></i></button>
+      <div id="annMenu" class="ann-dd" role="menu" hidden><button id="annMenuNews" type="button" role="menuitem" data-th="📢 ประกาศถึงผู้ใช้">📢 Notifications</button><button id="btnTour" class="btn-tour" type="button" role="menuitem" title="A short tour of the page · แนะนำการใช้งานหน้านี้ทีละขั้น" data-th="❓ วิธีใช้งาน (แนะนำทีละขั้น)">❓ How to use (step-by-step tour)</button><a id="annMenuGuide" href="guide.html" role="menuitem" data-th="📖 คู่มือการใช้งานฉบับเต็ม">📖 Full user guide</a><hr class="public-only"><a class="public-only" href="dev.html" role="menuitem" data-th="🔒 หน้าสำหรับผู้พัฒนา (ต้องเข้าสู่ระบบ)">🔒 Developer page (sign-in)</a></div>
+    <button id="btnFeedback" class="btn" type="button" title="Send feedback or report a problem · ส่งความคิดเห็นหรือแจ้งปัญหา"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg> <span class="hdr-txt" data-th="ข้อเสนอแนะ">Feedback</span></button>
     <button id="btnLang" class="btn" type="button" lang="th" title="ภาษาไทย / English">ไทย</button>
-    <button id="btnRun" class="btn primary" type="button" title="Reload the latest data"><span class="lbl-long" data-th="โหลดข้อมูลล่าสุด">Load live data</span><span class="lbl-short" data-th="รีเฟรช">Refresh</span></button>
   </div>
 </header>
 
@@ -6010,7 +6025,7 @@ function annNode(a){ const box=document.createElement('div'); box.className='ann
 const ANN={list:[], seen:new Set(((()=>{ try{ return JSON.parse(localStorage.getItem('hsw.annSeen')||'[]'); }catch(e){ return []; } })()))};
 function annMarkSeen(){ ANN.list.forEach(a=>ANN.seen.add(a.id)); try{ localStorage.setItem('hsw.annSeen',JSON.stringify([...ANN.seen].slice(-50))); }catch(e){} annSync(); }
 function annSync(){ const n=ANN.list.filter(a=>!ANN.seen.has(a.id)).length;
-  for(const id of ['btnNews','aboutNews']){ const b=$(id); if(b) b.hidden=!ANN.list.length; }
+  { const b=$('aboutNews'); if(b) b.hidden=!ANN.list.length; }
   const dot=$('newsDot'); if(dot) dot.hidden=!n; }
 function openNews(only){ const d=hswDialog(T('Announcements','ประกาศ'),'ann-dlg'), b=d.querySelector('.dlg-b'), L=only||ANN.list;
   if(!L.length) b.textContent=T('No announcements right now.','ยังไม่มีประกาศในขณะนี้'); else L.forEach(a=>b.append(annNode(a)));
@@ -6020,7 +6035,17 @@ async function loadNews(){ try{ const r=await fetch(ANN_API,{cache:'no-cache'});
   annSync(); const fresh=ANN.list.filter(a=>!ANN.seen.has(a.id));
   if(fresh.length&&!document.querySelector('dialog[open]')) setTimeout(()=>{ if(!document.querySelector('dialog[open]')) openNews(fresh); },1500); }
 for(const id of ['btnFeedback','aboutFeedback']){ const b=$(id); if(b) b.onclick=openFeedback; }
-for(const id of ['btnNews','aboutNews']){ const b=$(id); if(b) b.onclick=()=>openNews(); }
+{ const b=$('aboutNews'); if(b) b.onclick=()=>openNews(); }
+// the header's announcements menu (after NASA FIRMS): announcements, the page tour (#btnTour) and the guide
+{ const nb=$('btnNews'), mn=$('annMenu');
+  if(nb&&mn){ const show=on=>{ if(on){ const r=nb.getBoundingClientRect(); mn.style.top=Math.round(r.bottom+6)+'px'; mn.style.right=Math.max(8,Math.round(innerWidth-r.right))+'px'; }
+      mn.hidden=!on; nb.setAttribute('aria-expanded',String(on)); if(on) mn.querySelector('[role=menuitem]')?.focus(); };
+    addEventListener('resize',()=>{ if(!mn.hidden) show(false); });
+    nb.onclick=e=>{ e.stopPropagation(); show(mn.hidden); };
+    mn.addEventListener('click',e=>{ if(e.target.closest('[role=menuitem]')) show(false); });
+    document.addEventListener('click',e=>{ if(!mn.hidden&&!mn.contains(e.target)) show(false); });
+    document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!mn.hidden){ show(false); nb.focus(); } });
+    const mi=$('annMenuNews'); if(mi) mi.onclick=()=>openNews(); } }
 if(location.protocol.startsWith('http')) loadNews();
 // --- dev page: write and remove announcements, read the feedback (same key as the labelling queue above: EXPORT_TOKEN)
 if(!PUBLIC){ const pane=document.getElementById('pane-method');

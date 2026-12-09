@@ -102,14 +102,16 @@ export async function storeWxDay(dir, varName, names, rows, dayStart, gzip) {
     for (const f of await fs.readdir(path.join(dir, 'wx', varName, e.name))) { const m = /train-(\d{8})/.exec(f); if (m && m[1] < cut) await fs.unlink(path.join(dir, 'wx', varName, e.name, f)); }
   return keep.length;
 }
-export async function loadWxSeason(dir, varName, names, t, gunzip, before = Infinity) {
+// drop(id, v, tValid): rows of measurements the weather sensor check leaves out (scripts/wxqc.mjs wxqcSeasonDrop), so rows stored before a
+// sensor was flagged do not keep training the season expert (owner, 9 Dec 2026; backtest 19 Nov-8 Dec, temperature: RMSE 1.217 -> 1.157 °C)
+export async function loadWxSeason(dir, varName, names, t, gunzip, before = Infinity, drop = () => false) {
   const cur = seasonOf(t), rows = [], days = new Set(), base = path.join(dir, 'wx', varName);
   for (const e of await fs.readdir(base, { withFileTypes: true }).catch(() => [])) {
     if (!e.isDirectory() || !e.name.startsWith(cur.name + '-')) continue;
     for (const f of await fs.readdir(path.join(base, e.name))) {
       if (!/^train-\d{8}\.csv\.gz$/.test(f)) continue;
       const [head, ...lines] = gunzip(await fs.readFile(path.join(base, e.name, f))).toString('utf8').trim().split('\n'), h = head.split(','), col = names.map(k => h.indexOf(k));
-      for (const l of lines) { const v = l.split(','), tV = +v[0]; if (!(tV < before)) continue;
+      for (const l of lines) { const v = l.split(','), tV = +v[0]; if (!(tV < before) || drop(v[1], varName, tV)) continue;
         rows.push({ tValid: tV, id: v[1], lead: +v[2], hloc: +v[3], y: +v[4], x: col.map(c => (c < 0 || v[c] === '' ? NaN : +v[c])) }); days.add(f); }
     }
   }

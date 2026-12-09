@@ -24,7 +24,7 @@ import { updateGsmap, mergeIntoMet, webRain, GSCFG } from './gsmap.mjs';
 import { fetchGauges, scoreGauges, gsmapAt, rainFactor } from './thaiwater.mjs';
 import { updatePardig, obsRain } from './pardig.mjs';
 import { dropSpikes, isSpike, latestCheck, resetAfterSpikes, neighbourSpikes, stuckNow, STUCK, SPIKE } from './obsqc.mjs';
-import { judgeDays, loadA4tw, loadEcLead1, wxqcDrop, cleanWx, prune as wxqcPrune, WXQC_REF } from './wxqc.mjs';
+import { judgeDays, loadA4tw, loadEcLead1, wxqcDrop, cleanWx, prune as wxqcPrune, WXQC_REF, wxqcSeasonDrop } from './wxqc.mjs';
 import { ENG2, ML2, NAMES2, loadObsHourly, rows2From, predict2, pmHighCheck, setClimatology, climFeatures } from './ml2.mjs';
 import { climActive, climBlendSeries } from './climblend.mjs';
 import { loadSilam, seriesAt } from './silam.mjs';
@@ -896,7 +896,7 @@ async function main() {
           const nSt = await storeWxDay(W.store, v, names, D[v], dayStart, zlib.gzipSync);
           const nBack = await backfillStore(path.join(W.store, 'wx', v), dayStart, d0 => storeWxDay(W.store, v, names, D[v], d0, zlib.gzipSync));
           if (nBack) log(`${W.name}ML ${v}: ${nBack} missing day(s) of the training store rebuilt from the logs`);
-          const sea = await loadWxSeason(W.store, v, names, dayStart + 12 * HOUR, zlib.gunzipSync, dayEnd);
+          const sea = await loadWxSeason(W.store, v, names, dayStart + 12 * HOUR, zlib.gunzipSync, dayEnd, wxqcSeasonDrop(state.wxqc));
           if (D[v].length) recs[v] = eng.dailyLearn(W.st[v], D[v], { now, dayStart, dayEnd, seasonRows: sea, label: W.name + v, log });
           else log(`${W.name}ML ${v}: no verified rows yet (weather logs start ${W.id === 'ifs' ? '7 Oct' : '4 Dec'} 2026)`);
           if (recs[v]) recs[v].stored = nSt;

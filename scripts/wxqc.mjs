@@ -23,7 +23,9 @@ import path from 'node:path';
 
 const HOUR = 3600e3;
 export const WXQC = {
-  minN: 18, past: 3, flagBad: 2, restoreClean: 3, keepDays: 40,
+  minN: 18, past: 3, flagBad: 2, restoreClean: 3,
+  keepDays: 730,           // closed periods kept as long as the weather-ML season store (mlwx WXML.keepDays), whose old rows they filter (was 40 until 9 Dec 2026)
+  judgedFrom: '2026-11-03', // first Thai day the check could judge (its seed of 8 Dec 2026 read the history branch, which keeps 35 days)
   ecRangeMin: { t2: 2 },
   bad:   { t2: { rrBelow: 0.5, mxAbove: 9, absB: 8, run: 12 }, rh: { absB: 30, run: 12 }, ws: { bAbove: 3, run: 12 } },
   clean: { t2: { rrMin: 0.6, mxMax: 7, absB: 6, run: 6 },      rh: { absB: 20, run: 6 },  ws: { bMax: 2, run: 6 } },
@@ -94,6 +96,14 @@ export function wxqcDrop(Q, ref = WXQC_REF) {
     if (o && t > o.since) return true;
     for (const p of per) if (p[0] === id && p[1] === k && t > p[2] && t <= p[3]) return true;
     return false; };
+}
+/** the drop function for the weather-ML season store (rows kept 2 years, from 7 Oct 2026): wxqcDrop, and before WXQC.judgedFrom, which
+ *  the check never judged, every row of a station-variable the check has flagged at any time (now, in a kept period, or WXQC_REF).
+ *  Owner, 9 Dec 2026; backtest of the season temperature expert on 10 days 19 Nov - 8 Dec: RMSE 1.217 -> 1.157 °C, bias +0.053 -> +0.002. */
+export function wxqcSeasonDrop(Q, ref = WXQC_REF, par = WXQC) {
+  const d = wxqcDrop(Q, ref), from = Date.parse(par.judgedFrom + 'T00:00:00+07:00');
+  const known = new Set([...Object.keys(Q?.out || {}), ...(Q?.periods || []).map(p => `${p[0]}|${p[1]}`)]);
+  return (id, v, t) => { const k = v === 'wd' ? 'ws' : v; return d(id, v, t) || (t < from && known.has(`${id}|${k}`)); };
 }
 /** a measured-weather object {ws, wd, t2, rh} with the left-out variables set to null; null when nothing is left */
 export function cleanWx(drop, id, t, w) {

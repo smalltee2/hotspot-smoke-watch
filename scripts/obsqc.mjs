@@ -20,7 +20,12 @@ export const NSPIKE = { backH: 3, minBack: 2, rise: 40, ratio: 3, floor: 10,
 // Stuck-at-zero test (28 Nov 2026), every station with hourly values: the newest value and at least STUCK.share of the STUCK.M
 // hours before it (>= minN values) are at or below Z µg/m³ while the stations within R km (>= K of them) have a median of T or
 // more; without such neighbours, the same over isoM hours. A sensor found stuck stays so until it reports a value above Z again.
-export const STUCK = { M: 12, minN: 8, Z: 0.5, share: 0.9, R: 100, K: 2, T: 10, isoM: 48 };
+export const STUCK = { M: 12, minN: 8, Z: 0.5, share: 0.9, R: 100, K: 2, T: 10, isoM: 48, flatH: 18 };
+// Stuck at a non-zero value (owner, 9 Dec 2026), every station incl. the 24-h-mean feeds: the newest value above Z repeated exactly
+// on flatH or more consecutive whole hours. On the logs of 3 Nov - 9 Dec 2026 (489 stations, 303,562 values) the only such run was
+// a4t:bkp77t (BMA feed) at 25.0 for 34 h (29 Nov 16 UTC - 1 Dec 01 UTC) while the median of the 14 stations within 8 km went from
+// 23 to 32; the longest natural runs were 17, 13 and 12 h at 6 µg/m³ (whole numbers in clean air).
+
 const kmApart = (a, b) => 111.32 * Math.hypot((a.lon - b.lon) * Math.cos((a.lat + b.lat) / 2 * Math.PI / 180), a.lat - b.lat);
 const median = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 
@@ -130,6 +135,19 @@ export function neighbourSpikes(series, coords, par = NSPIKE, only = null) {
   return { dropped, pending };
 }
 
+/** The stuck-at-a-value test at each station's newest value. hist as stuckNow (whole hours); returns the Set of ids whose newest
+ *  value (above par.Z, not later than now + 30 min) is the end of a run of at least par.flatH identical values on consecutive
+ *  hours, with .info: Map id -> {t, v, kind: 'flat', run}. No latch: the sensor is back once its value changes. */
+export function flatNow(hist, now, par = STUCK) {
+  const H = hist instanceof Map ? hist : new Map(Object.entries(hist || {})), lim = now + HOUR / 2, out = new Set(); out.info = new Map();
+  for (const [key, all] of H) {
+    const R = (all || []).filter(r => r[0] <= lim).sort((a, b) => b[0] - a[0]); if (!R.length) continue;
+    const [t, v] = R[0]; if (!(v > par.Z)) continue;
+    let run = 1; while (run < R.length && R[run][1] === v && R[run - 1][0] - R[run][0] === HOUR) run++;
+    if (run >= par.flatH) { out.add(String(key)); out.info.set(String(key), { t, v, kind: 'flat', run }); }
+  }
+  return out;
+}
 /** The stuck-at-zero test at each station's newest value. hist: { id: [[t_ms, value], ...] } (or a Map), raw values on whole
  *  hours (state.obsHist); coords: Map id (string) -> {lat, lon}; values later than now + 30 min are not looked at; prevStuck:
  *  the ids returned by the previous run. Returns the Set of stuck ids (strings), with .info: Map id -> {t, v, kind, nNb, nbMed}

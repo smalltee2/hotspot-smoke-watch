@@ -23,7 +23,7 @@ import { updateRadar, scoreRadar, mergeRadarIntoMet, nowcast as radarNowcast, we
 import { updateGsmap, mergeIntoMet, webRain, GSCFG } from './gsmap.mjs';
 import { fetchGauges, scoreGauges, gsmapAt, rainFactor } from './thaiwater.mjs';
 import { updatePardig, obsRain } from './pardig.mjs';
-import { dropSpikes, isSpike, latestCheck, resetAfterSpikes, neighbourSpikes, stuckNow, STUCK, SPIKE } from './obsqc.mjs';
+import { dropSpikes, isSpike, latestCheck, resetAfterSpikes, neighbourSpikes, stuckNow, flatNow, STUCK, SPIKE } from './obsqc.mjs';
 import { judgeDays, loadA4tw, loadEcLead1, wxqcDrop, cleanWx, prune as wxqcPrune, WXQC_REF, wxqcSeasonDrop } from './wxqc.mjs';
 import { ENG2, ML2, NAMES2, loadObsHourly, rows2From, predict2, pmHighCheck, setClimatology, climFeatures } from './ml2.mjs';
 import { climActive, climBlendSeries } from './climblend.mjs';
@@ -631,10 +631,16 @@ async function main() {
   // hour out of the Kalman updates, the 24-h means, the fire assimilation and the page's measured series, also after it recovers.
   // state.obsHist itself keeps them: the test needs them at the next run.
   state.stuckT ||= {};
-  const stuck = (() => { try { const hs = stations.filter(s => !isAvg24(s)), prev = new Set((state.stuck || []).map(String));
+  // Stuck at a non-zero value (flatNow, owner 9 Dec 2026): every station incl. the 24-h-mean feeds, same handling, no latch
+  // (state.stuckFlat: the ids found so last run, kept out of the zero test's latch).
+  const stuck = (() => { try { const hs = stations.filter(s => !isAvg24(s)), prevAll = new Set((state.stuck || []).map(String)), wasFlat = new Set((state.stuckFlat || []).map(String));
+    const prev = new Set([...prevAll].filter(id => !wasFlat.has(id)));
     const st = stuckNow(Object.fromEntries(hs.filter(s => state.obsHist[s.id]).map(s => [s.id, state.obsHist[s.id]])), new Map(hs.map(s => [String(s.id), s])), now, prev);
-    for (const [id, i] of st.info) { state.stuckT[id] = i.t; if (!prev.has(id)) qcRows.push([new Date(now).toISOString(), id, 'stuck', i.kind === 'isolated' ? 'stuck (isolated)' : 'stuck', hr(i.t), i.v, i.nbMed == null ? '' : r1(i.nbMed), i.nNb]); }
-    for (const id of prev) if (!st.has(id)) { const H = state.obsHist[id] || [], last = H[H.length - 1]; qcRows.push([new Date(now).toISOString(), id, 'stuck', 'cleared', last ? hr(last[0]) : '', last ? last[1] : '', '', '']); }
+    const fl = flatNow(Object.fromEntries(stations.filter(s => state.obsHist[s.id]).map(s => [s.id, state.obsHist[s.id]])), now);
+    for (const [id, i] of fl.info) if (!st.has(id)) { st.add(id); st.info.set(id, i); }
+    state.stuckFlat = [...fl].filter(id => st.info.get(id)?.kind === 'flat');
+    for (const [id, i] of st.info) { if (i.kind !== 'flat') state.stuckT[id] = i.t; if (!prevAll.has(id)) qcRows.push([new Date(now).toISOString(), id, 'stuck', i.kind === 'isolated' ? 'stuck (isolated)' : i.kind === 'flat' ? `stuck (flat ${i.run} h)` : 'stuck', hr(i.t), i.v, i.nbMed == null ? '' : r1(i.nbMed), i.nNb ?? '']); }
+    for (const id of prevAll) if (!st.has(id)) { const H = state.obsHist[id] || [], last = H[H.length - 1]; qcRows.push([new Date(now).toISOString(), id, 'stuck', 'cleared', last ? hr(last[0]) : '', last ? last[1] : '', '', '']); }
     for (const id of Object.keys(state.stuckT)) if (now - state.stuckT[id] > 50 * HOUR) delete state.stuckT[id];
     for (const s of stations) if (st.has(String(s.id)) && s.obs) { if (!(held.get(s.id)?.t > s.obs.t)) held.set(s.id, s.obs); delete s.obs; }
     state.stuck = [...st]; log(`stuck sensors: ${st.size}${st.size ? ` (${state.stuck.join(', ')})` : ''}`);

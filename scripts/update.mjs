@@ -67,7 +67,12 @@ const CFG = {
   maxStations: 700,              // reference monitors first, then low-cost sensors (the MSEA low-cost networks, e.g. AirGradient in Laos, need room)
   obsMaxAgeH: 3,                 // ignore station values older than this
   firmsSources: ['VIIRS_NOAA20_NRT', 'VIIRS_NOAA21_NRT'],   // S-NPP removed 1 Dec 2026: NASA ended its FIRMS products on 2 Nov 2026 (0 detections since)
-  firmsDays: 2,
+  firmsDays: 2,                  // UTC today + yesterday: the hotspots the smoke model, the page's puff model, the cards and the alerts use
+  // the map's hotspot layer can also show the last 48 h (owner, 9 Dec 2026): FIRMS is asked for firmsMapDays UTC days in the same
+  // request, and the detections older than the firmsDays window go to hotspots.older in latest.json, drawn by the map only. The smoke
+  // model's input stays the firmsDays window, so the forecast does not change. Log 16 Nov-8 Dec 2026: 9 % of the detections were seen
+  // again at the same place (0.75 km) on a later overpass within 24 h, 14 % within 48 h (cropland 5 / 10 %, forest 18 / 21 %).
+  firmsMapDays: 3,
   // shadow source (1 Dec 2026, logged only, never used by the smoke model or the page): MODIS Terra/Aqua, candidate to replace S-NPP;
   // Terra's morning pass is the one view VIIRS lacks. Archived once a day in hotm-YYYYMMDD.csv beside hot-YYYYMMDD.csv
   firmsShadow: ['MODIS_NRT'],
@@ -374,7 +379,7 @@ async function firmsHotspots() {
   for (const src of CFG.firmsSources) {
     try {
       // FIRMS sometimes drops connections from cloud runners: 3 tries, 10–20 s apart, 20 s each (a hanging connection must not eat the run)
-      const txt = await (await get(`https://firms.modaps.eosdis.nasa.gov/api/area/csv/${key}/${src}/${CFG.bbox.join(',')}/${CFG.firmsDays}`, {}, 3, 10000, 20e3)).text();
+      const txt = await (await get(`https://firms.modaps.eosdis.nasa.gov/api/area/csv/${key}/${src}/${CFG.bbox.join(',')}/${Math.max(CFG.firmsDays, CFG.firmsMapDays || 0)}`, {}, 3, 10000, 20e3)).text();
       const lines = txt.trim().split('\n'); const head = lines[0].split(',');
       if (!head.includes('latitude')) { log(`FIRMS ${src}: unexpected reply: ${txt.slice(0, 120).replace(/\s+/g, ' ')}`); continue; }
       const ix = k => head.indexOf(k);
@@ -1025,11 +1030,15 @@ async function main() {
 
   globalThis.TIMER('hotspots...');
   // 3c. hotspots
-  let hot = await firmsHotspots(); let hotReused = false;
+  let hot = await firmsHotspots(); let hotReused = false, hotOld = [];
+  { // split off the detections before the firmsDays window (UTC days): the map's 48-h view only (CFG.firmsMapDays)
+    const cut = Math.floor(now / (24 * HOUR)) * 24 * HOUR - (CFG.firmsDays - 1) * 24 * HOUR;
+    hotOld = hot.filter(r => r[3] < cut && r[3] >= now - 48 * HOUR); hot = hot.filter(r => r[3] >= cut);
+    if (hotOld.length) log(`FIRMS: ${hotOld.length} older detections (before ${new Date(cut).toISOString().slice(0, 10)}, within 48 h) kept for the map only`); }
   if (!hot.length) {   // FIRMS unreachable or empty: keep the last good set (≤ 12 h old) rather than blanking the map
     const prev = await readJSON(path.join(DATA, 'latest.json'), null);
     const rows = prev?.hotspots?.rows || [], age = now - (prev?.hotspots?.fetched || prev?.generated || 0);
-    if (rows.length && age < 12 * HOUR) { hot = rows; hotReused = true; log(`FIRMS returned nothing; reusing ${rows.length} hotspots from ${Math.round(age / 6e4)} min ago`); }
+    if (rows.length && age < 12 * HOUR) { hot = rows; hotOld = prev?.hotspots?.older || []; hotReused = true; log(`FIRMS returned nothing; reusing ${rows.length} hotspots from ${Math.round(age / 6e4)} min ago`); }
   }
   // MODIS IGBP land cover at each detection (per-fire fuel type, as in FINN); map cached, refreshed for a new year
   let LC = null;
@@ -1040,7 +1049,7 @@ async function main() {
     catch (e) { log(`land cover unavailable: ${e.message}${LC ? ' (keeping previous map)' : ''}`); if (LC) { LC.built = now; await fs.writeFile(path.join(DATA, 'landcover.bin'), packLandcover(LC)); } }
   }
   if (LC) {
-    hot = hot.map(r => [...r.slice(0, 6), landcoverAt(LC, r[0], r[1])]);
+    hot = hot.map(r => [...r.slice(0, 6), landcoverAt(LC, r[0], r[1])]); hotOld = hotOld.map(r => [...r.slice(0, 6), landcoverAt(LC, r[0], r[1])]);
     const cnt = {}; for (const r of hot) cnt[r[6]] = (cnt[r[6]] || 0) + 1;
     log(`land cover at hotspots (IGBP ${LC.year}): ${Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}:${v}`).join(' ')}`);
   }
@@ -1526,7 +1535,7 @@ async function main() {
     obsWx: a4tSt.filter(s => state.obsWx?.[s.id]).map(s => { const o = state.obsWx[s.id]; return { id: s.id, lat: s.lat, lon: s.lon, t: o.t, t2: o.t2 ?? null, rh: o.rh ?? null, ws: o.ws ?? null, wd: o.wd ?? null }; }),
     iqair: iqairForPage(state, now),   // IQAir real-time US AQI at Thai cities (≤ 6 h old), for the comparison layer
     grid: { lon0: g[0], lat0: g[1], step, nx, ny, values: gridRaw },  // raw CAMS; the page applies rk
-    hotspots: { cols: ['lat', 'lon', 'frp', 't', 'conf', 'sat', 'igbp'], igbpYear: LC?.year ?? null, rows: hot, fetched: hotFetched ?? (await readJSON(path.join(DATA, 'latest.json'), null))?.hotspots?.fetched ?? null },
+    hotspots: { cols: ['lat', 'lon', 'frp', 't', 'conf', 'sat', 'igbp'], igbpYear: LC?.year ?? null, rows: hot, older: hotOld, fetched: hotFetched ?? (await readJSON(path.join(DATA, 'latest.json'), null))?.hotspots?.fetched ?? null },
   };
   // the developer page's "CAMS 5 days" layer (test): the same data set continued to the end of the CAMS read (about 5 days), the
   // grid raw (the page applies the map correction, fading with lead as on the main layer), the stations corrected as above; the

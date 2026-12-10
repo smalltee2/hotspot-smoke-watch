@@ -178,6 +178,8 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
 .pcdbar{display:grid;height:10px;border-radius:2px;overflow:hidden;margin:5px 0 3px;opacity:.85}
 .legend .ticks span:last-child:empty{display:none}
 .chip.stale{border-color:var(--aq4);color:var(--aq4)}
+.north-arrow{width:30px;height:38px;display:grid;place-items:center;background:var(--panel);color:var(--fg);border-radius:4px;box-shadow:0 1px 5px rgba(0,0,0,.35);pointer-events:none}
+.leaflet-control-scale-line{background:color-mix(in srgb,var(--panel) 80%,transparent);color:var(--fg);border:2px solid var(--fg);border-top:none;padding:0 5px;font-size:11px;line-height:1.4}
 .locate-btn{width:30px;height:30px;display:grid;place-items:center;background:var(--panel);border:0;border-radius:4px;box-shadow:0 1px 5px rgba(0,0,0,.35);cursor:pointer;color:var(--fg)}
 .locate-btn[aria-busy="true"] svg{animation:spin 1s linear infinite}
 .locate-btn.on{color:var(--focus)}
@@ -1073,7 +1075,6 @@ header.hdr-tighter .brand h1{display:none}
         <div id="a4tStat" class="note dev-only" style="font-size:.68rem;margin:-2px 0 4px 22px"></div>
         <label><input type="checkbox" id="shAcc"> <span data-th="ความแม่นยำของพยากรณ์">Forecast accuracy</span></label>
         <div class="accsrc" role="group" aria-label="Compared with"><span data-th="เทียบกับ">Compared with</span><button type="button" data-accsrc="ref" aria-pressed="true" data-tth="เทียบกับอะไร: ค่าเฉลี่ย PM₂.₅ รายวัน (00–24 น.) ที่หน้านี้พยากรณ์ล่วงหน้า 24 ชม. เทียบกับค่าเฉลี่ยรายวันที่สถานีตรวจวัดมาตรฐานวัดได้จริง ทุกวัน ย้อนหลัง 30 วัน คำนวณใหม่ทุกชั่วโมง สถานีที่ใช้: สถานีของกรมควบคุมมลพิษ (Air4Thai) ราว 100 สถานี และสถานีมาตรฐานในไทยจาก OpenAQ อีกไม่กี่แห่ง ไม่นับเซนเซอร์ราคาประหยัด และสถานีของ กทม. ที่ส่งเฉพาะค่าเฉลี่ย 24 ชม. ป้าย: ความแม่นยำ คิดจาก 100 − NRMSE แถบยิ่งยาวยิ่งแม่น ป้ายที่ซ้อนกันจะแสดงเฉพาะสถานีที่มีข้อมูลมากกว่า ซูมเข้าเพื่อดูครบ แตะป้ายเพื่อดูตัวเลขในแท็บคำเตือน" data-th="สถานีมาตรฐาน" title="Compared with what: the daily mean PM₂.₅ (00–24 h Thai time) this page forecast 24 h ahead, against the daily mean the reference monitors measured, day by day over the last 30 days; recomputed every hour. Monitors used: about 100 Thai Pollution Control Department stations (Air4Thai) and a few reference monitors in Thailand from OpenAQ. Low-cost sensors are not counted, nor the Bangkok (BMA) stations that report only 24-h means. Label: the accuracy, 100 − NRMSE; a longer bar is better. Where labels would overlap, the monitor with more data keeps its label; zoom in to see all. Tap a label for its numbers in the Warnings tab.">Reference monitors</button><button type="button" data-accsrc="lc" aria-pressed="false" data-tth="เทียบกับอะไร: ค่าเฉลี่ยรายวันที่พยากรณ์ล่วงหน้า 24 ชม. แบบเดียวกัน เทียบกับเซนเซอร์ราคาประหยัดใน OpenAQ (เช่น AirGradient) ในพื้นที่ที่แสดงอยู่ รวมประเทศเพื่อนบ้าน ย้อนหลัง 30 วัน นับเฉพาะเซนเซอร์ที่ผ่านการตรวจเทียบกับเซนเซอร์ข้างเคียงในรอบ 30 วัน ป้าย: ความแม่นยำ คิดจาก 100 − NRMSE โดยใช้ค่าเซนเซอร์แทนสถานี ป้ายมีกรอบเส้นประและแถบสีเทา เพื่อไม่ให้สับสนกับสถานีมาตรฐาน แยกจากค่าหลัก: เซนเซอร์ราคาประหยัดมักอ่านค่าสูงเกินจริงเมื่ออากาศชื้น และพยากรณ์ที่จุดเซนเซอร์ถูกปรับแก้ด้วยค่าของเซนเซอร์ตัวนั้นเอง ตัวเลขนี้จึงบอกว่าพยากรณ์ใกล้ค่าเซนเซอร์แค่ไหน ไม่ใช่ใกล้ค่าจริง และไม่ได้นำไปรวมกับความแม่นยำที่สถานีมาตรฐาน" data-th="เซนเซอร์ OpenAQ" title="Compared with what: the same daily mean forecast 24 h ahead, against the low-cost sensors on OpenAQ (AirGradient and others) in the area shown, neighbouring countries included, over the last 30 days. Only sensors that agreed with their neighbours over the last 30 days are counted. Label: the accuracy, worked out as 100 − NRMSE with the sensor in the place of the monitor; dashed rounded frame and grey bar, so they are not taken for the reference monitors. Kept apart: low-cost sensors read high in humid air, and the forecast at each sensor is corrected with that sensor&#x27;s own readings, so this number says how close the forecast is to the sensors, not to the true value. It is not mixed into the score at the reference monitors.">OpenAQ sensors</button><button type="button" data-accsrc="iq" aria-pressed="false" data-tth="เทียบกับอะไร: ใช้ค่า AQI สหรัฐฯ ขณะนี้ของ IQAir เป็นค่าอ้างอิง สำหรับ 17 เมืองในไทย และ 10 เมืองในประเทศเพื่อนบ้าน (เห็นเมื่อเลือกพื้นที่แสดงผลเป็นทั้งแผนที่) เทียบกับพยากรณ์ของเรา (ออกก่อน 1 ชม.) ที่สถานีมาตรฐานที่ใกล้เมืองที่สุดซึ่งยังรายงานค่าอยู่ (รัศมี 15 กม. ถ้าไม่มี ใช้เซนเซอร์ราคาประหยัดที่ใกล้ที่สุดซึ่งผ่านการตรวจสอบ) ชี้ที่เมืองเพื่อดูว่าในชั่วโมงเดียวกัน IQAir และ SEA-HAF ใกล้ค่าที่สถานีนั้นวัดได้แค่ไหน ป้าย: ความแม่นยำของค่ารายชั่วโมง 7 วันที่ผ่านมา คิดจาก 100 − NRMSE โดยใช้ IQAir (แปลง AQI กลับเป็น µg/m³) แทนสถานี แถบยิ่งยาวยิ่งใกล้ ระหว่างที่ยังสะสมข้อมูลไม่ถึง 12 ชม. ป้ายแสดง AQI สหรัฐฯ ขณะนี้ (บน IQAir ล่าง SEA-HAF) ข้อควรรู้: IQAir ไม่ใช่ค่าตรวจวัดโดยตรง แต่รวมค่าจากสถานีและแบบจำลองของเขาเอง ตัวเลขนี้จึงบอกว่าเราใกล้ IQAir แค่ไหน ไม่ได้บอกว่าใครแม่นกว่า แต่ละเมืองอัปเดตราวทุก 3 ชม. ค่าที่เก่ากว่า 6 ชม. ไม่แสดง ข้อมูล: IQAir (iqair.com)" title="Compared with what: IQAir&#x27;s real-time US AQI as the reference, for 17 Thai cities and 10 in neighbouring countries (shown with &quot;Area shown&quot; = the whole map), against our forecast made 1 h before at the nearest reference monitor that is reporting (within 15 km of the city; where there is none, the nearest low-cost sensor that passes its check). Hover a city to see, on the same hours, how close IQAir and SEA-HAF each were to that monitor's measurement. Label: the accuracy over the last 7 days of hourly values, worked out as 100 − NRMSE with IQAir (its AQI turned back into µg/m³) in the place of the monitors; a longer bar means closer. Until a city has 12 hours, the US AQI now (top IQAir, bottom SEA-HAF). Good to know: IQAir is not a measurement but its own blend of stations and model, so this says how close we are to IQAir, not which is more accurate. Each city is refreshed about every 3 h; readings older than 6 h are not shown. Data: IQAir (iqair.com)">IQAir</button></div>
-        <div id="accSum" class="note" style="font-size:.68rem;margin:-2px 0 4px 22px"></div>
         <label><input type="checkbox" id="shWarn" checked> <span data-th="จุดเตือน (อำเภอละหนึ่งจุด: จุดทึบ = วัดได้เกินมาตรฐานแล้ว วงแหวน = พยากรณ์ว่าจะเกิน · พื้นที่มีเส้นขอบสี = พยากรณ์ว่าจะเกินทั้งอำเภอ · สีตามระดับ: ส้มอ่อน 37.5–55 ส้มเข้ม 55–75 แดง เกิน 75 µg/m³)">Warning marks (one mark per district: solid = measured above the standard, ring = forecast to exceed · an area with a coloured border = the whole district is forecast to exceed · colour by level: light orange 37.5–55, dark orange 55–75, red above 75 µg/m³)</span></label>
         <label><input type="checkbox" id="shHot" checked> <span data-th="จุดความร้อน">Hotspots</span></label>
         <div class="accsrc hotwin" id="hotWin" role="group" aria-label="Hotspots of the last"><span data-th="ย้อนหลัง">Last</span><button type="button" data-hotwin="24" aria-pressed="true" data-th="24 ชม." data-tth="จุดที่ดาวเทียมตรวจพบใน 24 ชม. ล่าสุด: ไฟที่ไหม้อยู่ตอนนี้หรือเพิ่งไหม้ (ไฟเผาในไร่นาส่วนใหญ่ไหม้จบในไม่กี่ชั่วโมง) ตรงกับจำนวนจุดในการ์ดเมื่อคลิกแผนที่" title="Detections of the last 24 h: fires burning now or lately (most crop burning is over within hours); the same window as the counts in the click card">24 h</button><button type="button" data-hotwin="48" aria-pressed="false" data-th="48 ชม." data-tth="จุดที่ดาวเทียมตรวจพบใน 48 ชม. ล่าสุด: ใช้ดูไฟป่าที่ไหม้หลายวันและแนวลามของไฟ หรือที่มาของควันในช่วงฤดูไฟ จุดที่เก่ากว่า 24 ชม. ส่วนใหญ่ดับไปแล้ว" title="Detections of the last 48 h: for forest fires that burn for days and the way they spread, or where the smoke came from in the fire season; most detections older than 24 h are out">48 h</button></div>
@@ -1086,6 +1087,7 @@ header.hdr-tighter .brand h1{display:none}
         <option value="street" data-th="แผนที่ถนน">Street map</option>
         <option value="terrain" data-th="ภูมิประเทศ">Terrain</option>
         <option value="sat" data-th="ภาพดาวเทียม">Satellite</option>
+        <option value="hybrid" data-th="ดาวเทียม + ชื่อสถานที่">Satellite + labels</option>
         <option value="plain" data-th="เส้นขอบอย่างเดียว (ออฟไลน์)">Plain (offline)</option>
       </select><span id="gibsDate" class="gibsdate" hidden></span></div>
     <div id="nasaTip" class="nasatip" hidden></div>
@@ -1636,6 +1638,8 @@ map.createPane('lines').style.zIndex=380; map.getPane('lines').style.pointerEven
 map.createPane('regionmask').style.zIndex=395; map.getPane('regionmask').style.pointerEvents='none';
 // PM2.5 / smoke / weather fields in their own pane, below the markers and contours of the overlay pane (400) and below the radar
 map.createPane('field').style.zIndex=396; map.getPane('field').style.pointerEvents='none';
+// place names of the "Satellite + labels" basemap: over the PM2.5 field, under the markers
+map.createPane('bmlabels').style.zIndex=398; map.getPane('bmlabels').style.pointerEvents='none';
 const GEO_P=JSON.parse($('geoProv').textContent), GEO_C=JSON.parse($('geoCtry').textContent);
 // ---- display region: the model always runs on the whole domain; the region only limits what is drawn
 // Thai regions as used by the Thai Meteorological Department in its forecasts (77 provinces: 17 + 20 + 16 + 8 + 16)
@@ -1721,7 +1725,7 @@ function styleBase(){
     landLayer=L.geoJSON(GEO_C,{pane:'land',interactive:false,style:{stroke:false,fillColor:cssVar('--land'),fillOpacity:1}}).addTo(map);
     ctryLayer=L.geoJSON(GEO_C,{pane:'lines',interactive:false,style:{color:cssVar('--border'),weight:1.6,opacity:.9,fill:false}}).addTo(map);
   }
-  if(wantProv) provLayer=L.geoJSON(GEO_P,{pane:'lines',interactive:false,style:{color:bm==='sat'?'#ffffff':online?cssVar('--border'):cssVar('--prov'),weight:online?0.9:0.7,opacity:online?0.7:1,fill:false}}).addTo(map);
+  if(wantProv) provLayer=L.geoJSON(GEO_P,{pane:'lines',interactive:false,style:{color:BM_SAT(bm)?'#ffffff':online?cssVar('--border'):cssVar('--prov'),weight:online?0.9:0.7,opacity:online?0.7:1,fill:false}}).addTo(map);
   if(typeof provLabels!=='undefined'&&provLabels){ if(wantProv) map.addLayer(provLabels); else map.removeLayer(provLabels); }
 }
 function provCentroid(f){let b=L.geoJSON(f).getBounds();let best=null,area=0;
@@ -1755,7 +1759,7 @@ map.on('zoomend',()=>{labelZoom(); declutterSoon();}); map.on('moveend resize',d
 const ADM_Z={l2:9,n2:10,l3:11,n3:12}, ADML={l2:null,n2:null,l3:null,n3:null,n2key:'',n3key:''};
 function admLabel(q,cls){ const c=provCentroid(q.f); return L.marker(c,{icon:L.divIcon({className:'',html:'',iconSize:[0,0]}),interactive:false,keyboard:false})
   .bindTooltip(esc(LANG==='th'?q.p.th:q.p.en),{permanent:true,direction:'center',className:cls}); }
-function drawAdm(){ const on=typeof shown==='function'&&$('shAdm')&&shown('shAdm'), z=map.getZoom(), bm=$('bmSel')?.value, sat=bm==='sat';
+function drawAdm(){ const on=typeof shown==='function'&&$('shAdm')&&shown('shAdm'), z=map.getZoom(), bm=$('bmSel')?.value, sat=BM_SAT(bm);
   // one province chosen: its districts (borders and names) and sub-district borders at every zoom, sub-district names from zoom 10
   const pv=provSelP(), pth=pv?pv.th:null, Z=pv?{l2:0,n2:0,l3:0,n3:10}:ADM_Z, mode=pth||'';
   const drop=k=>{ if(ADML[k]){ map.removeLayer(ADML[k]); ADML[k]=null; } };
@@ -1781,7 +1785,12 @@ const TILESETS={
   street:()=>['https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}],
   terrain:()=>['https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{subdomains:'abc',maxZoom:17,attribution:'© OpenStreetMap contributors, SRTM · © OpenTopoMap (CC-BY-SA)'}],
   sat:()=>['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}],
+  // the same imagery with Esri's place names and borders on top (owner, 9 Dec 2026: a map like FireMap's satellite view; Esri needs
+  // no key, Mapbox does). The names go in their own pane over the PM2.5 colours, so towns stay readable under the field
+  hybrid:()=>['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Imagery and labels © Esri, Maxar, Earthstar Geographics, HERE, Garmin'},
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],
 };
+const BM_SAT=k=>k==='sat'||k==='hybrid';   // imagery under the map: white province lines
 // NASA GIBS daily true-colour (VIIRS NOAA-20 corrected reflectance, 250 m; NOAA-21 then Suomi NPP where a tile is missing), as a map
 // layer over the basemap and under the PM2.5 colours: smoke plumes and haze show as grey-brown veils. One image per day from the
 // early-afternoon overpass (≈13:30 local), available a few hours later
@@ -1897,10 +1906,12 @@ async function nasaArea(bx){
     <div class="note" style="margin-top:3px">${T('Evidence used','หลักฐานที่ใช้')}: ${[NA.colourOK?T('image colour','สีในภาพ'):null,NA.aod?`AOD (${NA.aod.layer})`:null,MET?T('ECMWF cloud cover','เมฆ ECMWF'):null,P.data?T('PM₂.₅ map','แผนที่ PM₂.₅'):null,S.sim?T('fire smoke model','แบบจำลองควันไฟ'):null,T('FIRMS hotspots','จุดความร้อน FIRMS')].filter(Boolean).join(' · ')}</div>
     <button class="btn" type="button" id="nasaClose" style="margin-top:5px">${T('Clear','ล้าง')}</button>`;
   $('nasaClose').onclick=nasaReset; $('nasaCrop').classList.remove('on'); document.querySelector('.mapwrap').classList.remove('cropping'); map.dragging.enable(); NA.rect=null; }
+let tilesLbl=null;
 function setTiles(){
-  if(tiles){map.removeLayer(tiles);tiles=null;}
+  if(tiles){map.removeLayer(tiles);tiles=null;} if(tilesLbl){map.removeLayer(tilesLbl);tilesLbl=null;}
   map.attributionControl.removeAttribution('Borders: World Bank Official Boundaries');   // the plain map's credit; the tile layers carry their own
-  if(bm!=='plain'){const [url,opt]=TILESETS[bm]();let fails=0,ok=0;
+  if(bm!=='plain'){const [url,opt,lblUrl]=TILESETS[bm]();let fails=0,ok=0;
+    if(lblUrl) tilesLbl=L.tileLayer(lblUrl,{pane:'bmlabels',maxZoom:opt.maxZoom}).addTo(map);
     tiles=L.tileLayer(url,{...opt,attribution:opt.attribution+' · Fires: NASA FIRMS · Wind: Open-Meteo · Borders: World Bank Official Boundaries'})
       .on('tileload',()=>ok++).on('tileerror',()=>{if(++fails>6&&!ok){setBasemap('plain');banner(()=>T('Online map tiles could not load here, so the page switched to the built-in outline map. Fires, wind and smoke still work.','โหลดแผนที่ออนไลน์ไม่ได้ จึงเปลี่ยนเป็นแผนที่เส้นขอบในตัว จุดไฟ ลม และควันยังแสดงได้ตามปกติ'),'info');}}).addTo(map);}
   else map.attributionControl.addAttribution('Borders: World Bank Official Boundaries');
@@ -3361,6 +3372,19 @@ const LocateCtl=L.Control.extend({options:{position:'topleft'},onAdd(){
       {enableHighAccuracy:true,timeout:15000,maximumAge:60000});};
   return b;}});
 new LocateCtl().addTo(map);
+// scale bar and north arrow (owner, 9 Dec 2026). The map is Web Mercator (EPSG:3857), so the scale is true only along the
+// latitude of the map's centre, where Leaflet measures it: across the domain (5–28°N) it changes by up to 13 %. The map never
+// rotates, so north is always up; the arrow says so for saved screenshots and readers used to paper maps
+const ScaleCtl=L.Control.Scale.extend({ _updateMetric(maxMeters){ const m=this._getRoundNum(maxMeters);
+  this._updateScale(this._mScale,m<1000?m+T(' m',' ม.'):(m/1000)+T(' km',' กม.'),m/maxMeters); } });
+const scaleCtl=new ScaleCtl({position:'topleft',imperial:false,maxWidth:100});
+const NorthCtl=L.Control.extend({options:{position:'topleft'},onAdd(){ const d=L.DomUtil.create('div','north-arrow');
+  d.setAttribute('role','img'); d.title=T('North is up','ทิศเหนืออยู่ด้านบน'); d.setAttribute('aria-label',d.title);
+  d.innerHTML='<svg width="22" height="30" viewBox="0 0 22 30" aria-hidden="true"><text x="11" y="9" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor">N</text><path d="M11 11 L17 28 L11 24 Z" fill="currentColor"/><path d="M11 11 L5 28 L11 24 Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+  return d; }});
+const northCtl=new NorthCtl().addTo(map);
+scaleCtl.addTo(map);   // under the arrow, in the button column: the bottom corners are taken by the time bar and the credits
+{ const c=scaleCtl.getContainer(); c.title=T('Scale at the latitude of the map centre','มาตราส่วนที่ละติจูดกลางแผนที่'); }
 // the SEA-HAF logo on the map (assets/), so it stays on screenshots and shares: bottom-left on wide screens; light or dark file with
 // the theme; never takes clicks. Not on phones (owner, 3 Dec 2026: it covered the north of the map; the header already shows the
 // name and the saved map images draw their own logo)
@@ -5474,7 +5498,7 @@ function relabelPhone(){ const g=$('sheetGrip'), c=$('legClose'); if(g) g.setAtt
   for(const [q,en,th] of [['.leaflet-control-zoom-in','Zoom in','ขยายแผนที่'],['.leaflet-control-zoom-out','Zoom out','ย่อแผนที่']]){ const z=document.querySelector(q); if(z){ z.title=T(en,th); z.setAttribute('aria-label',z.title); } }
   const pf=document.querySelector('a[href="perf.html"]'); if(pf) pf.title=T('Live model performance: scores, charts and maps, updated every 3 hours','ผลการประเมินแบบจำลองล่าสุด: คะแนน กราฟ และแผนที่ อัปเดตทุก 3 ชั่วโมง'); }   // the header button's hover text follows the language too
 relabelPhone();
-$('btnLang').onclick=()=>{ LANG=LANG==='th'?'en':'th'; store.set('hsw.lang',LANG); applyStaticLang(); chatRelabel(); S.saveRelabel?.(); relabelPhone(); initLegToggle.relabel?.(); initSideToggle.relabel?.(); refreshClickInfo();
+$('btnLang').onclick=()=>{ LANG=LANG==='th'?'en':'th'; store.set('hsw.lang',LANG); scaleCtl._update(); scaleCtl.getContainer().title=T('Scale at the latitude of the map centre','มาตราส่วนที่ละติจูดกลางแผนที่'); { const n_=northCtl.getContainer(); n_.title=T('North is up','ทิศเหนืออยู่ด้านบน'); n_.setAttribute('aria-label',n_.title); } applyStaticLang(); chatRelabel(); S.saveRelabel?.(); relabelPhone(); initLegToggle.relabel?.(); initSideToggle.relabel?.(); refreshClickInfo();
   {const lb=document.querySelector('.locate-btn'); if(lb){lb.title=T('Show PM2.5 at my location','ดูค่าฝุ่นที่ตำแหน่งของฉัน'); lb.setAttribute('aria-label',lb.title);}} if(S.mode) setMode(S.mode); else $('modeChip').textContent=T('No data','ไม่มีข้อมูล');
   renderLegend(); renderAll(); renderHereBox(); if(LOCPOP) renderLocPop(); drawStations?.(); redrawTime();
   if(BANNER) banner(BANNER.f,BANNER.cls); if(LOADFAIL) loadFail(true); provLabels?.eachLayer(m=>m.setTooltipContent(provLabelText(m.feature))); drawAdm.relabel?.(); provSelFill(); declutterSoon(); };

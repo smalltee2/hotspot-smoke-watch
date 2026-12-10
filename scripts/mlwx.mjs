@@ -126,7 +126,7 @@ export async function wxCandCheck(histDir, v, dayEnd, days = 14, prefix = 'wxf',
   for (const f of files.filter(f => wxfRe(prefix).test(f))) { const m = wxfRe(prefix).exec(f), tI = Date.UTC(+m[2], +m[3] - 1, +m[4], +m[5]); if (tI < from - 2 * 864e5 || tI >= dayEnd) continue;
     for (const r of parseCSV(await fs.readFile(f, 'utf8'))) { const tV = Date.parse(r.valid_utc); if (!(tV >= from && tV < dayEnd)) continue;
       const y = truth.get(`${r.station_id}|${tV}`), a = n(r[v + '_ecmwf']), b = n(r[v + '_ml']); if (y == null || !isFinite(a) || !isFinite(b)) continue;
-      eF.push(a - y); eM.push(b - y); dset.add(r.valid_utc.slice(0, 10)); } }
+      eF.push(a - y); eM.push(b - y); dset.add(new Date(tV + 7 * HOUR).toISOString().slice(0, 10)); } }   // Thai days, as the window is (UTC dates can read one day more)
   const rmse = e => (e.length ? Math.sqrt(e.reduce((s, x) => s + x * x, 0) / e.length) : NaN), bias = e => (e.length ? e.reduce((s, x) => s + x, 0) / e.length : NaN), r2 = x => +x.toFixed(3);
   const c = { var: v, days, n: eF.length, nDays: dset.size, rmse_f: r2(rmse(eF)), rmse_m: r2(rmse(eM)), bias_f: r2(bias(eF)), bias_m: r2(bias(eM)) };
   return { ...c, ok: c.n >= 2000 && c.nDays >= 7 && c.rmse_m < c.rmse_f && Math.abs(c.bias_m) <= Math.abs(c.bias_f) };

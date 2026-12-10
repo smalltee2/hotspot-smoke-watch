@@ -7003,7 +7003,7 @@ computeReceptors(); renderAll(); applyVisibility();
 // ---- page tour (owner, 3 Dec 2026): a short step-by-step guide over the real page. Each step lights up one part (the first of its
 // selectors that is visible in the layout in use: wide, phone, classic) and explains it in a card with Back / Next / Skip. It starts
 // by itself on a visit until it has been gone through to the end or "don't show again" is ticked (hsw.tour), never in a headless
-// browser (scripts/push.mjs reads this page), and from the "? How to use" button (wide layout) or the About tab at any time.
+// browser (scripts/push.mjs reads this page), and from "How to use" in the header's Announcements menu (since 10 Dec 2026; before, a "? How to use" button) or the About tab at any time.
 // ---- add to the phone's home screen (owner, 3 Dec 2026): visitors did not know the site can be kept as an app icon, and on
 // iPhone/iPad the PM2.5 alerts work only from that icon. Told in three places: a step near the end of the page tour, the About tab
 // button, and once a small bar at the bottom on a phone: right after the page tour ends (done or skipped), or, when the tour is not
@@ -7073,7 +7073,7 @@ const TOUR=(()=>{
     {q:['.chat-fab','#tabbar [data-go="ask"]'],t:()=>T('Ask SEA-HAF','ถาม SEA-HAF'),d:()=>T('Type a question about PM2.5 in Thai or English, such as “How is Chiang Mai tomorrow?”. The answers come from the forecast on this page.','พิมพ์ถามเรื่องฝุ่นเป็นภาษาไทยหรืออังกฤษ เช่น “พรุ่งนี้เชียงใหม่เป็นยังไง” ผู้ช่วยตอบจากข้อมูลพยากรณ์บนหน้านี้')},
     {q:['#btnLang'],t:()=>T('Language and refresh','ภาษาและรีเฟรช'),d:()=>T('Switch between Thai and English here. Refresh loads the latest data; the page also checks for new data every 3 minutes.','สลับภาษาไทยและอังกฤษที่ปุ่มนี้ ปุ่มรีเฟรชโหลดข้อมูลล่าสุด และหน้าเว็บตรวจข้อมูลใหม่เองทุก 3 นาที')},
     A2HS.step,
-    {t:()=>T('That’s it','พร้อมใช้งานแล้ว'),d:()=>T('Start this tour again at any time from “? How to use” or the About tab. The full guide for the computer and the phone, with a PDF to download, is <a href="guide.html">here</a>.','เปิดคำแนะนำนี้อีกครั้งได้ทุกเมื่อจากปุ่ม “? วิธีใช้งาน” หรือแท็บเกี่ยวกับ อ่านคู่มือฉบับเต็มสำหรับคอมพิวเตอร์และมือถือ พร้อมดาวน์โหลด PDF ได้<a href="guide.html">ที่นี่</a>')},
+    {t:()=>T('That’s it','พร้อมใช้งานแล้ว'),d:()=>T('Start this tour again at any time from “How to use” in the Announcements menu at the top, or from the About tab. The full guide for the computer and the phone, with a PDF to download, is <a href="guide.html">here</a>.','เปิดคำแนะนำนี้อีกครั้งได้ทุกเมื่อจากเมนู “ประกาศ” ด้านบน เลือก “วิธีใช้งาน” หรือจากแท็บเกี่ยวกับ อ่านคู่มือฉบับเต็มสำหรับคอมพิวเตอร์และมือถือ พร้อมดาวน์โหลด PDF ได้<a href="guide.html">ที่นี่</a>')},
   ];
   const css=`.tour-block{position:fixed;inset:0;z-index:9000}
 .tour-hole{position:fixed;z-index:9001;border-radius:14px;pointer-events:none;box-shadow:0 0 0 4px rgba(255,255,255,.95),0 0 0 10px rgba(234,88,12,.55),0 0 0 9999px rgba(12,17,26,.58);transition:all .28s ease}

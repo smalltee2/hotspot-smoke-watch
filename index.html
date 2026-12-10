@@ -5429,8 +5429,16 @@ $('csvIn').onchange=async e=>{const f=e.target.files[0]; if(!f) return;
 $('slider').oninput=e=>{ const i=slIdx(+e.target.value); if(i+(S.slOff||0)!==+e.target.value) setSl(i); if(i===S.hour) return; S.hour=i; redrawTime(); };
 let playT=null;
 // ---- redesigned time bar (owner, 9 Dec 2026, after FireMap): status badge, NOW, hide, and the day bar as the scrubber
-function goNow(){ let i=S.times.findIndex(h=>h>=Date.now()-HR/2); if(i<0) i=S.times.length-1; if(i<0) return; setSl(i); if(i!==S.hour){ S.hour=i; redrawTime(); } }
+function goNow(){ let i=S.times.findIndex(h=>h>=Date.now()-HR/2); if(i<0) i=S.times.length-1; if(i<0) return; S.nowSel=S.times[i]; setSl(i); if(i!==S.hour){ S.hour=i; redrawTime(); } else updateTimeLabel(); }
+// the view follows the clock while it shows the current hour (owner, 10 Dec 2026): a page left open moves on to the new hour by itself
+// instead of turning into "past 1 h"; a past or forecast hour the user chose stays, and the badge and NOW button update every minute
+setInterval(()=>{ if(playT||!S.times.length||document.visibilityState!=='visible') return;
+  const iN=S.times.findIndex(h=>h>=Date.now()-HR/2);
+  if(iN>=0&&S.nowSel!=null&&S.times[S.hour]===S.nowSel&&S.times[iN]!==S.nowSel){ S.nowSel=S.times[iN]; setSl(iN); S.hour=iN; redrawTime(); }
+  else updateTimeLabel(); },60e3);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&S.times.length) updateTimeLabel(); });
 { const nb=$('btnNow'); if(nb) nb.onclick=goNow;
+  const tsb=$('tStatus'); if(tsb&&tbar()){ tsb.addEventListener('click',()=>{ if(!tsb.classList.contains('live')) goNow(); }); }   // the badge, when not live, also goes back to now
   const sc=document.querySelector('.scrub'), hb=$('scrubHide');
   const setMin=on=>{ if(!sc||!hb) return; sc.classList.toggle('min',on); hb.setAttribute('aria-expanded',String(!on));
     hb.textContent=on?T('SHOW ▴','แสดง ▴'):T('HIDE ▾','ซ่อน ▾'); store.set('hsw.scrubMin',on?'1':'0'); };

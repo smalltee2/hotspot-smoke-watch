@@ -4914,7 +4914,7 @@ async function saveMapImage(kind,btn){
       stamp=from.replace(/-/g,'')+(want>1?'-'+to.replace(/-/g,''):'');
       meta=T('mean of the hourly analysis (model + monitors)','ค่าเฉลี่ยของค่าวิเคราะห์รายชั่วโมง (แบบจำลอง + ค่าตรวจวัด)')+` · SEA-HAF · ${T('made','สร้างภาพ')} ${dl(Date.now())}`; }
     // layout: header (logo, title, time), map, legend and credits; size from the area (equirectangular, x shrunk by cos lat)
-    const W=1600, pad=36, asp=(n-so)/((e-w)*Math.cos((so+n)/2*Math.PI/180)), mapH=Math.round(Math.min(2000,(W-2*pad)*asp)), mapW=Math.round(Math.min(W-2*pad,mapH/asp)), mx=Math.round((W-mapW)/2), head=150, foot=150; let Hh=head+mapH+foot;
+    const W=1600, pad=36, asp=(n-so)/((e-w)*Math.cos((so+n)/2*Math.PI/180)), mapH=Math.round(Math.min(2000,(W-2*pad)*asp)), mapW=Math.round(Math.min(W-2*pad,mapH/asp)), mx=Math.round((W-mapW)/2), head=150, foot=194; let Hh=head+mapH+foot;
     let cv=document.createElement('canvas'); cv.width=W; cv.height=Hh; let g=cv.getContext('2d');
     g.fillStyle='#ffffff'; g.fillRect(0,0,W,Hh);
     const logo=await new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src='assets/sea-haf-logo-light.svg'; });
@@ -5176,6 +5176,23 @@ async function saveMapImage(kind,btn){
       if(tw>lim){ fpx=Math.max(14,Math.floor(fpx*lim/tw)); g.font=font(700,fpx); }   // the whole mark stays inside the map
       g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='rgba(29,35,33,.13)'; g.fillText(mk,0,0); g.restore(); }
     g.restore(); g.strokeStyle='#9aa5a0'; g.lineWidth=1; g.strokeRect(mx,head,mapW,mapH);
+    // north arrow and scale bar under the map's lower-right corner (owner, 10 Dec 2026). The image is equirectangular with x stretched
+    // by cos(mid-latitude), so the bar is true at the middle latitude of the image (said beside it) and both axes share that scale
+    { const midLat=(so+n)/2, kmPx=(e-w)*111.32*Math.cos(midLat*Math.PI/180)/mapW, maxKm=kmPx*240, p10=10**Math.floor(Math.log10(maxKm)),
+        km=[5,2,1].map(f=>f*p10).find(v=>v<=maxKm)||p10, bl=km/kmPx, by=head+mapH+36, bx1=mx+mapW-8, bx0=bx1-bl, sh=8;
+      g.save(); g.setLineDash([]);
+      for(let k=0;k<4;k++){ g.fillStyle=k%2?'#ffffff':'#1d2321'; g.fillRect(bx0+k*bl/4,by,bl/4,sh); }
+      g.strokeStyle='#1d2321'; g.lineWidth=1.2; g.strokeRect(bx0,by,bl,sh);
+      g.font=font(500,15); g.fillStyle='#1d2321'; g.textBaseline='bottom'; g.textAlign='center';
+      g.fillText('0',bx0,by-3); g.fillText(String(km/2),bx0+bl/2,by-3); g.textAlign='right'; g.fillText(km+T(' km',' กม.'),bx1+4,by-3);
+      g.textAlign='right'; g.textBaseline='middle'; g.font=font(400,13); g.fillStyle='#6b7571';
+      g.fillText(T(`scale at ${midLat.toFixed(1)}°N`,`มาตราส่วนที่ละติจูด ${midLat.toFixed(1)}°N`),bx0-58,by+sh/2);
+      // the arrow: N above a split triangle pointing up
+      const ax=bx0-30, ay=by+sh;
+      g.fillStyle='#1d2321'; g.beginPath(); g.moveTo(ax,ay-30); g.lineTo(ax+8,ay); g.lineTo(ax,ay-6); g.closePath(); g.fill();
+      g.strokeStyle='#1d2321'; g.lineWidth=1.4; g.beginPath(); g.moveTo(ax,ay-30); g.lineTo(ax-8,ay); g.lineTo(ax,ay-6); g.closePath(); g.stroke();
+      g.font=font(700,13); g.textAlign='center'; g.textBaseline='bottom'; g.fillText('N',ax,ay-31);
+      g.restore(); }
     // the legend of what is drawn: the layer's own colour scale (PM2.5 on the Thai or the US scale, rain, temperature, ventilation)
     const us=shownPix&&mapStops()!==THAI_STOPS, hx=h=>h?hexRGB(h):null;
     const LEG=shownMode==='nasa'?null:shownMode==='rain'?{ticks:[0.1,0.5,1,2,5,10,20],col:v=>hx(wxColor('rain',v)),lab:T('Rain (mm/h)','ฝน (มม./ชม.)')}
@@ -5183,7 +5200,7 @@ async function saveMapImage(kind,btn){
       :shownMode==='vent'?{ticks:[0,1000,2000,4000,6000,10000,15000],col:v=>hx(wxColor('vent',v)),lab:T('Ventilation index (m²/s)','ดัชนีการระบายอากาศ (ม.²/วินาที)')}
       :us?{ticks:US_STOPS.map(x=>x[0]),col:v=>rampColor(Math.max(1,v),US_STOPS),lab:T('PM2.5 (µg/m³) · US AQI colours','PM2.5 (µg/m³) · สีตาม AQI สหรัฐฯ')}
       :{ticks:[0,15,25,37.5,75,150],col:v=>rampColor(Math.max(1,v),THAI_STOPS),lab:T('PM2.5 (µg/m³) · Thai PCD bands','PM2.5 (µg/m³) · ระดับตามเกณฑ์กรมควบคุมมลพิษ')};
-    const ly=head+mapH+34, lw=LEG?Math.min(760,mapW*0.55):0;
+    const ly=head+mapH+78, lw=LEG?Math.min(760,mapW*0.55):0;
     // what else is in the image (the layers that were switched on), in as many lines as they need (the image grows to fit)
     // each item with its symbol (owner, 28 Nov 2026: a legend for everything in the image), flowing over as many rows as needed
     const kx=LEG?pad+lw+44:pad, kw=W-kx-pad, KI=30, KH=30, krows=[[]]; let kcur=0; g.font=font(400,19);

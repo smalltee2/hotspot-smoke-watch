@@ -81,7 +81,8 @@ See `README.md` for the method and data sources.
 - The page is bilingual (Thai/English via `data-th` and `T()`); keep both strings when changing user-facing text.
 - Judge rain corrections by rain hours caught (>= 0.5 mm/h) and false alarms, not only by error on ln(R + 0.2): that error
   can be lowered by forecasting less rain everywhere. `fit_rain_blend.py` and the weather-ML rain gate (`rainDetectCheck` in
-  `scripts/update.mjs`) both require catching at least as many rain hours as uncorrected ECMWF, with no more false alarms.
+  `scripts/update.mjs`) both require catching at least as many rain hours as uncorrected ECMWF, with no more false alarms. A tie in which the
+  correction moves no station-hour across 0.5 mm/h does not pass the weather-ML gate (owner, 10 Dec 2026).
 - Observed satellite rain: Google DeepMind PARDIG (`scripts/pardig.mjs`, public bucket, no key; its cache rides inside
   `gsmap-cache.json`) with GSMaP for the newest hours and as fallback; `obsRainCheck` in `scripts/update.mjs` scores both against the
   ThaiWater gauges daily (rainobs `pardig_cell`, `gsmap_cell`) and hands the page back to GSMaP if PARDIG falls behind. PARDIG uses

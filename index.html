@@ -5033,10 +5033,11 @@ function renderDayBar(){
   const bar=$('dayBar'); if(!bar) return; const Ts=S.times; if(!Ts.length){bar.innerHTML='';return;}
   const dk=t=>Math.floor((t+BKK)/864e5), groups=[]; Ts.forEach((t,i)=>{const k=dk(t); let g=groups[groups.length-1]; if(!g||g.k!==k) groups.push(g={k,i0:i,n:0}); g.n++;});
   const now=Date.now(), cur=curT(), ck=cur!=null?dk(cur):null, nd=groups.length;
+  if(tbar()) bar.closest('.scrub')?.style.setProperty('--nd',nd);   // the redesigned bar is as wide as the forecast has days
   bar.innerHTML=groups.map(g=>{ const t=Ts[g.i0], past=Ts.slice(g.i0,g.i0+g.n).filter(x=>x<now-HR/2).length;
     const h0=Math.round(((t+BKK)%864e5)/HR), h1=h0+g.n, pc=h=>(h/24*100).toFixed(1)+'%';   // hours of this day with data: [h0, h1)
     const gap=(h0>0?`<i class="nofc" style="left:0;width:${pc(h0)}"></i>`:'')+(h1<24?`<i class="nofc end" style="left:${pc(h1)};right:0" title="${esc(T('Forecast ends ','พยากรณ์สิ้นสุด ')+new Date(Ts[g.i0+g.n-1]).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'}))}"></i>`:'');
-    const w=(100/nd).toFixed(3), lab=g.k===dk(now)?T('Today','วันนี้'):new Date(t).toLocaleDateString(LOC(),{weekday:'short',day:'numeric',...(tbar()&&bar.clientWidth>520?{month:'short'}:{}),timeZone:'Asia/Bangkok'});
+    const w=(100/nd).toFixed(3), lab=g.k===dk(now)?T('Today','วันนี้'):new Date(t).toLocaleDateString(LOC(),{weekday:'short',day:'numeric',...(tbar()&&bar.clientWidth/nd>110?{month:'short'}:{}),timeZone:'Asia/Bangkok'});
     return `<button type="button" data-k="${g.k}" class="${g.k===ck?'on':''}" style="width:${w}%" title="${esc(new Date(t).toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'short',timeZone:'Asia/Bangkok'}))}">${past?`<i class="past" style="left:${pc(h0)};width:${pc(past)}"></i>`:''}${gap}<span>${esc(lab)}</span></button>`; }).join('');
   // a day too narrow for "Wed 25" (phones, many days): only the day number there, or no
   // label when even that does not fit (the button's title still names the day); measured again once the web fonts are in

@@ -198,6 +198,9 @@ async function backfillStore(base, dayStart, store) {
 // in pr_ml), it catches at least as many hours >= 0.5 mm/h of the gauge-adjusted radar (rainobs, a4t rows) as the uncorrected
 // pr_fine, with no larger share of false alarms, on >= 2000 station-hours with >= 50 wet ones from >= 7 days (owner, 6 Dec 2026: the
 // same minimum as wxCandCheck; on 5 Dec the AIFS check passed on about 1.5 days of rows, an untrained correction in a tie).
+// Only hours valid before dayEnd count, as in wxCandCheck (10 Dec 2026): forecasts issued in the window reach up to 48 h past it, and
+// the hours already observed of the running day were counted as one more day ("15 with rows" of 14), so on 10 Dec the AIFS check
+// reached its 7 days with 6 verified days and 7 hours and passed in a tie (175 = 175 rain hours; no row changed sides of 0.5 mm/h).
 async function rainDetectCheck(histDir, dayEnd, days = 14, prefix = 'wxf') {   // prefix: the source's weather log (wxf IFS, wxfai AIFS ENS; same columns)
   const from = dayEnd - days * 864e5, truth = new Map(), c = { n: 0, wet: 0, hit_f: 0, hit_m: 0, fc_f: 0, fc_m: 0 }, dset = new Set();
   for (let d = from; d < dayEnd + 864e5; d += 864e5) { const td = thaiDate(d);
@@ -206,7 +209,7 @@ async function rainDetectCheck(histDir, dayEnd, days = 14, prefix = 'wxf') {   /
   for (let t = from; t < dayEnd; t += HOUR) { const iso = new Date(t).toISOString();
     const txt = await fs.readFile(path.join(histDir, iso.slice(0, 7), `${prefix}-${iso.slice(0, 13).replace(/[-:]/g, '')}.csv`), 'utf8').catch(() => '');
     for (const l of txt.split('\n').slice(1)) { const v = l.split(','); if (v.length < 12 || v[9] === '' || v[11] === '') continue;
-      const y = truth.get(`${v[2]}|${v[1]}`); if (y === undefined) continue;
+      const y = truth.get(`${v[2]}|${v[1]}`); if (y === undefined || !(Date.parse(v[1]) < dayEnd)) continue;
       const wet = y >= 0.5, f = +v[9], m = +v[11]; c.n++; c.wet += wet; dset.add(thaiDate(Date.parse(v[1])));   // Thai days, as the window is (UTC dates made 14 days read "15 with rows")
       if (f >= 0.5) { c.fc_f++; c.hit_f += wet; } if (m >= 0.5) { c.fc_m++; c.hit_m += wet; } } }
   const fa = k => (c['fc_' + k] - c['hit_' + k]) / Math.max(1, c['fc_' + k]);
@@ -1016,7 +1019,8 @@ async function main() {
           if (rows.length && await fs.access(cf).then(() => false, () => true)) { await appendCSV(cf, AIFS_CMP_HEADER, rows); log(`AIFS ENS comparison log ${path.basename(cf)}: ${rows.length} rows`); }
           state.aifs.logged = R.run;
         }
-        if (state.aifs.scored !== thaiDate(now)) { const S = await scoreAifs(path.join(DATA, 'history'), { now, drop: wxqcDrop(state.wxqc) });   // without the measurements the weather sensor check leaves out, as the script run by hand does await writeJSON(path.join(DATA, 'aifs-score.json'), S); state.aifs.scored = thaiDate(now);
+        if (state.aifs.scored !== thaiDate(now)) { const S = await scoreAifs(path.join(DATA, 'history'), { now, drop: wxqcDrop(state.wxqc) });   // without the measurements the weather sensor check leaves out, as the script run by hand does
+          await writeJSON(path.join(DATA, 'aifs-score.json'), S); state.aifs.scored = thaiDate(now);   // (10 Dec 2026: these two had slipped behind the comment above on 9 Dec, so the file was not written and the score ran every hour)
           state.aifs.score = S.byDay.slice(0, 5); log(`AIFS ENS vs current weather scored: ${S.runs} runs, ${S.byDay.reduce((a, d) => a + d.t2.n, 0)} temperature pairs`); }
         aifsInfo = { file: 'data/aifs-ens.json', run: R.run, members: R.members, t1: R.times[R.times.length - 1], oro: !!R.oro, lapse: T2CFG.lapse, efoldH: T2CFG.efoldH,
           corr: rAi?.file ? 'data/aifs-t2corr.json' : null, tA: rAi?.file?.tA ?? null, cv: rAi?.cv ? { ecmwf: rAi.cv.ecmwf, terrain: rAi.cv.terrain, stations: rAi.cv.stations, n: rAi.cv.n } : null,

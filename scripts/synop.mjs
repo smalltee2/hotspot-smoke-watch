@@ -41,7 +41,8 @@ export function wxKind(ww, auto) {
 }
 
 /** one line of the answer ("48310,2026,12,11,00,00,AAXX 11004 48310 31/02 90000 10187 20185 ... 74700 333 ...=") ->
- *  { id, t, vis, ww, kind, t2, td, ws } or null (NIL, no AAXX report, not on the hour) */
+ *  { id, t, vis, ww, kind, t2, td, ws, wd, anem } or null (NIL, no AAXX report, not on the hour); wd: direction the wind blows from
+ *  (degrees, 0 = calm, null = variable or missing), anem: 1 measured by an anemometer (iw 1, 4), 0 estimated (iw 0, 3) */
 export function parseLine(line) {
   const m = /^(\d{5}),(\d{4}),(\d\d),(\d\d),(\d\d),(\d\d),AAXX\s+(\d{4})([0-4/])\s+(\d{5})\s+(.*)$/.exec(line.trim()); if (!m) return null;
   const [, id, Y, Mo, D, Hh, Mi, , iw, id2, rest] = m; if (id2 !== id || Mi !== '00' || /\bNIL\b/.test(rest)) return null;
@@ -50,7 +51,9 @@ export function parseLine(line) {
   let ws = /^\d\d$/.test(g[1].slice(3)) ? +g[1].slice(3) : null, i = 2;
   if (ws === 99 && /^00\d{3}$/.test(g[2] || '')) { ws = +g[2].slice(2); i = 3; }
   if (ws != null && kt) ws *= 0.5144;
-  const o = { id, t: Date.UTC(+Y, +Mo - 1, +D, +Hh), vis: vvKm(g[0].slice(3)), ww: null, kind: null, t2: null, td: null, ws: ws == null ? null : +ws.toFixed(1) };
+  const dd = /^\d\d$/.test(g[1].slice(1, 3)) ? +g[1].slice(1, 3) : null, wd = dd == null || dd > 36 ? null : dd * 10;
+  const o = { id, t: Date.UTC(+Y, +Mo - 1, +D, +Hh), vis: vvKm(g[0].slice(3)), ww: null, kind: null, t2: null, td: null, ws: ws == null ? null : +ws.toFixed(1),
+    wd: ws === 0 ? 0 : wd, anem: iw === '1' || iw === '4' ? 1 : 0 };
   const temp = s => /^[01]\d{3}$/.test(s) ? (s[0] === '1' ? -1 : 1) * +s.slice(1) / 10 : null;
   for (let last = 0; i < g.length; i++) {                        // section 1: groups in rising order of their first figure, to "333"
     const x = g[i]; if (!/^[0-9/]{5}$/.test(x) || /^(222|333|444|555)/.test(x) && x.length === 3) break; if (/^(333|444|555)$/.test(x)) break;
@@ -80,8 +83,8 @@ export function latest(reports, stations, now) {
   return out;
 }
 
-const HEAD = 'time_utc,wmo,vis_km,ww,kind,t2,td,ws';
-const row = r => [new Date(r.t).toISOString().slice(0, 13) + ':00Z', r.id, r.vis ?? '', r.ww ?? '', r.kind ?? '', r.t2 ?? '', r.td ?? '', r.ws ?? ''].join(',');
+const HEAD = 'time_utc,wmo,vis_km,ww,kind,t2,td,ws,wd,anem';   // wd, anem since 11 Dec 2026 (empty in older rows)
+const row = r => [new Date(r.t).toISOString().slice(0, 13) + ':00Z', r.id, r.vis ?? '', r.ww ?? '', r.kind ?? '', r.t2 ?? '', r.td ?? '', r.ws ?? '', r.wd ?? '', r.anem ?? ''].join(',');
 async function logHistory(reports) {
   const days = new Map(); for (const r of reports) { const d = new Date(r.t).toISOString().slice(0, 10); (days.get(d) || days.set(d, []).get(d)).push(r); }
   for (const [d, rs] of days) {

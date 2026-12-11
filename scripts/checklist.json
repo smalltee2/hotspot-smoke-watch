@@ -203,6 +203,10 @@
     {
      "f": "{YM}/mlwx-{YMD}.json",
      "h": 40
+    },
+    {
+     "f": "{YM}/synwx-{YMD}T{HH}.csv",
+     "h": 7
     }
    ]
   },
@@ -231,6 +235,10 @@
     {
      "f": "{YM}/mlwxai-{YMD}.json",
      "h": 40
+    },
+    {
+     "f": "{YM}/synwxai-{YMD}T{HH}.csv",
+     "h": 7
     }
    ]
   },

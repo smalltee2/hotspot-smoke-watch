@@ -151,6 +151,11 @@ See `README.md` for the method and data sources.
   view and the point sheet show the nearest station within 50 km with its name (Thai names of the Thai stations in the station file), distance and time; the weather card of the point sheet says fog when a station within 30 km reported fog in the last 3 h) and logs `synop-*.csv` on the history branch. These are
   observations at a station, never spread over the map. A visibility estimate from PM2.5 and a fog forecast are not made yet: both are
   to be tested against these logs first and go to the owner.
+- Heat index (owner, 11 Dec 2026): page only (`heatIdx`, `HEAT_LV` in index.html): NWS Rothfusz from temperature and humidity in the Thai
+  levels (27 caution, 33 extreme caution, 42 danger, 52 extreme danger). Measured at an Air4Thai station within 25 km, else the page
+  temperature (0.025°, weather ML) with ECMWF humidity; home tile, daily highest in the day cards, sheet tile and table column. Backtest
+  4–11 Dec 2026: extreme caution+ caught 90–92 % with about 20 % false alarms, danger+ 84–85 % false alarms, so a forecast danger level
+  carries a note. Retest in the hot season (Mar–May) before dropping the note or using the humidity candidate.
 - Main site: https://sea-haf.pages.dev (Cloudflare Pages); the GitHub Pages backup was switched off (owner, 3 Dec 2026). Public page is `/` (redesign), the original layout is `/classic.html`, the developer page `/dev.html`.
 - The redesign's glass menu frames: styles in `index_modern.html` ("Glass menu frames"), motion in `glass/nav.mjs`, WebGL2 water
   (wide layout only) in `glass/water.mjs`, wired by `glass/boot.mjs`; the workflow publishes these three to `_site/glass/`.

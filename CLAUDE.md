@@ -119,6 +119,10 @@ See `README.md` for the method and data sources.
   owner had them shown: they are on the page only while `wxCandCheck` passes (fields `rh`, `ws` in `wx-ml.json`; the page adds the humidity
   correction to the ECMWF RH and then takes it to the 0.025° temperature, and scales the wind vector to the corrected speed). The heat index
   and the chat fog verdict keep the ECMWF values. Don't loosen their check by hand.
+  SYNOP wind test (owner, 11 Dec 2026): the MicroMet terrain adjustment changed nothing measurable (not used), but ECMWF 10-m wind was about
+  1.1 m/s too strong at the SYNOP stations. update.mjs logs the model wind at the SYNOP stations (`synwx-*.csv`, AIFS `synwxai-*.csv`; runs of
+  00/06/12/18 UTC, leads 3–48 h) and synop.mjs adds `wd`, `anem` to `synop-*.csv`, so that a wind correction trained on the stations' 10-m
+  anemometers can be tested after about 2 weeks. Logging only; nothing uses it yet, and using it goes to the owner.
 - AIFS ENS (ECMWF machine-learning ensemble, owner 3 Dec 2026) is a weather test on the developer page only: `scripts/aifs_ens.py` reads
   all members of the 00 UTC run once a day, `scripts/aifs.mjs` makes it a met-like object read by the same code as the IFS weather (owner,
   3 Dec 2026: "the same methods, only the input differs"): downscaling, observed hours, the radar diagnosis and rain blend (`CFG.rainBlendAifs`,

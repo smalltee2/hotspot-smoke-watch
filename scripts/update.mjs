@@ -977,6 +977,27 @@ async function main() {
         await appendCSV(wxf, 'issued_utc,valid_utc,station_id,lead_h,elev_m,t2_ecmwf,t2_terrain,t2_down,pr_ecmwf,pr_fine,t2_ml,pr_ml,rh_ecmwf,ws_ecmwf,ws100_ecmwf,rh_ml,ws_ml', rowsW);
         log(`${W.name}weather forecast log ${path.basename(wxf)}: ${rowsW.length} rows`);
       }
+      // 10-m wind at the SYNOP weather stations (owner, 11 Dec 2026; logging for a test only, nothing uses it yet): the MicroMet test of
+      // 11 Dec (243 stations, 6 Nov-10 Dec) found ECMWF 10-m wind about 1.1 m/s too strong against the stations' 10-m anemometers, while
+      // the wind correction learns from Air4Thai sensors a few metres up in towns. Model wind at the 3-hourly report times (the SYNOP wind is
+      // the 10-min mean ending at the hour, so at the valid time itself), leads 3-48 h, from the runs issued at 00, 06, 12 and 18 UTC;
+      // the reports (ws, wd, anem) are in synop-*.csv. synwx-* for the IFS weather, synwxai-* for AIFS ENS (same columns).
+      if (tI % (6 * HOUR) === 0) try {
+        const synF = path.join(DATA, 'history', iso0.slice(0, 7), `syn${W.prefix.replace(/^wxf/, 'wx')}-${stamp0}.csv`);
+        if (await fs.access(synF).then(() => false, () => true)) {
+          const { stations: syn = [] } = await readJSON(path.join(DATA, 'static', 'synop-stations.json'), {}), rowsS = [];
+          for (const [id, , , lat, lon, alt] of syn) for (let L = 3; L <= 48; L += 3) {
+            const tv = tI + L * HOUR, m = sampleMet(met, lat, lon, tv); if (!m) continue;
+            const u = m.u10 ?? m.u, v = m.v10 ?? m.v, ws = Number.isFinite(m.ws10) ? m.ws10 : Number.isFinite(u) && Number.isFinite(v) ? Math.hypot(u, v) : null;
+            if (ws == null) continue;
+            rowsS.push([new Date(tI).toISOString().slice(0, 13) + ':00Z', new Date(tv).toISOString().slice(0, 13) + ':00Z', id, L, alt ?? '', +ws.toFixed(2),
+              Number.isFinite(u) && Number.isFinite(v) ? Math.round((Math.atan2(-u, -v) * 180 / Math.PI + 360) % 360) : '', Number.isFinite(m.ws) ? +m.ws.toFixed(2) : '',
+              Number.isFinite(m.t2) ? +m.t2.toFixed(1) : '']);
+          }
+          await appendCSV(synF, 'issued_utc,valid_utc,wmo,lead_h,elev_m,ws_ecmwf,wd_ecmwf,ws100_ecmwf,t2_ecmwf', rowsS);
+          log(`${W.name}SYNOP wind log ${path.basename(synF)}: ${rowsS.length} rows`);
+        }
+      } catch (e) { log(`${W.name}SYNOP wind log failed: ${e.message}`); }
       // map: the stations' corrections kriged to 0.1° for each lead (fading to 0 far from stations); the page adds them (temperature, °C)
       // or multiplies (rain, (R + 0.2)·e^c − 0.2) on top of its 0.025° values; humidity (%) and 10-m wind speed (m/s) are added to the ECMWF
       // values (the page then takes the humidity to its 0.025° temperature and scales the wind vector to the corrected speed)

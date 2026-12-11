@@ -3719,7 +3719,7 @@ const heatTxt=h=>h==null?'–':Math.round(h)+' °C', heatLvTxt=h=>{ const l=heat
 function heatObs(lat,lon,now){ let best=null; for(const o of P.data?.obsWx||[]){ if(o.t2==null||o.rh==null||now-o.t>3*HR||o.t>now+HR) continue;
   const d=haversineKm(lat,lon,o.lat,o.lon); if(d<=HEAT_KM&&(!best||d<best.d)) best={o,d}; }
   if(!best) return null; const st=(P.data.stations||[]).find(s=>String(s.id)===String(best.o.id)); return {h:heatIdx(best.o.t2,best.o.rh),d:best.d,t:best.o.t,st}; }
-const heatFc=(lat,lon,t)=>{ const w=wxAt(lat,lon,t); return w?heatIdx(w.t2,w.rh):null; };
+const heatFc=(lat,lon,t)=>{ const w=wxAt(lat,lon,t); return w?heatIdx(w.t2,w.rhE):null; };
 const heatNote=()=>T('A forecast of danger or above has often been a false alarm so far (backtest 4–11 Dec 2026).','ค่าพยากรณ์ระดับอันตรายขึ้นไปยังเตือนผิดบ่อย (ทดสอบย้อนหลัง 4–11 ธ.ค. 2569)');
 const visTxt=v=>(v<0.1?'< 0.1':v<5?(+v.toFixed(1)).toString():String(Math.round(v)))+' '+T('km','กม.');
 // identity of the published observed-rain file: the satellite hours and the radar/nowcast state (one key for loadRainObs and ensureRainObs)
@@ -4395,7 +4395,14 @@ const TEMP_SCALE=[[10,'#3b4cc0'],[15,'#6f8fe3'],[20,'#a8c8f0'],[25,'#f2f0c8'],[3
 const TEMP_STOPS=[[5,'#3b4cc0'],[12.5,'#6f8fe3'],[17.5,'#a8c8f0'],[22.5,'#f2f0c8'],[27.5,'#f4b183'],[32.5,'#e0633f'],[40,'#a50021']];
 function tempRGB(v){const S_=TEMP_STOPS; if(v<=S_[0][0]) return hexRGB(S_[0][1]); for(let i=1;i<S_.length;i++) if(v<=S_[i][0]){const a=hexRGB(S_[i-1][1]),b=hexRGB(S_[i][1]),f=(v-S_[i-1][0])/(S_[i][0]-S_[i-1][0]); return a.map((x,k)=>Math.round(x+(b[k]-x)*f));} return hexRGB(S_[S_.length-1][1]);}
 function wxColor(mode,v){ const sc=mode==='rain'?RAIN_SCALE:mode==='vent'?VENT_SCALE:TEMP_SCALE; for(const [mx,c] of sc) if(v<=mx) return c; return sc[sc.length-1][1]; }
-function wxAt(lat,lon,t){ if(!MET) return null; const m=sampleMet(MET,lat,lon,t), o=rainAt(lat,lon,t), td=t2At(lat,lon,t); return {pr:o!=null?o:m.pr,t2:td!=null?td:m.t2,rh:m.rh,u10:m.u10??m.u,v10:m.v10??m.v,ws100:m.ws,u100:m.u,v100:m.v}; }
+// relative humidity at the 0.025° temperature: the ECMWF dew point (the model's moisture, from its own T and RH, Magnus) kept and RH
+// recomputed at the downscaled temperature. Backtest 4–11 Dec 2026 on 28 Air4Thai stations (21 461 station-hours, leads 1–48 h): RMSE
+// 10.0–10.5 % against 11.6–12.2 % for the ECMWF RH and bias +2–3 % against +5–6 %, day-block bootstrap 95 % CI of the change below
+// zero at every lead. rhE keeps the ECMWF value for the heat index and the chat fog verdict, which have thresholds tested on it.
+const satVp=t=>6.112*Math.exp(17.62*t/(243.12+t));
+const rhFine=(tN,tE,rh)=>{ if(tN==null||tE==null||rh==null) return rh; const g=Math.log(Math.max(1,rh)/100)+17.62*tE/(243.12+tE), td=243.12*g/(17.62-g);
+  return Math.max(1,Math.min(100,100*satVp(td)/satVp(tN))); };
+function wxAt(lat,lon,t){ if(!MET) return null; const m=sampleMet(MET,lat,lon,t), o=rainAt(lat,lon,t), td=t2At(lat,lon,t); return {pr:o!=null?o:m.pr,t2:td!=null?td:m.t2,rh:td!=null?rhFine(td,m.t2,m.rh):m.rh,rhE:m.rh,u10:m.u10??m.u,v10:m.v10??m.v,ws100:m.ws,u100:m.u,v100:m.v}; }
 // weather over the 24 h ending at tEnd (the window of a 24-h PM2.5 mean): temperature min–max (downscaled, °C) and rain total (mm;
 // observed rain for hours already observed, ECMWF forecast after); null without meteorology
 function wx24(lat,lon,tEnd){ if(!MET||tEnd==null) return null; let tmin=Infinity,tmax=-Infinity,rain=0,n=0,obsH=0;
@@ -5581,7 +5588,7 @@ function locPopHTML(lat,lon,acc){
   const rows=[]; let lastD='';
   for(let t=tNow+3*HR;t<=Math.min(tEnd,tNow+48*HR);t+=3*HR){
     const v=totalAt(lat,lon,t), x=wxAt(lat,lon,t), r=rain3(t), d=day(t), b=v!=null?bandFor(v):null;
-    rows.push(`<tr${lastD&&d!==lastD?' class="nd"':''}><td>${d!==lastD?`<b>${esc(d)}</b> `:''}${hh(t)}</td><td>${v!=null?`<i class="dot" style="background:${b.color}"></i>${fmtN(v)}`:'–'}</td><td>${x&&x.t2!=null?x.t2.toFixed(1):'–'}</td><td>${fmtR(r)}</td><td>${wind(x)}</td><td>${x&&x.rh!=null?Math.round(x.rh):'–'}</td><td>${(hx=>hx==null?'–':`<i class="dot" style="background:${heatLv(hx)?heatLv(hx)[3]:'transparent'}"></i>${Math.round(hx)}`)(x?heatIdx(x.t2,x.rh):null)}</td></tr>`);
+    rows.push(`<tr${lastD&&d!==lastD?' class="nd"':''}><td>${d!==lastD?`<b>${esc(d)}</b> `:''}${hh(t)}</td><td>${v!=null?`<i class="dot" style="background:${b.color}"></i>${fmtN(v)}`:'–'}</td><td>${x&&x.t2!=null?x.t2.toFixed(1):'–'}</td><td>${fmtR(r)}</td><td>${wind(x)}</td><td>${x&&x.rh!=null?Math.round(x.rh):'–'}</td><td>${(hx=>hx==null?'–':`<i class="dot" style="background:${heatLv(hx)?heatLv(hx)[3]:'transparent'}"></i>${Math.round(hx)}`)(x?heatIdx(x.t2,x.rhE):null)}</td></tr>`);
     lastD=d; }
   const tile=(v,l,s)=>`<div><b>${v}</b><span>${l}</span>${s?`<span class="src">${s}</span>`:''}</div>`;
   const stLbl=(st,d,t)=>`${st?esc(stName(st)):T('station','สถานี')} · ${kmTxt(d)} · ${hm(t)}`;
@@ -5603,8 +5610,8 @@ function locPopHTML(lat,lon,acc){
       ${W&&W.ws!=null?tile(W.ws.toFixed(1)+' m/s',T('Wind','ลม')+(W.wd!=null?' '+T('from','จาก')+' '+compass(W.wd):''),stLbl(W.st,W.d,W.t))
          :tile(w?Math.hypot(w.u10,w.v10).toFixed(1)+' m/s':'–',T('Wind (10 m)','ลม (10 ม.)')+(w?' '+T('from','จาก')+' '+compass(windFrom(w.u10,w.v10)):''),T('model (ECMWF)','แบบจำลอง (ECMWF)'))}
       ${W&&W.rh!=null?tile(Math.round(W.rh)+' %',T('Relative humidity','ความชื้นสัมพัทธ์'),stLbl(W.st,W.d,W.t))
-         :tile(w&&w.rh!=null?Math.round(w.rh)+' %':'–',T('Relative humidity','ความชื้นสัมพัทธ์'),T('model (ECMWF)','แบบจำลอง (ECMWF)'))}
-      ${(()=>{ const ho=heatObs(lat,lon,now), h=ho?ho.h:(w?heatIdx(w.t2,w.rh):null), l=heatLv(h); if(h==null) return '';
+         :tile(w&&w.rh!=null?Math.round(w.rh)+' %':'–',T('Relative humidity','ความชื้นสัมพัทธ์'),T('ECMWF moisture at the 0.025° temperature','ความชื้นจาก ECMWF ที่อุณหภูมิ 0.025°'))}
+      ${(()=>{ const ho=heatObs(lat,lon,now), h=ho?ho.h:(w?heatIdx(w.t2,w.rhE):null), l=heatLv(h); if(h==null) return '';
         return tile(`${heatTxt(h)} <small style="font-size:.7rem"><i class="dot" style="background:${l?l[3]:'transparent'}"></i>${esc(heatLvTxt(h))}</small>`,T('Heat index','ดัชนีความร้อน'),ho?(ho.st?esc(stName(ho.st)):T('station','สถานี'))+` · ${kmTxt(ho.d)} · ${hm(ho.t)}`:T('model here: no station within 25 km','แบบจำลอง ณ ตำแหน่งนี้: ไม่มีสถานีในรัศมี 25 กม.')); })()}
       ${(n=>n?tile(visTxt(n.s.vis),T('Visibility','ทัศนวิสัย')+(VIS_KIND[n.s.kind]?' · '+T(...VIS_KIND[n.s.kind]):''),T('weather station ','สถานีอุตุนิยมวิทยา')+esc(visName(n.s))+` · ${n.d.toFixed(0)} ${T('km','กม.')} · ${hm(n.s.t)}`):'')(visNear(lat,lon,Date.now()))}
     </div>
@@ -7359,7 +7366,7 @@ function chatAnsWxWin(pl,w){ const [lat,lon]=chatWxPt(pl), nm=chatPlaceName(pl);
     `${w.lab}ที่<b>${nm}</b> ${r>=0.3?`น่าจะมีฝนตกนะ รวม ๆ ราว ${r.toFixed(1)} มม.`:'ไม่น่าจะมีฝน'}${tr?` อุณหภูมิประมาณ ${tr} °C`:''}`); }
 // fog: not forecast as such; judged from the ECMWF humidity and 10-m wind of those hours (fog needs near-saturated air and little wind)
 function chatAnsFog(pl,w){ const [lat,lon]=chatWxPt(pl), nm=chatPlaceName(pl); let rh=-1,ws=null,n=0,sw=0;
-  for(const t of w.hours){ const x=wxAt(lat,lon,t); if(!x||x.rh==null) continue; n++; const v=Math.hypot(x.u10,x.v10); sw+=v; if(x.rh>rh){rh=x.rh;ws=v;} }
+  for(const t of w.hours){ const x=wxAt(lat,lon,t); if(!x||x.rhE==null) continue; n++; const v=Math.hypot(x.u10,x.v10); sw+=v; if(x.rhE>rh){rh=x.rhE;ws=v;} }
   if(!n) return T('No humidity forecast for that time yet, so I cannot tell about fog.','ยังไม่มีพยากรณ์ความชื้นของช่วงนั้นเลย เลยบอกเรื่องหมอกไม่ได้นะ');
   const wm=sw/n, k=rh>=95&&wm<2.5?2:rh>=90&&wm<3.5?1:0;
   const verdict=[T('fog is unlikely','ไม่น่าจะมีหมอกนะ'),T('a thin mist is possible','อาจมีหมอกบาง ๆ ได้'),T('fog is quite likely','มีโอกาสเกิดหมอกค่อนข้างสูงเลย')][k];
@@ -7771,7 +7778,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     $('hWxT').textContent=w&&w.t2!=null?Math.round(w.t2)+' °C':'–'; $('hWxR').textContent=r!=null?(r<10?r.toFixed(1):Math.round(r))+' '+T('mm','มม.'):'–';
     $('hWxW').textContent=ws!=null?ws.toFixed(1)+' '+T('m/s','ม./วิ'):'–'; $('hWxH').textContent=w&&w.rh!=null?Math.round(w.rh)+' %':'–';
     // heat index now: measured at an Air4Thai station within HEAT_KM, else the forecast here
-    if($('hWxHI')){ const ho=q?heatObs(q.lat,q.lon,Date.now()):null, h=ho?ho.h:(w?heatIdx(w.t2,w.rh):null), l=heatLv(h);
+    if($('hWxHI')){ const ho=q?heatObs(q.lat,q.lon,Date.now()):null, h=ho?ho.h:(w?heatIdx(w.t2,w.rhE):null), l=heatLv(h);
       $('hWxHI').textContent=heatTxt(h); $('hWxHIL').textContent=h!=null?heatLvTxt(h):''; $('hWxHI').parentElement.style.setProperty('--c',l?l[3]:'var(--line)');
       $('hHeatSrc').hidden=h==null; $('hHeatSrc').textContent=h==null?'':T('Heat index','ดัชนีความร้อน')+': '+(ho?T(`measured at ${stName(ho.st||{})}, ${ho.d.toFixed(0)} km away, at ${hm(ho.t)}`,`ตรวจวัดที่สถานี ${stName(ho.st||{})} ห่าง ${ho.d.toFixed(0)} กม. เวลา ${hm(ho.t)} น.`):T('forecast here (no station within 25 km)','ค่าพยากรณ์ ณ ตำแหน่งนี้ (ไม่มีสถานีในรัศมี 25 กม.)')); }
     // observed visibility: the nearest synoptic station's newest 3-hourly report (its own tile and a line saying where and when)

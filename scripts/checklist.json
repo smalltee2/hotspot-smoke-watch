@@ -539,6 +539,17 @@
    "stepId": "ecpr"
   },
   {
+   "id": "synop",
+   "what": "Observed visibility and fog at the weather stations (SYNOP via Ogimet), home view",
+   "code": [
+    "scripts/synop.mjs"
+   ],
+   "step": "Observed visibility and fog",
+   "file": "data/visibility.json",
+   "maxAgeH": 4,
+   "stepId": "synop"
+  },
+  {
    "id": "longlead",
    "what": "long-lead correction, shadow test",
    "code": [

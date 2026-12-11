@@ -146,6 +146,11 @@ See `README.md` for the method and data sources.
   (table `contact`) and e-mails it to the owner through Resend (Pages secrets `RESEND_API_KEY`, `FEEDBACK_TO`, set by
   `cloudflare-setup.yml` from the GitHub secrets of the same names); the owner's address stays out of the page and the repository.
   `api/announce.js` keeps the announcements in KV, written on the dev page (EXPORT_TOKEN); the page shows them as text only.
+- Observed visibility and fog (owner, 11 Dec 2026): `scripts/synop.mjs` reads the 3-hourly SYNOP reports of the weather stations (WMO block 48)
+  from Ogimet (one request an hour, no key; positions in `data/static/synop-stations.json`), writes `data/visibility.json` (published; the home
+  view shows the nearest station within 50 km with its name, distance and time) and logs `synop-*.csv` on the history branch. These are
+  observations at a station, never spread over the map. A visibility estimate from PM2.5 and a fog forecast are not made yet: both are
+  to be tested against these logs first and go to the owner.
 - Main site: https://sea-haf.pages.dev (Cloudflare Pages); the GitHub Pages backup was switched off (owner, 3 Dec 2026). Public page is `/` (redesign), the original layout is `/classic.html`, the developer page `/dev.html`.
 - The redesign's glass menu frames: styles in `index_modern.html` ("Glass menu frames"), motion in `glass/nav.mjs`, WebGL2 water
   (wide layout only) in `glass/water.mjs`, wired by `glass/boot.mjs`; the workflow publishes these three to `_site/glass/`.

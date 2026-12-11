@@ -1903,6 +1903,16 @@ header.hdr-tighter .brand h1{display:none}
   .h-wx span{font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
   .h-wx b{font:700 var(--fs-base)/1.2 var(--font-data);font-variant-numeric:tabular-nums;color:var(--fg);white-space:nowrap}
   .h-card{padding:12px 12px 10px;border-radius:18px;background:var(--panel);border:1px solid var(--line)}
+  /* the next 24 h every 3 h: hour, a track with the value as a dot in its band colour (0 – max(75, highest)), the value */
+  .h-hours[hidden]{display:none}
+  .h-hhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .h-hhead h3{margin:0;font-size:var(--fs-sm)}.h-hhead span{font-size:var(--fs-xs);color:var(--muted);white-space:nowrap}
+  .h-hrow{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;margin-top:10px;text-align:center}
+  .h-hrow>div{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+  .h-hrow span{font-size:var(--fs-xs);color:var(--muted);font-variant-numeric:tabular-nums}
+  .h-hrow i{position:relative;width:16px;height:64px;border-radius:8px;background:var(--ink-soft)}
+  .h-hrow i::after{content:"";position:absolute;left:50%;bottom:calc(var(--y) * .75);transform:translateX(-50%);width:14px;height:14px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--panel)}
+  .h-hrow b{font:700 var(--fs-sm)/1 var(--font-data);font-variant-numeric:tabular-nums;color:var(--fg)}
   .h-card h3{margin:0;font:700 var(--fs-base)/1.3 var(--font-display);color:var(--fg)}
   .h-note{margin:2px 0 6px;font-size:var(--fs-xs);color:var(--muted)}
   .h-chart svg{display:block;width:100%;height:auto;overflow:visible}
@@ -1977,6 +1987,9 @@ header.hdr-tighter .brand h1{display:none}
   html[data-mode=public] body.papp[data-view=home] :is(.h-wx span,.h-wx b,.h-wx i,.h-card h3,.h-note,.h-card .h-src,.h-act b,.h-act small,.hd span,.hd b,.hd small,.hd i,.hd-heat){color:#fff}
   html[data-mode=public] body.papp[data-view=home] .hd{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16);border-left-color:var(--c,rgba(255,255,255,.16))}
   html[data-mode=public] body.papp[data-view=home] .h-ai{background:rgba(255,255,255,.16)}
+  html[data-mode=public] body.papp[data-view=home] :is(.h-hhead span,.h-hrow span,.h-hrow b){color:#fff}
+  html[data-mode=public] body.papp[data-view=home] .h-hrow i{background:rgba(255,255,255,.16)}
+  html[data-mode=public] body.papp[data-view=home] .h-hrow i::after{box-shadow:0 0 0 2px rgba(255,255,255,.9)}
   html[data-mode=public] body.papp[data-view=home] .h-chart text,html[data-mode=public] body.papp[data-view=home] .h-chart .hc-tht{fill:#fff}
   html[data-mode=public] body.papp[data-view=home] .h-chart .hc-l{stroke:#fff}
   html[data-mode=public] body.papp[data-view=home] .h-chart .hc-day{stroke:rgba(255,255,255,.25)}
@@ -2156,6 +2169,10 @@ header.hdr-tighter .brand h1{display:none}
         <p class="h-src" id="hSrc"></p>
         <p class="h-adv" id="hAdv"></p>
         <button type="button" class="btn primary h-locate" id="hLocate" hidden><span aria-hidden="true">📍</span> <span data-th="ดูค่าฝุ่นที่ตำแหน่งของฉัน">Show PM2.5 at my location</span></button>
+      </div>
+      <div class="h-card h-hours" id="hHours" hidden>
+        <div class="h-hhead"><h3 data-th="รายชั่วโมง (เกณฑ์สีส้ม &gt; 37.5)">Hourly (orange above 37.5)</h3><span data-th="24 ชม. ข้างหน้า">Next 24 h</span></div>
+        <div class="h-hrow" id="hHourRow" role="list" aria-label="PM2.5 µg/m³"></div>
       </div>
       <div class="h-wx" id="hWx" role="list">
         <div role="listitem"><span data-th="อุณหภูมิ">Temperature</span><b id="hWxT">–</b></div>
@@ -7864,8 +7881,15 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
       if(n){ $('hWxV').textContent=visTxt(n.s.vis);
         $('hWxSrc').textContent=T(`Visibility: observed at the weather station ${visName(n.s)}, ${n.d.toFixed(0)} km away, at ${hm(n.s.t)}`,`ทัศนวิสัย: ตรวจวัดที่สถานีอุตุนิยมวิทยา${visName(n.s)} ห่าง ${n.d.toFixed(0)} กม. เวลา ${hm(n.s.t)} น.`)+(k?' · '+T(...k):''); } }
     // next 72 h and the highest hour of each Thai day
-    if(!q||!P.data){ $('hChart').innerHTML=''; $('hDays').innerHTML=''; return; }
+    if(!q||!P.data){ $('hChart').innerHTML=''; $('hDays').innerHTML=''; if($('hHours')) $('hHours').hidden=true; return; }
     const c=chart(q,t0); $('hChart').innerHTML=c.svg;
+    // the next 24 h every 3 h (the redesign's Home): the same hourly values as the chart, a dot on 0 – max(75, highest) in its PCD band's colour
+    // whole µg/m³, but never rounded across a band edge (37.5 stays yellow, 75 orange)
+    const hourTxt=v=>{ const r=Math.round(v); return v<=37.5&&r>37.5?'37.5':v<=75&&r>75?'75':String(r); };
+    if($('hHourRow')){ const hs=[...Array(8)].map((_,k)=>{ const t=t0+k*3*HR, p=c.pts.find(p=>p[0]===t); return [t,p?p[1]:null]; }), top=Math.max(75,...hs.map(h=>h[1]??0));
+      $('hHours').hidden=!hs.some(h=>h[1]!=null);
+      $('hHourRow').innerHTML=hs.map(([t,v])=>{ const hh=String(new Date(t+7*HR).getUTCHours()).padStart(2,'0'), tx=v==null?'–':fmtN(v);
+        return `<div role="listitem" aria-label="${hh}:00 ${tx} µg/m³"><span>${hh}</span><i style="--y:${v==null?0:Math.min(100,v/top*100).toFixed(1)}%;--c:${v==null?'transparent':`var(--${pcdBand(v).key})`}"></i><b>${v==null?'–':hourTxt(v)}</b></div>`; }).join(''); }
     const names=[T('Today','วันนี้'),T('Tomorrow','พรุ่งนี้'),T('Day after','มะรืน')], d0=thDay(t0); let hDanger=false;
     $('hDays').innerHTML=names.map((nm,k)=>{ const d=thDay(Date.parse(d0+'T12:00:00+07:00')+k*24*HR), vs=c.pts.filter(p=>thDay(p[0])===d).map(p=>p[1]);
       if(!vs.length) return `<div class="hd"><span>${esc(nm)}</span><b>–</b></div>`; const m=Math.max(...vs), b=pcdBand(m);

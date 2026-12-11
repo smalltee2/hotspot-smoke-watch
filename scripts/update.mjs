@@ -1023,7 +1023,10 @@ async function main() {
         }
         if (state.aifs.scored !== thaiDate(now)) { const S = await scoreAifs(path.join(DATA, 'history'), { now, drop: wxqcDrop(state.wxqc) });   // without the measurements the weather sensor check leaves out, as the script run by hand does
           await writeJSON(path.join(DATA, 'aifs-score.json'), S); state.aifs.scored = thaiDate(now);   // (10 Dec 2026: these two had slipped behind the comment above on 9 Dec, so the file was not written and the score ran every hour)
-          state.aifs.score = S.byDay.slice(0, 5); log(`AIFS ENS vs current weather scored: ${S.runs} runs, ${S.byDay.reduce((a, d) => a + d.t2.n, 0)} temperature pairs`); }
+          state.aifs.score = S.byDay.slice(0, 5); state.aifs.scoreDoc = S; log(`AIFS ENS vs current weather scored: ${S.runs} runs, ${S.byDay.reduce((a, d) => a + d.t2.n, 0)} temperature pairs`); }
+        // data/aifs-score.json is not carried between runs (not in the Actions cache), so the day's score is kept in the state and the
+        // file written again every run: before 11 Dec 2026 only the one run a day that scored published it, and the next deploy dropped it
+        else if (state.aifs.scoreDoc) await writeJSON(path.join(DATA, 'aifs-score.json'), state.aifs.scoreDoc);
         aifsInfo = { file: 'data/aifs-ens.json', run: R.run, members: R.members, t1: R.times[R.times.length - 1], oro: !!R.oro, lapse: T2CFG.lapse, efoldH: T2CFG.efoldH,
           corr: rAi?.file ? 'data/aifs-t2corr.json' : null, tA: rAi?.file?.tA ?? null, cv: rAi?.cv ? { ecmwf: rAi.cv.ecmwf, terrain: rAi.cv.terrain, stations: rAi.cv.stations, n: rAi.cv.n } : null,
           cvCurrent: r?.cv ? { ecmwf: r.cv.ecmwf, terrain: r.cv.terrain, stations: r.cv.stations, n: r.cv.n } : null, score: state.aifs.score || null,

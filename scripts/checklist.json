@@ -59,6 +59,10 @@
     {
      "f": "{YM}/a4t-{YMD}.csv",
      "h": 40
+    },
+    {
+     "f": "{YM}/a4tw-{YMD}.csv",
+     "h": 40
     }
    ]
   },
@@ -162,20 +166,22 @@
     {
      "f": "{YM}/rainobs-{YMD}.csv",
      "h": 40
+    },
+    {
+     "f": "{YM}/radarday-{YMD}.json",
+     "h": 40
     }
    ],
    "stepId": "cams"
   },
   {
    "id": "t2",
-   "what": "temperature downscaling",
+   "what": "temperature downscaling (the terrain step every run; the station correction file data/t2-corr.json is written only in the runs whose left-out check keeps a station mean, so its age is not a sign of health)",
    "code": [
     "scripts/t2down.mjs",
     "scripts/dem.mjs"
    ],
    "step": "Fetch data, correct forecast, write JSON",
-   "file": "data/t2-corr.json",
-   "maxAgeH": 2,
    "runlog": "^t2 downscaling: [1-9]\\d* stations",
    "stepId": "cams"
   },
@@ -217,6 +223,14 @@
     {
      "f": "{YM}/wxfai-{YMD}T{HH}.csv",
      "h": 2
+    },
+    {
+     "f": "{YM}/aifscmp-{YMD}00.csv",
+     "h": 40
+    },
+    {
+     "f": "{YM}/mlwxai-{YMD}.json",
+     "h": 40
     }
    ]
   },
@@ -547,6 +561,12 @@
    "step": "Observed visibility and fog",
    "file": "data/visibility.json",
    "maxAgeH": 4,
+   "hist": [
+    {
+     "f": "{YM}/synop-{YMD}.csv",
+     "h": 6
+    }
+   ],
    "stepId": "synop"
   },
   {

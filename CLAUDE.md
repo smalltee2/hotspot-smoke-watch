@@ -155,7 +155,7 @@ See `README.md` for the method and data sources.
   levels (27 caution, 33 extreme caution, 42 danger, 52 extreme danger). Measured at an Air4Thai station within 25 km, else the page
   temperature (0.025°, weather ML) with ECMWF humidity; home tile, daily highest in the day cards, sheet tile and table column. Backtest
   4–11 Dec 2026: extreme caution+ caught 90–92 % with about 20 % false alarms, danger+ 84–85 % false alarms, so a forecast danger level
-  carries a note. Retest in the hot season (Mar–May) before dropping the note or using the humidity candidate.
+  carries a note. Retest in the hot season (Mar–May) before dropping the note or using the humidity candidate. The page humidity is RH at the 0.025° temperature (ECMWF dew point kept; backtest 4–11 Dec 2026: RMSE 10.0–10.5 % vs 11.6–12.2 %), but the heat index and the chat fog verdict keep the ECMWF RH (`rhE`): with the new RH the heat index caught fewer hot hours (owner, 11 Dec 2026: keep as is).
 - Main site: https://sea-haf.pages.dev (Cloudflare Pages); the GitHub Pages backup was switched off (owner, 3 Dec 2026). Public page is `/` (redesign), the original layout is `/classic.html`, the developer page `/dev.html`.
 - The redesign's glass menu frames: styles in `index_modern.html` ("Glass menu frames"), motion in `glass/nav.mjs`, WebGL2 water
   (wide layout only) in `glass/water.mjs`, wired by `glass/boot.mjs`; the workflow publishes these three to `_site/glass/`.

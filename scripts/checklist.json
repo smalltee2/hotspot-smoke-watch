@@ -403,6 +403,22 @@
    ]
   },
   {
+   "id": "extrasensors",
+   "what": "extra low-cost sensors, silent test (owner, 12 Dec 2026): AirGradient map service and Sensor.Community sensors not in the station list, logged and checked; a log-only copy of the map correction with them (mapx-*.csv once some pass the 30-day check)",
+   "code": [
+    "scripts/extrasensors.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^extra sensors \\(silent test\\): \\d+ kept",
+   "stepId": "cams",
+   "hist": [
+    {
+     "f": "{YM}/extra-{YMD}T{HH}.csv",
+     "h": 2
+    }
+   ]
+  },
+  {
    "id": "pmmean",
    "what": "daily, weekly and monthly mean maps",
    "code": [

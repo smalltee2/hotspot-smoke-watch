@@ -115,7 +115,7 @@ Tunable settings are in the `CFG` block at the top of `scripts/update.mjs` (area
 
 ## Data sources
 
-NASA FIRMS (VIIRS NRT) · Air4Thai (Pollution Control Department, Thailand) · OpenAQ v3 · Google DeepMind PARDIG (CC BY 4.0) · JAXA GSMaP · ThaiWater (HAII) rain gauges · RainViewer radar · Copernicus CAMS via Open-Meteo air-quality API · FMI SILAM (CC BY 4.0) · Open-Meteo forecast API (ECMWF IFS) · ECMWF open data (CC BY 4.0) · NASA GMAO GEOS-FP · SYNOP surface reports of the national weather services (WMO exchange) via Ogimet · IQAir · Natural Earth boundaries · CARTO / OpenTopoMap / Esri basemaps.
+NASA FIRMS (VIIRS NRT) · Air4Thai (Pollution Control Department, Thailand) · OpenAQ v3 · AirGradient map data (CC BY-SA 4.0; silent test, log only) · Sensor.Community (ODbL; silent test, log only) · Google DeepMind PARDIG (CC BY 4.0) · JAXA GSMaP · ThaiWater (HAII) rain gauges · RainViewer radar · Copernicus CAMS via Open-Meteo air-quality API · FMI SILAM (CC BY 4.0) · Open-Meteo forecast API (ECMWF IFS) · ECMWF open data (CC BY 4.0) · NASA GMAO GEOS-FP · SYNOP surface reports of the national weather services (WMO exchange) via Ogimet · IQAir · Natural Earth boundaries · CARTO / OpenTopoMap / Esri basemaps.
 
 Screening tool: the fire-smoke model has plume rise and wet removal but no chemistry (so no secondary aerosol) and no dry deposition, and smoke injected above the boundary layer is dropped rather than re-entrained; check against ground monitors before acting on a warning.
 

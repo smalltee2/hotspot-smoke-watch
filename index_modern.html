@@ -2001,9 +2001,11 @@ header.hdr-tighter .brand h1{display:none}
   html[data-mode=public] body.papp[data-view=home] header .status .h-bell.on{box-shadow:0 0 0 2px #fff}
   html[data-mode=public] body.papp[data-view=home] .h-locate{order:6;background:#fff;border-color:#fff;color:#0f172a}
   /* everything below the hero: frosted cards of the band's deep colour */
-  html[data-mode=public] body.papp[data-view=home] :is(.h-wx>div,.h-card,.h-act,.h-info){background:color-mix(in srgb,var(--skyc) 70%,transparent);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff}
+  html[data-mode=public] body.papp[data-view=home] :is(.h-wx>div,.h-card,.h-act,.h-info){background:color-mix(in srgb,var(--skyc) 80%,transparent);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff}
   html[data-mode=public] body.papp[data-view=home] .h-wx>.h-heat{border-top:4px solid var(--c,rgba(255,255,255,.16))}
-  html[data-mode=public] body.papp[data-view=home] :is(.h-wx span,.h-wx b,.h-wx i,.h-card h3,.h-note,.h-card .h-src,.h-act b,.h-act small,.hd span,.hd b,.hd small,.hd i,.hd-heat){color:#fff}
+  html[data-mode=public] body.papp[data-view=home] :is(.h-wx span,.h-wx b,.h-wx i,.h-card h3,.h-note,.h-card .h-src,.h-info>p,.h-info .h-src,.h-act b,.h-act small,.hd span,.hd b,.hd small,.hd i,.hd-heat){color:#fff}
+  /* phone Home: the day cards' band and heat lines and the Ask line wrap instead of ending in "…" (owner, 12 Dec 2026: text cut off) */
+  html[data-mode=public] body.papp[data-view=home] :is(.hd i,.hd .hd-heat,.h-act small){white-space:normal;overflow:visible;text-overflow:clip}
   html[data-mode=public] body.papp[data-view=home] .hd{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16);border-left-color:var(--c,rgba(255,255,255,.16))}
   html[data-mode=public] body.papp[data-view=home] .h-ai{background:rgba(255,255,255,.16)}
   html[data-mode=public] body.papp[data-view=home] :is(.h-hhead span,.h-hrow span,.h-hrow b){color:#fff}

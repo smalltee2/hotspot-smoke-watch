@@ -117,6 +117,13 @@ jobs:
         timeout-minutes: 4
         run: node scripts/synop.mjs
 
+      - name: Upper-air soundings, silent test (radiosonde TEMP reports read from Ogimet at 02-03 and 14-15 UTC; logged only)
+        id: sond
+        if: steps.restore.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 4
+        run: node scripts/sounding.mjs
+
       - name: Fetch data, correct forecast, write JSON
         id: cams
         env:

@@ -2272,6 +2272,25 @@ const visName=s=>T(s.name,s.nameTH||s.name);
 // FOG_KM (fog is local); the weather card of the point sheet then says fog, with the station and the time, instead of the model's sky
 const FOG_KM=30, fogNear=(lat,lon,now)=>{ const n=visNear(lat,lon,now); return n&&n.s.kind==='fog'&&n.d<=FOG_KM&&now-n.s.t<=3*HR?n:null; };
 const FOG_SVG='<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 30a12 12 0 0 1 23-4 9 9 0 0 1 2 18H21a8 8 0 0 1-1-14Z" fill="#c3cacc"/><path d="M10 50h44M16 57h32" stroke="#98a3a7" stroke-width="4" stroke-linecap="round" fill="none"/></svg>';
+// heat index (owner, 11 Dec 2026): the apparent temperature of the US National Weather Service (Rothfusz regression with its
+// adjustments; Steadman's simple form below about 27 °C) from temperature and relative humidity, in the levels of the Thai
+// Meteorological Department / Department of Disease Control: 27.0–32.9 caution, 33.0–41.9 extreme caution, 42.0–51.9 danger, 52+
+// extreme danger. Measured: the nearest Air4Thai station with both values within HEAT_KM, at most 3 h old; forecast: the page's
+// temperature (0.025°, weather ML) with ECMWF humidity. Backtest 4–11 Dec 2026 (28 stations, 21 461 station-hours, leads 1–48 h):
+// RMSE 3.0–3.5 °C; extreme caution or above caught 90–92 % with 18–21 % false alarms; danger or above caught 38–58 % with 84–85 %
+// false alarms (about 65 cases), so a forecast danger level carries a note.
+const HEAT_KM=25, HEAT_LV=[[27,'Caution','เฝ้าระวัง','#e2b93b'],[33,'Extreme caution','เตือนภัย','#ef8a2c'],[42,'Danger','อันตราย','#d9403a'],[52,'Extreme danger','อันตรายมาก','#8e1f2f']];
+function heatIdx(t,rh){ if(t==null||rh==null) return null; const F=t*9/5+32, R=Math.max(0,Math.min(100,rh)); let h=0.5*(F+61+(F-68)*1.2+R*0.094);
+  if((h+F)/2>=80){ h=-42.379+2.04901523*F+10.14333127*R-.22475541*F*R-.00683783*F*F-.05481717*R*R+.00122874*F*F*R+.00085282*F*R*R-.00000199*F*F*R*R;
+    if(R<13&&F>=80&&F<=112) h-=((13-R)/4)*Math.sqrt((17-Math.abs(F-95))/17); else if(R>85&&F>=80&&F<=87) h+=((R-85)/10)*((87-F)/5); }
+  return (h-32)*5/9; }
+const heatLv=h=>{ let r=null; if(h!=null) for(const l of HEAT_LV) if(h>=l[0]) r=l; return r; };
+const heatTxt=h=>h==null?'–':Math.round(h)+' °C', heatLvTxt=h=>{ const l=heatLv(h); return l?T(l[1],l[2]):T('No risk','ไม่มีความเสี่ยง'); };
+function heatObs(lat,lon,now){ let best=null; for(const o of P.data?.obsWx||[]){ if(o.t2==null||o.rh==null||now-o.t>3*HR||o.t>now+HR) continue;
+  const d=haversineKm(lat,lon,o.lat,o.lon); if(d<=HEAT_KM&&(!best||d<best.d)) best={o,d}; }
+  if(!best) return null; const st=(P.data.stations||[]).find(s=>String(s.id)===String(best.o.id)); return {h:heatIdx(best.o.t2,best.o.rh),d:best.d,t:best.o.t,st}; }
+const heatFc=(lat,lon,t)=>{ const w=wxAt(lat,lon,t); return w?heatIdx(w.t2,w.rh):null; };
+const heatNote=()=>T('A forecast of danger or above has often been a false alarm so far (backtest 4–11 Dec 2026).','ค่าพยากรณ์ระดับอันตรายขึ้นไปยังเตือนผิดบ่อย (ทดสอบย้อนหลัง 4–11 ธ.ค. 2569)');
 const visTxt=v=>(v<0.1?'< 0.1':v<5?(+v.toFixed(1)).toString():String(Math.round(v)))+' '+T('km','กม.');
 // identity of the published observed-rain file: the satellite hours and the radar/nowcast state (one key for loadRainObs and ensureRainObs)
 const rainObsKey=info=>info.times.join('|')+'|'+(info.radar?.latest??'')+'|'+(info.radar?.nowcast?.t0??'');
@@ -4132,7 +4151,7 @@ function locPopHTML(lat,lon,acc){
   const rows=[]; let lastD='';
   for(let t=tNow+3*HR;t<=Math.min(tEnd,tNow+48*HR);t+=3*HR){
     const v=totalAt(lat,lon,t), x=wxAt(lat,lon,t), r=rain3(t), d=day(t), b=v!=null?bandFor(v):null;
-    rows.push(`<tr${lastD&&d!==lastD?' class="nd"':''}><td>${d!==lastD?`<b>${esc(d)}</b> `:''}${hh(t)}</td><td>${v!=null?`<i class="dot" style="background:${b.color}"></i>${fmtN(v)}`:'–'}</td><td>${x&&x.t2!=null?x.t2.toFixed(1):'–'}</td><td>${fmtR(r)}</td><td>${wind(x)}</td><td>${x&&x.rh!=null?Math.round(x.rh):'–'}</td></tr>`);
+    rows.push(`<tr${lastD&&d!==lastD?' class="nd"':''}><td>${d!==lastD?`<b>${esc(d)}</b> `:''}${hh(t)}</td><td>${v!=null?`<i class="dot" style="background:${b.color}"></i>${fmtN(v)}`:'–'}</td><td>${x&&x.t2!=null?x.t2.toFixed(1):'–'}</td><td>${fmtR(r)}</td><td>${wind(x)}</td><td>${x&&x.rh!=null?Math.round(x.rh):'–'}</td><td>${(hx=>hx==null?'–':`<i class="dot" style="background:${heatLv(hx)?heatLv(hx)[3]:'transparent'}"></i>${Math.round(hx)}`)(x?heatIdx(x.t2,x.rh):null)}</td></tr>`);
     lastD=d; }
   const tile=(v,l,s)=>`<div><b>${v}</b><span>${l}</span>${s?`<span class="src">${s}</span>`:''}</div>`;
   const stLbl=(st,d,t)=>`${st?esc(stName(st)):T('station','สถานี')} · ${kmTxt(d)} · ${hm(t)}`;
@@ -4155,10 +4174,12 @@ function locPopHTML(lat,lon,acc){
          :tile(w?Math.hypot(w.u10,w.v10).toFixed(1)+' m/s':'–',T('Wind (10 m)','ลม (10 ม.)')+(w?' '+T('from','จาก')+' '+compass(windFrom(w.u10,w.v10)):''),T('model (ECMWF)','แบบจำลอง (ECMWF)'))}
       ${W&&W.rh!=null?tile(Math.round(W.rh)+' %',T('Relative humidity','ความชื้นสัมพัทธ์'),stLbl(W.st,W.d,W.t))
          :tile(w&&w.rh!=null?Math.round(w.rh)+' %':'–',T('Relative humidity','ความชื้นสัมพัทธ์'),T('model (ECMWF)','แบบจำลอง (ECMWF)'))}
+      ${(()=>{ const ho=heatObs(lat,lon,now), h=ho?ho.h:(w?heatIdx(w.t2,w.rh):null), l=heatLv(h); if(h==null) return '';
+        return tile(`${heatTxt(h)} <small style="font-size:.7rem"><i class="dot" style="background:${l?l[3]:'transparent'}"></i>${esc(heatLvTxt(h))}</small>`,T('Heat index','ดัชนีความร้อน'),ho?(ho.st?esc(stName(ho.st)):T('station','สถานี'))+` · ${kmTxt(ho.d)} · ${hm(ho.t)}`:T('model here: no station within 25 km','แบบจำลอง ณ ตำแหน่งนี้: ไม่มีสถานีในรัศมี 25 กม.')); })()}
       ${(n=>n?tile(visTxt(n.s.vis),T('Visibility','ทัศนวิสัย')+(VIS_KIND[n.s.kind]?' · '+T(...VIS_KIND[n.s.kind]):''),T('weather station ','สถานีอุตุนิยมวิทยา')+esc(visName(n.s))+` · ${n.d.toFixed(0)} ${T('km','กม.')} · ${hm(n.s.t)}`):'')(visNear(lat,lon,Date.now()))}
     </div>
     ${rows.length?`<div class="lpsec">${T('Forecast, every 3 hours','พยากรณ์ ทุก 3 ชั่วโมง')}</div>
-    <div class="note" style="font-size:.68rem;margin:-2px 0 4px">${T('PM₂.₅ in µg/m³ (hourly) · temperature at the hour · rain in mm over the 3 h ending at the time · wind in m/s, arrow points where the wind blows to','PM₂.₅ หน่วย µg/m³ (รายชั่วโมง) · อุณหภูมิ ณ เวลานั้น · ฝน มม. รวม 3 ชม. ก่อนถึงเวลานั้น · ลม ม./วินาที ลูกศรชี้ทิศที่ลมพัดไป')}</div><div class="lpfc"><table><thead><tr><th>${T('Time','เวลา')}</th><th>PM₂.₅</th><th>°C</th><th>${T('Rain','ฝน')}</th><th>${T('Wind','ลม')}</th><th>RH %</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:''}
+    <div class="note" style="font-size:.68rem;margin:-2px 0 4px">${T('PM₂.₅ in µg/m³ (hourly) · temperature at the hour · rain in mm over the 3 h ending at the time · wind in m/s, arrow points where the wind blows to · heat index °C (dot: caution yellow, extreme caution orange, danger red). '+heatNote(),'PM₂.₅ หน่วย µg/m³ (รายชั่วโมง) · อุณหภูมิ ณ เวลานั้น · ฝน มม. รวม 3 ชม. ก่อนถึงเวลานั้น · ลม ม./วินาที ลูกศรชี้ทิศที่ลมพัดไป · ดัชนีความร้อน °C (จุดสี: เหลือง เฝ้าระวัง, ส้ม เตือนภัย, แดง อันตราย) '+heatNote())}</div><div class="lpfc"><table><thead><tr><th>${T('Time','เวลา')}</th><th>PM₂.₅</th><th>°C</th><th>${T('Rain','ฝน')}</th><th>${T('Wind','ลม')}</th><th>RH %</th><th title="${T('Heat index, °C','ดัชนีความร้อน °C')}">${T('Heat','ร้อน')}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:''}
     ${placeSummary(lat,lon,()=>{ if(LOCPOP) renderLocPop(); })}
     <div class="lpsec">${T('Trend and daily outlook','แนวโน้มและภาพรวมรายวัน')}</div>
     ${hereTrend(lat,lon)}
@@ -6319,6 +6340,10 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     const w=q?wxAt(q.lat,q.lon,t0):null, r=q?rainAt(q.lat,q.lon,t0):null, ws=w&&w.u10!=null?Math.hypot(w.u10,w.v10):null;
     $('hWxT').textContent=w&&w.t2!=null?Math.round(w.t2)+' °C':'–'; $('hWxR').textContent=r!=null?(r<10?r.toFixed(1):Math.round(r))+' '+T('mm','มม.'):'–';
     $('hWxW').textContent=ws!=null?ws.toFixed(1)+' '+T('m/s','ม./วิ'):'–'; $('hWxH').textContent=w&&w.rh!=null?Math.round(w.rh)+' %':'–';
+    // heat index now: measured at an Air4Thai station within HEAT_KM, else the forecast here
+    if($('hWxHI')){ const ho=q?heatObs(q.lat,q.lon,Date.now()):null, h=ho?ho.h:(w?heatIdx(w.t2,w.rh):null), l=heatLv(h);
+      $('hWxHI').textContent=heatTxt(h); $('hWxHIL').textContent=h!=null?heatLvTxt(h):''; $('hWxHI').parentElement.style.setProperty('--c',l?l[3]:'var(--line)');
+      $('hHeatSrc').hidden=h==null; $('hHeatSrc').textContent=h==null?'':T('Heat index','ดัชนีความร้อน')+': '+(ho?T(`measured at ${stName(ho.st||{})}, ${ho.d.toFixed(0)} km away, at ${hm(ho.t)}`,`ตรวจวัดที่สถานี ${stName(ho.st||{})} ห่าง ${ho.d.toFixed(0)} กม. เวลา ${hm(ho.t)} น.`):T('forecast here (no station within 25 km)','ค่าพยากรณ์ ณ ตำแหน่งนี้ (ไม่มีสถานีในรัศมี 25 กม.)')); }
     // observed visibility: the nearest synoptic station's newest 3-hourly report (its own tile and a line saying where and when)
     if($('hWxV')){ loadVis().then(ok=>{ if(ok) renderHome(); }); const n=q?visNear(q.lat,q.lon,Date.now()):null, k=n&&VIS_KIND[n.s.kind];
       $('hWxV').parentElement.hidden=!n; $('hWxSrc').hidden=!n;
@@ -6327,10 +6352,12 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     // next 72 h and the highest hour of each Thai day
     if(!q||!P.data){ $('hChart').innerHTML=''; $('hDays').innerHTML=''; return; }
     const c=chart(q,t0); $('hChart').innerHTML=c.svg;
-    const names=[T('Today','วันนี้'),T('Tomorrow','พรุ่งนี้'),T('Day after','มะรืน')], d0=thDay(t0);
+    const names=[T('Today','วันนี้'),T('Tomorrow','พรุ่งนี้'),T('Day after','มะรืน')], d0=thDay(t0); let hDanger=false;
     $('hDays').innerHTML=names.map((nm,k)=>{ const d=thDay(Date.parse(d0+'T12:00:00+07:00')+k*24*HR), vs=c.pts.filter(p=>thDay(p[0])===d).map(p=>p[1]);
       if(!vs.length) return `<div class="hd"><span>${esc(nm)}</span><b>–</b></div>`; const m=Math.max(...vs), b=pcdBand(m);
-      return `<div class="hd" style="--c:var(--${b.key})"><span>${esc(nm)}</span><b>${fmtN(m)}</b><small>${esc(T('highest hour','สูงสุดรายชั่วโมง'))}</small><i>${esc(T(b.en,b.th))}</i></div>`; }).join(''); }
+      const hs=c.pts.filter(p=>thDay(p[0])===d).map(p=>heatFc(q.lat,q.lon,p[0])).filter(v=>v!=null), hx=hs.length?Math.max(...hs):null, hl=heatLv(hx); if(hx!=null&&hx>=42) hDanger=true;
+      return `<div class="hd" style="--c:var(--${b.key})"><span>${esc(nm)}</span><b>${fmtN(m)}</b><small>${esc(T('highest hour','สูงสุดรายชั่วโมง'))}</small><i>${esc(T(b.en,b.th))}</i>${hx!=null?`<em class="hd-heat" style="--hc:${hl?hl[3]:'var(--line)'}">${esc(T('Heat','ร้อน'))} ${heatTxt(hx)} · ${esc(heatLvTxt(hx))}</em>`:''}</div>`; }).join('');
+    if($('hHeatNote')) $('hHeatNote').hidden=!hDanger; }
   // first open: Home; data loads, language and the place list redraw it
   new MutationObserver(()=>{ renderHome(); segCounts(); if(H.view==='map') mapBar(); }).observe($('modeChip'),{childList:true,characterData:true,subtree:true});
   $('btnLang')?.addEventListener('click',()=>setTimeout(()=>{ renderHome(); segCounts(); mapBar(); },0));

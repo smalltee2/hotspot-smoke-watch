@@ -467,9 +467,12 @@ async function main() {
         const a4 = (await a4tStations()).filter(s => now - s.last < 7 * 24 * HOUR);
         if (a4.length < 20) throw new Error(`only ${a4.length} active stations`);
         // drop OpenAQ copies of the same monitors (any OpenAQ site within dedupKm of an Air4Thai station)
-        const before = fresh.length;
-        fresh = fresh.filter(o => !a4.some(a => km(o.lat, o.lon, a.lat, a.lon) <= CFG.a4t.dedupKm));
+        const before = fresh.length, dropped = fresh.filter(o => a4.some(a => km(o.lat, o.lon, a.lat, a.lon) <= CFG.a4t.dedupKm));
+        fresh = fresh.filter(o => !dropped.includes(o));
         log(`Air4Thai direct: ${a4.length} active stations; replaced ${before - fresh.length} OpenAQ copies`);
+        // what the 1-km rule took out, by provider: reference copies, but also low-cost sensors (e.g. AirGradient) beside a monitor
+        { const by = {}; for (const o of dropped) { const k = `${o.provider || '?'} (${o.monitor ? 'monitor' : 'low-cost'})`; by[k] = (by[k] || 0) + 1; }
+          log(`OpenAQ sites within ${CFG.a4t.dedupKm} km of Air4Thai, left out: ${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}`); }
         fresh = a4.concat(fresh);
       } catch (e) { log(`Air4Thai station list unavailable (${e.message}); using OpenAQ copies of Thai monitors`); }
       fresh.sort((a, b) => (b.monitor - a.monitor) || ((b.hourly ? 1 : 0) - (a.hourly ? 1 : 0)) || (b.last - a.last));

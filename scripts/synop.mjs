@@ -76,7 +76,7 @@ export function latest(reports, stations, now) {
   const best = new Map();
   for (const r of reports) { if (r.vis == null || r.t > now || now - r.t > MAX_AGE_H * H) continue; const b = best.get(r.id); if (!b || r.t > b.t) best.set(r.id, r); }
   const out = [];
-  for (const [id, name, cc, lat, lon, alt] of stations) { const r = best.get(id); if (r) out.push({ id, name, cc, lat, lon, alt, t: r.t, vis: r.vis, ww: r.ww, kind: r.kind }); }
+  for (const [id, name, cc, lat, lon, alt, nameTH] of stations) { const r = best.get(id); if (r) out.push({ id, name, ...(nameTH ? { nameTH } : {}), cc, lat, lon, alt, t: r.t, vis: r.vis, ww: r.ww, kind: r.kind }); }
   return out;
 }
 

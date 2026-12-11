@@ -31,8 +31,8 @@ test('reports without visibility, NIL, section 3 groups and knots', () => {
 });
 
 test('newest report with a visibility, within the age limit, listed stations only', () => {
-  const now = Date.UTC(2026, 11, 11, 4), h = 3600e3, st = [['48310', 'Phayao', 'TH', 19.19, 99.88, 397], ['48327', 'Chiang Mai', 'TH', 18.77, 98.97, 313]];
+  const now = Date.UTC(2026, 11, 11, 4), h = 3600e3, st = [['48310', 'Phayao', 'TH', 19.19, 99.88, 397, 'พะเยา'], ['48327', 'Chiang Mai', 'TH', 18.77, 98.97, 313]];
   const rs = [{ id: '48310', t: now - 4 * h, vis: 0.2, ww: 47, kind: 'fog' }, { id: '48310', t: now - h, vis: null }, { id: '48310', t: now - 7 * h, vis: 9 },
     { id: '48327', t: now - (MAX_AGE_H + 1) * h, vis: 8 }, { id: '99999', t: now - h, vis: 1 }];
-  const o = latest(rs, st, now); assert.equal(o.length, 1); assert.equal(o[0].name, 'Phayao'); assert.equal(o[0].vis, 0.2); assert.equal(o[0].kind, 'fog');
+  const o = latest(rs, st, now); assert.equal(o.length, 1); assert.equal(o[0].name, 'Phayao'); assert.equal(o[0].nameTH, 'พะเยา'); assert.equal(o[0].vis, 0.2); assert.equal(o[0].kind, 'fog');
 });

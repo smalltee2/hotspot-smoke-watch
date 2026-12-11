@@ -2267,6 +2267,7 @@ async function loadVis(){ const g=P.data?.generated; if(!g||loadVis.g===g) retur
   try{ const r=await fetch('data/visibility.json?g='+g); if(!r.ok) return false; const o=await r.json(); if(!Array.isArray(o.stations)) return false; VIS=o; return true; }catch(e){ return false; } }
 function visNear(lat,lon,now){ if(!VIS) return null; let best=null,dk=VIS_KM; const old=(VIS.maxAgeH||6)*HR;
   for(const s of VIS.stations){ if(s.vis==null||now-s.t>old) continue; const d=haversineKm(lat,lon,s.lat,s.lon); if(d<dk){dk=d;best=s;} } return best?{s:best,d:dk}:null; }
+const visName=s=>T(s.name,s.nameTH||s.name);
 const visTxt=v=>(v<0.1?'< 0.1':v<5?(+v.toFixed(1)).toString():String(Math.round(v)))+' '+T('km','กม.');
 // identity of the published observed-rain file: the satellite hours and the radar/nowcast state (one key for loadRainObs and ensureRainObs)
 const rainObsKey=info=>info.times.join('|')+'|'+(info.radar?.latest??'')+'|'+(info.radar?.nowcast?.t0??'');
@@ -4148,6 +4149,7 @@ function locPopHTML(lat,lon,acc){
          :tile(w?Math.hypot(w.u10,w.v10).toFixed(1)+' m/s':'–',T('Wind (10 m)','ลม (10 ม.)')+(w?' '+T('from','จาก')+' '+compass(windFrom(w.u10,w.v10)):''),T('model (ECMWF)','แบบจำลอง (ECMWF)'))}
       ${W&&W.rh!=null?tile(Math.round(W.rh)+' %',T('Relative humidity','ความชื้นสัมพัทธ์'),stLbl(W.st,W.d,W.t))
          :tile(w&&w.rh!=null?Math.round(w.rh)+' %':'–',T('Relative humidity','ความชื้นสัมพัทธ์'),T('model (ECMWF)','แบบจำลอง (ECMWF)'))}
+      ${(n=>n?tile(visTxt(n.s.vis),T('Visibility','ทัศนวิสัย')+(VIS_KIND[n.s.kind]?' · '+T(...VIS_KIND[n.s.kind]):''),T('weather station ','สถานีอุตุนิยมวิทยา')+esc(visName(n.s))+` · ${n.d.toFixed(0)} ${T('km','กม.')} · ${hm(n.s.t)}`):'')(visNear(lat,lon,Date.now()))}
     </div>
     ${rows.length?`<div class="lpsec">${T('Forecast, every 3 hours','พยากรณ์ ทุก 3 ชั่วโมง')}</div>
     <div class="note" style="font-size:.68rem;margin:-2px 0 4px">${T('PM₂.₅ in µg/m³ (hourly) · temperature at the hour · rain in mm over the 3 h ending at the time · wind in m/s, arrow points where the wind blows to','PM₂.₅ หน่วย µg/m³ (รายชั่วโมง) · อุณหภูมิ ณ เวลานั้น · ฝน มม. รวม 3 ชม. ก่อนถึงเวลานั้น · ลม ม./วินาที ลูกศรชี้ทิศที่ลมพัดไป')}</div><div class="lpfc"><table><thead><tr><th>${T('Time','เวลา')}</th><th>PM₂.₅</th><th>°C</th><th>${T('Rain','ฝน')}</th><th>${T('Wind','ลม')}</th><th>RH %</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:''}
@@ -4163,7 +4165,8 @@ function locPopHTML(lat,lon,acc){
 // replace a dialog card's content, keeping its scroll position, which "More detail" blocks were open and the focused control
 function setCardHTML(card,html){ const sc=card.scrollTop, open=[...card.querySelectorAll('details')].map(d=>d.open), act=card.contains(document.activeElement)?document.activeElement.id:'';
   card.innerHTML=html; card.querySelectorAll('details').forEach((d,i)=>{ if(open[i]) d.open=true; }); card.scrollTop=sc; if(act) document.getElementById(act)?.focus({preventScroll:true}); }
-function renderLocPop(){
+function renderLocPop(){ loadVis().then(ok=>{ if(ok&&LOCPOP) renderLocPop(); });   // observed visibility of the nearest synoptic station (its tile below)
+
   const box=$('locPop'); if(!LOCPOP||!P.data){box.hidden=true;return;}
   const card=$('locPopCard'); setCardHTML(card,locPopHTML(LOCPOP.lat,LOCPOP.lon,LOCPOP.acc)); box.hidden=false;
   const close=closeLocPop;
@@ -6314,7 +6317,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     if($('hWxV')){ loadVis().then(ok=>{ if(ok) renderHome(); }); const n=q?visNear(q.lat,q.lon,Date.now()):null, k=n&&VIS_KIND[n.s.kind];
       $('hWxV').parentElement.hidden=!n; $('hWxSrc').hidden=!n;
       if(n){ $('hWxV').textContent=visTxt(n.s.vis);
-        $('hWxSrc').textContent=T(`Visibility: observed at the weather station ${n.s.name}, ${n.d.toFixed(0)} km away, at ${hm(n.s.t)}`,`ทัศนวิสัย: ตรวจวัดที่สถานีอุตุนิยมวิทยา ${n.s.name} ห่าง ${n.d.toFixed(0)} กม. เวลา ${hm(n.s.t)} น.`)+(k?' · '+T(...k):''); } }
+        $('hWxSrc').textContent=T(`Visibility: observed at the weather station ${visName(n.s)}, ${n.d.toFixed(0)} km away, at ${hm(n.s.t)}`,`ทัศนวิสัย: ตรวจวัดที่สถานีอุตุนิยมวิทยา${visName(n.s)} ห่าง ${n.d.toFixed(0)} กม. เวลา ${hm(n.s.t)} น.`)+(k?' · '+T(...k):''); } }
     // next 72 h and the highest hour of each Thai day
     if(!q||!P.data){ $('hChart').innerHTML=''; $('hDays').innerHTML=''; return; }
     const c=chart(q,t0); $('hChart').innerHTML=c.svg;

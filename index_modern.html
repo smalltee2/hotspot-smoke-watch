@@ -1895,7 +1895,8 @@ header.hdr-tighter .brand h1{display:none}
   .h-adv:empty{display:none}
   .h-locate{margin-top:10px;width:100%;justify-content:center;min-height:42px}
   .h-locate[hidden]{display:none}
-  .h-wx{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .h-wx{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+  .h-wx>div[hidden]{display:none}.h-wxsrc{margin:-6px 2px 0}
   .h-wx>div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:14px;background:var(--panel);border:1px solid var(--line);min-width:0;text-align:center}
   .h-wx span{font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
   .h-wx b{font:700 var(--fs-base)/1.2 var(--font-data);font-variant-numeric:tabular-nums;color:var(--fg);white-space:nowrap}
@@ -2093,7 +2094,9 @@ header.hdr-tighter .brand h1{display:none}
         <div role="listitem"><span data-th="ฝน 1 ชม.">Rain, 1 h</span><b id="hWxR">–</b></div>
         <div role="listitem"><span data-th="ลม 10 ม.">Wind, 10 m</span><b id="hWxW">–</b></div>
         <div role="listitem"><span data-th="ความชื้น">Humidity</span><b id="hWxH">–</b></div>
+        <div role="listitem" hidden><span data-th="ทัศนวิสัย">Visibility</span><b id="hWxV">–</b></div>
       </div>
+      <p class="h-src h-wxsrc" id="hWxSrc" hidden></p>
       <div class="h-card">
         <h3 data-th="PM&lt;sub&gt;2.5&lt;/sub&gt; ล่วงหน้า 3 วัน">PM<sub>2.5</sub>, the next 3 days</h3>
         <p class="h-note" data-th="เส้นประ = 37.5 µg/m³ เกินกว่านี้เริ่มมีผลกระทบต่อสุขภาพ (สีส้ม)">Dashed line = 37.5 µg/m³; above it PM2.5 starts to affect health (orange)</p>
@@ -3682,6 +3685,14 @@ function drawAifsWx(mode){
 // hours and as the fallback; src per hour 'pardig' | 'nrt' | 'now'): the last 24 h, drawn instead of the ECMWF forecast
 // for hours already observed; loaded only for the rain layer
 let RAINOBS=null;
+// observed visibility and present weather at the WMO synoptic stations (scripts/synop.mjs, data/visibility.json): 3-hourly reports,
+// the newest of each station; the home view shows the nearest station within VIS_KM, never a value spread over the map (fog is local)
+let VIS=null; const VIS_KM=50, VIS_KIND={fog:['fog','หมอก'],mist:['mist','หมอกบาง'],haze:['haze','ฟ้าหลัว'],smoke:['smoke','ควัน'],dust:['dust','ฝุ่นละออง'],precip:['rain','ฝน']};
+async function loadVis(){ const g=P.data?.generated; if(!g||loadVis.g===g) return false; loadVis.g=g;
+  try{ const r=await fetch('data/visibility.json?g='+g); if(!r.ok) return false; const o=await r.json(); if(!Array.isArray(o.stations)) return false; VIS=o; return true; }catch(e){ return false; } }
+function visNear(lat,lon,now){ if(!VIS) return null; let best=null,dk=VIS_KM; const old=(VIS.maxAgeH||6)*HR;
+  for(const s of VIS.stations){ if(s.vis==null||now-s.t>old) continue; const d=haversineKm(lat,lon,s.lat,s.lon); if(d<dk){dk=d;best=s;} } return best?{s:best,d:dk}:null; }
+const visTxt=v=>(v<0.1?'< 0.1':v<5?(+v.toFixed(1)).toString():String(Math.round(v)))+' '+T('km','กม.');
 // identity of the published observed-rain file: the satellite hours and the radar/nowcast state (one key for loadRainObs and ensureRainObs)
 const rainObsKey=info=>info.times.join('|')+'|'+(info.radar?.latest??'')+'|'+(info.radar?.nowcast?.t0??'');
 async function inflateB64(b64){const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)); const ds=new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate')); const buf=await new Response(ds).arrayBuffer(); return new Int16Array(buf);}
@@ -7724,6 +7735,11 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     const w=q?wxAt(q.lat,q.lon,t0):null, r=q?rainAt(q.lat,q.lon,t0):null, ws=w&&w.u10!=null?Math.hypot(w.u10,w.v10):null;
     $('hWxT').textContent=w&&w.t2!=null?Math.round(w.t2)+' °C':'–'; $('hWxR').textContent=r!=null?(r<10?r.toFixed(1):Math.round(r))+' '+T('mm','มม.'):'–';
     $('hWxW').textContent=ws!=null?ws.toFixed(1)+' '+T('m/s','ม./วิ'):'–'; $('hWxH').textContent=w&&w.rh!=null?Math.round(w.rh)+' %':'–';
+    // observed visibility: the nearest synoptic station's newest 3-hourly report (its own tile and a line saying where and when)
+    if($('hWxV')){ loadVis().then(ok=>{ if(ok) renderHome(); }); const n=q?visNear(q.lat,q.lon,Date.now()):null, k=n&&VIS_KIND[n.s.kind];
+      $('hWxV').parentElement.hidden=!n; $('hWxSrc').hidden=!n;
+      if(n){ $('hWxV').textContent=visTxt(n.s.vis);
+        $('hWxSrc').textContent=T(`Visibility: observed at the weather station ${n.s.name}, ${n.d.toFixed(0)} km away, at ${hm(n.s.t)}`,`ทัศนวิสัย: ตรวจวัดที่สถานีอุตุนิยมวิทยา ${n.s.name} ห่าง ${n.d.toFixed(0)} กม. เวลา ${hm(n.s.t)} น.`)+(k?' · '+T(...k):''); } }
     // next 72 h and the highest hour of each Thai day
     if(!q||!P.data){ $('hChart').innerHTML=''; $('hDays').innerHTML=''; return; }
     const c=chart(q,t0); $('hChart').innerHTML=c.svg;

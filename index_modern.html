@@ -5303,7 +5303,7 @@ async function saveMapImage(kind,btn){
           secs.push([T('Forecast accuracy (circle size, 0–100 %)','ความแม่นยำของพยากรณ์ (ขนาดวงกลม 0–100%)'),[[accC(100),T('100 % · larger = more accurate','100% · วงใหญ่ = แม่นยำมาก'),Math.max(1,(2*RA+4*sc)/lh)],[accC(75),'75%',Math.max(1,(1.5*RA+4*sc)/lh)],[accC(50),T('50 % · smaller = less accurate','50% · วงเล็ก = แม่นยำน้อย'),Math.max(1,(RA+4*sc)/lh)],
             [(x,y)=>{},T('at the station, daily mean 24 h ahead, last 30 days','ที่สถานี ค่าเฉลี่ยรายวัน ล่วงหน้า 24 ชม. 30 วันล่าสุด')]]]); }
         if(nWind) secs.push([T('Wind at 10 m (Beaufort)','ลม 10 ม. (ระดับโบฟอร์ต)'),WIND_BFT.map(([mx_,c],i)=>[(x,y)=>{ g.strokeStyle=c; g.lineWidth=3; g.lineCap='round'; g.beginPath(); g.moveTo(x-r0,y); g.lineTo(x+r0,y); g.stroke(); },i===0?T(`below ${mx_} m/s`,`ต่ำกว่า ${mx_} ม./วินาที`):isFinite(mx_)?`${WIND_BFT[i-1][0]}–${mx_} ${T('m/s','ม./วินาที')}`:T(`above ${WIND_BFT[i-1][0]} m/s`,`เกิน ${WIND_BFT[i-1][0]} ม./วินาที`)])]);
-        if(nTraj) secs.push([T('Air-mass paths, height above ground','เส้นทางมวลอากาศ ความสูงจากพื้น'),[100,500,1500].map(h_=>[(x,y)=>{ g.strokeStyle=TRAJ_COL[h_]; g.lineWidth=3; g.beginPath(); g.moveTo(x-r0,y); g.lineTo(x+r0,y); g.stroke(); },`${h_} ${T('m','ม.')}`])]);
+        if(nTraj) secs.push([T('Backward trajectories, height above ground','เส้นทางย้อนกลับของมวลอากาศ ความสูงจากพื้น'),[100,500,1500].map(h_=>[(x,y)=>{ g.strokeStyle=TRAJ_COL[h_]; g.lineWidth=3; g.beginPath(); g.moveTo(x-r0,y); g.lineTo(x+r0,y); g.stroke(); },`${h_} ${T('m','ม.')}`])]);
         if(nTown) secs.push([T('Towns','เมือง'),[[(x,y)=>circ(x,y,5*sc*0.9,'#fff',INK,2),T('dot = town (colour = fire PM₂.₅)','จุด = เมือง (สี = PM₂.₅ จากไฟ)')]]]);
         if(nHere) secs.push([T('My location','ตำแหน่งของฉัน'),[[(x,y)=>circ(x,y,r0,'#1971c2','#fff',2),T('where you are (accuracy circle)','ตำแหน่งของคุณ (วงความคลาดเคลื่อน)')]]]);
         if(secs.length){ let bw=0; for(const [h_,rows] of secs){ g.font=font(700,fs); bw=Math.max(bw,g.measureText(h_).width); g.font=font(400,fs); for(const [,t_] of rows) bw=Math.max(bw,IW+g.measureText(t_).width); }
@@ -5374,7 +5374,7 @@ async function saveMapImage(kind,btn){
       if(nCont) shownKeys.push(['cont',T('Contour lines at the band edges','เส้นแบ่งระดับ')]);
       if(nWind) shownKeys.push(['wind',T('Wind at 10 m (arrow colour = Beaufort force)','ลม 10 ม. (สีลูกศร = ระดับโบฟอร์ต)')]);
       if(radarKey) shownKeys.push(['radar',radarKey]);
-      if(nTraj) shownKeys.push(['traj',T('Air-mass paths','เส้นทางมวลอากาศ')]);
+      if(nTraj) shownKeys.push(['traj',T('Backward trajectories','เส้นทางย้อนกลับของมวลอากาศ')]);
       if(nNasa) shownKeys.push(['nasa',T('Smoke / cloud assessment in the box','ผลประเมินควัน/เมฆในกรอบ')]);
       if(nHere) shownKeys.push(['here',T('My location','ตำแหน่งของฉัน')]);
       if(missed.length) shownKeys.push(['miss',T('Could not be added: ','เพิ่มไม่ได้: ')+missed.join(', ')]);
@@ -5707,8 +5707,8 @@ function placeSummary(lat,lon,after){
       const over=g.aEnd?ctryName(g.aEnd.iso):null, fires=g.fires+(g2?g2.fires:0), top=g.fTop||g2?.fTop;
       bits.push(T(`the air near the ground arriving now was over ${over||'the sea'} 24 h ago${tr.hours<24?` (traced ${tr.hours} h)`:''}${fires?`, passing ${fires} fire hotspots${top?` mostly in ${ctryName(top)}`:''}`:', passing no fire hotspots'}`,
         `อากาศใกล้พื้นที่มาถึงขณะนี้อยู่เหนือ${over||'ทะเล'}เมื่อ 24 ชม. ก่อน${tr.hours<24?` (ย้อนได้ ${tr.hours} ชม.)`:''}${fires?` ผ่านจุดความร้อน ${fires} จุด${top?` ส่วนใหญ่ใน${ctryName(top)}`:''}`:' ไม่ผ่านจุดความร้อน'}`)); }
-    else if(P.data.metTraj&&!tr&&!trajMetFailed()) bits.push(T('tracing where the air came from…','กำลังย้อนรอยที่มาของอากาศ…'));
-    paras.push(`<b>${T('Fires and origin:','ไฟและที่มาของอากาศ:')}</b> ${bits.join(th?' ':'; ')}${th?'':'.'}`); }
+    else if(P.data.metTraj&&!tr&&!trajMetFailed()) bits.push(T('computing backward trajectories…','กำลังคำนวณเส้นทางย้อนกลับของมวลอากาศ…'));
+    paras.push(`<b>${T('Fires and air-mass origin:','ไฟและแหล่งที่มาของมวลอากาศ:')}</b> ${bits.join(th?' ':'; ')}${th?'':'.'}`); }
   // plain version (shown); the detailed paragraphs above go under "More detail"
   const plain=[]; { const v=H.map(t=>totalAt(lat,lon,t)), wx=wxSeries(H,[{la:lat,lo:lon}]), dw=dailyWx(H,wx,now), dY=bkkDay(now-864e5), d0=bkkDay(now), d1=bkkDay(now+864e5);
     const ok=ensureTrajMet(after)||!P.data.metTraj;
@@ -5716,7 +5716,7 @@ function placeSummary(lat,lon,after){
     const pmNow=O.pm?O.pm.v:vNow; let nowLine=''; if(pmNow!=null){ const b=pcdBand(pmNow); let s6=0,n6=0,p6=0,m6=0; for(let k=1;k<=6;k++){const a=totalAt(lat,lon,tNow+k*HR); if(a!=null){s6+=a;n6++;} const u=totalAt(lat,lon,tNow-k*HR); if(u!=null){p6+=u;m6++;}}
       const tr=n6>=4&&m6>=4?plainTrend(s6/n6,p6/m6):null; nowLine=`<b>${T('Now','ขณะนี้')}:</b> PM₂.₅ ${T(b.en,b.th).toLowerCase()} (${fmtN(pmNow)} µg/m³${O.pm?`, ${T('measured','ตรวจวัด')} ${obsWhen(O.pm.st,O.pm.t,O.pm.avg24,true)}`:`, ${T('forecast map','แผนที่พยากรณ์')}`})${tr?`, ${trendTxt(tr,'hours')}`:''}${w&&w.t2!=null?`${th?' ':'. '}${w.t2.toFixed(1)} °C`:''}${th?'':'.'}`; }
     if(nowLine) plain.push(nowLine); const t0=plainDay(f0,dw.get(d0),T('Today','วันนี้'),fY.pm); if(t0) plain.push(t0); const t1=plainDay(f1,dw.get(d1),T('Tomorrow','พรุ่งนี้'),f0.pm); if(t1) plain.push(t1);
-    if(!ok&&P.data.metTraj&&!trajMetFailed()) plain.push(`<span class="note">${T('(checking where the air comes from…)','(กำลังตรวจสอบที่มาของอากาศ…)')}</span>`); }
+    if(!ok&&P.data.metTraj&&!trajMetFailed()) plain.push(`<span class="note">${T('(computing backward trajectories…)','(กำลังคำนวณเส้นทางย้อนกลับของมวลอากาศ…)')}</span>`); }
   return `<div class="lpsec">${T('Forecast summary for this place','สรุปพยากรณ์สำหรับที่นี่')} <span class="note" style="font-weight:400">· ${esc(name)}</span></div>
     <div class="lpsum">${plain.map(x=>`<p>${x}</p>`).join('')}
     <details class="sumdet"><summary>${T('More detail','รายละเอียดเพิ่มเติม')}</summary>${paras.map(x=>`<p>${x}</p>`).join('')}</details>
@@ -5919,9 +5919,9 @@ function drawTrajBk(){ trajBkLayer.clearLayers(); const tr=CLICK?.traj; if(!tr?.
     if(m.c) m.pts.forEach((p,i)=>{ if(!i||i%6) return;
       L.circleMarker([p[0],p[1]],{radius:i%24?3:4.5,color:'#fff',weight:1.2,fillColor:col,fillOpacity:1}).bindTooltip(`−${i} h · ${m.h} m`,{direction:'top'}).addTo(trajBkLayer); }); } }
 function trajHTML(){ const tr=CLICK?.traj, H=store.get('hsw.trajH')||'48';
-  const btn=`<div class="cp-tb"><button type="button" class="btn" data-a="traj">${T('Where is the air from?','อากาศมาจากไหน?')}</button></div>`;
+  const btn=`<div class="cp-tb"><button type="button" class="btn" data-a="traj">${T('Backward trajectories','เส้นทางย้อนกลับของมวลอากาศ')}</button></div>`;
   if(!tr) return P.data?.metTraj?btn:'';
-  if(tr.busy) return `<div class="cp-n">${T('Computing 27 backward trajectories…','กำลังคำนวณย้อนเส้นทางอากาศ 27 เส้น…')}</div>`;
+  if(tr.busy) return `<div class="cp-n">${T('Computing 27 backward trajectories…','กำลังคำนวณเส้นทางย้อนกลับของมวลอากาศ 27 เส้น…')}</div>`;
   if(tr.err) return `<div class="cp-n">${esc(tr.err)}</div>`;
   const when=new Date(tr.t0).toLocaleString(LOC(),{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'});
   const frac=(a,h)=>`<small>−${h} h</small> `+(a?`${esc(ctryName(a.iso))} (${a.n}/${a.tot})`:T('outside the map','นอกพื้นที่แผนที่'));

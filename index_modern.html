@@ -3595,14 +3595,16 @@ function gridAt(G,arr,lat,lon){const fx=(lon-G.lon0)/G.step, fy=(lat-G.lat0)/G.s
   const x0=Math.min(Math.floor(fx),G.nx-2), y0=Math.min(Math.floor(fy),G.ny-2), ax=fx-x0, ay=fy-y0, i=y0*G.nx+x0;
   return (1-ax)*(1-ay)*arr[i]+ax*(1-ay)*arr[i+1]+(1-ax)*ay*arr[i+G.nx]+ax*ay*arr[i+G.nx+1];}
 // self-learning weather correction (scripts/mlwx.mjs; same five experts as PM2.5), kriged to 0.1° per lead every 3 h to 48 h:
-// temperature + c (°C); rain (R + 0.2)·e^c − 0.2. Applied to forecast hours only, faded to 0 between 48 and 60 h; absent until an expert earns weight.
+// temperature + c (°C); rain (R + 0.2)·e^c − 0.2; humidity ECMWF RH + c (%), then taken to the 0.025° temperature; 10-m wind speed + c (m/s),
+// direction kept. Humidity and wind are in the file only while their daily check passes (wxCandCheck; owner, 11 Dec 2026).
+// Applied to forecast hours only, faded to 0 between 48 and 60 h; absent until an expert earns weight.
 let WXML=null;
 async function loadWxml(){ const info=P.data?.t2down?.wxml; if(!info?.file){WXML=null;return;} if(WXML&&WXML.gen===P.data.generated) return; WXML=await fetchWxml(info); }
 // a weather-ML correction field (wx-ml.json of the IFS weather, wx-ml-aifs.json of AIFS ENS): leads × 0.1° grids, decoded
 async function fetchWxml(info){
   try{ const o=await (await fetch(info.file+'?g='+P.data.generated)).json(); const dec=(a,sc)=>a?a.map(f=>{ if(!f) return null; const out=new Float32Array(o.nx*o.ny);
       for(let y=0;y<o.ny;y++){let q=0; for(let x=0;x<o.nx;x++){q+=f[y*o.nx+x]; out[y*o.nx+x]=q/sc;}} return out;}):null;
-    o.t2=dec(o.t2,o.scaleT2); o.pr=dec(o.pr,o.scalePr); o.gen=P.data.generated; return o; }catch(e){return null;} }
+    o.t2=dec(o.t2,o.scaleT2); o.pr=dec(o.pr,o.scalePr); o.rh=dec(o.rh,o.scaleRh||10); o.ws=dec(o.ws,o.scaleWs||100); o.gen=P.data.generated; return o; }catch(e){return null;} }
 function wxmlAt(kind,lat,lon,t,W=WXML){ if(!W||!W[kind]) return 0; const L=(t-W.t0)/3600e3; if(L<=0) return 0;
   const Ls=W.leads, last=Ls[Ls.length-1]; let fade=1, Lc=L; if(L>last){ fade=Math.max(0,1-(L-last)/12); Lc=last; } if(!fade) return 0;
   let k=Ls.findIndex(x=>x>=Lc); if(k<0) k=Ls.length-1; const k0=Math.max(0,k-1), a=Ls[k]===Ls[k0]?0:Math.min(1,Math.max(0,(Lc-Ls[k0])/(Ls[k]-Ls[k0])));
@@ -4398,11 +4400,17 @@ function wxColor(mode,v){ const sc=mode==='rain'?RAIN_SCALE:mode==='vent'?VENT_S
 // relative humidity at the 0.025° temperature: the ECMWF dew point (the model's moisture, from its own T and RH, Magnus) kept and RH
 // recomputed at the downscaled temperature. Backtest 4–11 Dec 2026 on 28 Air4Thai stations (21 461 station-hours, leads 1–48 h): RMSE
 // 10.0–10.5 % against 11.6–12.2 % for the ECMWF RH and bias +2–3 % against +5–6 %, day-block bootstrap 95 % CI of the change below
-// zero at every lead. rhE keeps the ECMWF value for the heat index and the chat fog verdict, which have thresholds tested on it.
+// zero at every lead. The weather-ML humidity correction (while its check passes) is added to the ECMWF RH first, then taken to the
+// 0.025° temperature (backtest 4–11 Dec: RMSE a further 0.02–0.05 % lower at every lead). The wind correction scales the 10-m wind
+// vector to the corrected speed (direction kept). rhE / u10E / v10E keep the ECMWF values for the heat index and the chat fog verdict,
+// which have thresholds tested on them (owner, 11 Dec 2026: heat index as is).
 const satVp=t=>6.112*Math.exp(17.62*t/(243.12+t));
 const rhFine=(tN,tE,rh)=>{ if(tN==null||tE==null||rh==null) return rh; const g=Math.log(Math.max(1,rh)/100)+17.62*tE/(243.12+tE), td=243.12*g/(17.62-g);
   return Math.max(1,Math.min(100,100*satVp(td)/satVp(tN))); };
-function wxAt(lat,lon,t){ if(!MET) return null; const m=sampleMet(MET,lat,lon,t), o=rainAt(lat,lon,t), td=t2At(lat,lon,t); return {pr:o!=null?o:m.pr,t2:td!=null?td:m.t2,rh:td!=null?rhFine(td,m.t2,m.rh):m.rh,rhE:m.rh,u10:m.u10??m.u,v10:m.v10??m.v,ws100:m.ws,u100:m.u,v100:m.v}; }
+const wsScale=(lat,lon,t,u,v)=>{ const c=wxmlAt('ws',lat,lon,t); if(!c) return 1; const s=Math.hypot(u,v); return s>0.05?Math.max(0,s+c)/s:1; };   // weather-ML wind: corrected speed / ECMWF speed
+function wxAt(lat,lon,t){ if(!MET) return null; const m=sampleMet(MET,lat,lon,t), o=rainAt(lat,lon,t), td=t2At(lat,lon,t), cH=m.rh!=null?wxmlAt('rh',lat,lon,t):0, rhC=cH?Math.max(1,Math.min(100,m.rh+cH)):m.rh;
+  const uE=m.u10??m.u, vE=m.v10??m.v, k=wsScale(lat,lon,t,uE,vE);
+  return {pr:o!=null?o:m.pr,t2:td!=null?td:m.t2,rh:td!=null?rhFine(td,m.t2,rhC):rhC,rhE:m.rh,u10:uE*k,v10:vE*k,u10E:uE,v10E:vE,ws100:m.ws,u100:m.u,v100:m.v}; }
 // weather over the 24 h ending at tEnd (the window of a 24-h PM2.5 mean): temperature min–max (downscaled, °C) and rain total (mm;
 // observed rain for hours already observed, ECMWF forecast after); null without meteorology
 function wx24(lat,lon,tEnd){ if(!MET||tEnd==null) return null; let tmin=Infinity,tmax=-Infinity,rain=0,n=0,obsH=0;
@@ -4489,7 +4497,7 @@ function drawWind(){
   const z=map.getZoom(), step=z<=5?3:z<=6?2:z<=7?1:z<=8?0.6:0.4, b=map.getBounds(), R=regionShape(), B=REGIONS.msea.bbox;
   const la0=Math.max(b.getSouth(),B[1],R?R.bbox[1]:-90), la1=Math.min(b.getNorth(),B[3],R?R.bbox[3]:90), lo0=Math.max(b.getWest(),B[0],R?R.bbox[0]:-180), lo1=Math.min(b.getEast(),B[2],R?R.bbox[2]:180);
   for(let la=Math.ceil(la0/step)*step; la<=la1; la+=step) for(let lo=Math.ceil(lo0/step)*step; lo<=lo1; lo+=step){
-    if(R&&!inRegion(la,lo)) continue; const m=sampleMet(MET,la,lo,t), u=m.u10??m.u, v=m.v10??m.v, sp=Math.hypot(u,v);
+    if(R&&!inRegion(la,lo)) continue; const m=sampleMet(MET,la,lo,t), k=wsScale(la,lo,t,m.u10??m.u,m.v10??m.v), u=(m.u10??m.u)*k, v=(m.v10??m.v)*k, sp=Math.hypot(u,v);
     const bearing=(Math.atan2(u,v)/DEG+360)%360;   // direction the wind blows TO, clockwise from north
     const len=8+Math.min(16,sp*2.5), col=WIND_BFT[windBin(sp)][1], sz=2*len+6;
     const html=`<svg viewBox="${-len-3} ${-len-3} ${sz} ${sz}" width="${sz}" height="${sz}" style="transform:rotate(${bearing}deg)"><path d="M0 ${len} L0 ${-len} M-5 ${-len+6} L0 ${-len} L5 ${-len+6}" fill="none" stroke="${col}" stroke-width="${sp<2?1.4:2}" stroke-linecap="round"/></svg>`;
@@ -5095,7 +5103,7 @@ async function saveMapImage(kind,btn){
       let nWind=0;
       if(MET&&shown('shWind')){ const ppd=mapW/(e-w), stp=Math.max(0.25,Math.round(50/ppd*4)/4);
         for(let la=Math.ceil(so/stp)*stp; la<=n; la+=stp) for(let lo=Math.ceil(w/stp)*stp; lo<=e; lo+=stp){
-          if(RS&&!inRegion(la,lo)) continue; const m=sampleMet(MET,la,lo,t), u=m.u10??m.u, v=m.v10??m.v, sp=Math.hypot(u,v); if(!(sp>=0)) continue;
+          if(RS&&!inRegion(la,lo)) continue; const m=sampleMet(MET,la,lo,t), k=wsScale(la,lo,t,m.u10??m.u,m.v10??m.v), u=(m.u10??m.u)*k, v=(m.v10??m.v)*k, sp=Math.hypot(u,v); if(!(sp>=0)) continue;
           const L_=(8+Math.min(16,sp*2.5))*sc*0.8, ux=u/(sp||1), vy=v/(sp||1), x=X(lo), y=Y(la), x1=x+ux*L_, y1=y-vy*L_, x0=x-ux*L_, y0=y+vy*L_, hd=5*sc*0.8;
           const arrow=()=>{ g.beginPath(); g.moveTo(x0,y0); g.lineTo(x1,y1); const a=Math.atan2(y1-y0,x1-x0);
             g.moveTo(x1-hd*Math.cos(a-0.5),y1-hd*Math.sin(a-0.5)); g.lineTo(x1,y1); g.lineTo(x1-hd*Math.cos(a+0.5),y1-hd*Math.sin(a+0.5)); g.stroke(); };
@@ -5352,7 +5360,8 @@ async function saveMapImage(kind,btn){
   new V3Ctl({position:'topleft'}).addTo(map);
 }
 // ---- pop-up when the page opens: every parameter now and its forecast at the viewer's location
-// (PM2.5 as on the map; 2-m temperature and rain at 0.025° as in the warnings; wind and humidity from ECMWF).
+// (PM2.5 as on the map; 2-m temperature and rain at 0.025° as in the warnings; humidity at the 0.025° temperature and wind from ECMWF,
+// with the weather-ML correction while its daily check passes).
 // The location is read once per visit, only if the browser allows it; it is not sent anywhere. "Show this when the page opens"
 // is remembered on this device (hsw.locPop).
 let LOCPOP=null;
@@ -5608,9 +5617,9 @@ function locPopHTML(lat,lon,acc){
       ${O.rain?tile(fmtR(O.rain.r)+' '+T('mm','มม.'),T('Rain in the hour to','ฝนในชั่วโมงถึง')+' '+hm(O.rain.t),rainSrcLabel(O.rain.src)+', 0.025°')
          :tile(w?fmtR(w.pr)+' '+T('mm','มม.'):'–',T('Rain, last hour','ฝน ชั่วโมงที่ผ่านมา'),T('model: no observed rain hour in 3 h','แบบจำลอง: ไม่มีข้อมูลฝนตรวจวัดใน 3 ชม.'))}
       ${W&&W.ws!=null?tile(W.ws.toFixed(1)+' m/s',T('Wind','ลม')+(W.wd!=null?' '+T('from','จาก')+' '+compass(W.wd):''),stLbl(W.st,W.d,W.t))
-         :tile(w?Math.hypot(w.u10,w.v10).toFixed(1)+' m/s':'–',T('Wind (10 m)','ลม (10 ม.)')+(w?' '+T('from','จาก')+' '+compass(windFrom(w.u10,w.v10)):''),T('model (ECMWF)','แบบจำลอง (ECMWF)'))}
+         :tile(w?Math.hypot(w.u10,w.v10).toFixed(1)+' m/s':'–',T('Wind (10 m)','ลม (10 ม.)')+(w?' '+T('from','จาก')+' '+compass(windFrom(w.u10,w.v10)):''),(WXML?.active?.ws?T('ECMWF + learned correction','ECMWF + การปรับแก้ที่เรียนรู้เอง'):T('model (ECMWF)','แบบจำลอง (ECMWF)')))}
       ${W&&W.rh!=null?tile(Math.round(W.rh)+' %',T('Relative humidity','ความชื้นสัมพัทธ์'),stLbl(W.st,W.d,W.t))
-         :tile(w&&w.rh!=null?Math.round(w.rh)+' %':'–',T('Relative humidity','ความชื้นสัมพัทธ์'),T('ECMWF moisture at the 0.025° temperature','ความชื้นจาก ECMWF ที่อุณหภูมิ 0.025°'))}
+         :tile(w&&w.rh!=null?Math.round(w.rh)+' %':'–',T('Relative humidity','ความชื้นสัมพัทธ์'),WXML?.active?.rh?T('ECMWF moisture + learned correction, at the 0.025° temperature','ความชื้น ECMWF + การปรับแก้ที่เรียนรู้เอง ที่อุณหภูมิ 0.025°'):T('ECMWF moisture at the 0.025° temperature','ความชื้นจาก ECMWF ที่อุณหภูมิ 0.025°'))}
       ${(()=>{ const ho=heatObs(lat,lon,now), h=ho?ho.h:(w?heatIdx(w.t2,w.rhE):null), l=heatLv(h); if(h==null) return '';
         return tile(`${heatTxt(h)} <small style="font-size:.7rem"><i class="dot" style="background:${l?l[3]:'transparent'}"></i>${esc(heatLvTxt(h))}</small>`,T('Heat index','ดัชนีความร้อน'),ho?(ho.st?esc(stName(ho.st)):T('station','สถานี'))+` · ${kmTxt(ho.d)} · ${hm(ho.t)}`:T('model here: no station within 25 km','แบบจำลอง ณ ตำแหน่งนี้: ไม่มีสถานีในรัศมี 25 กม.')); })()}
       ${(n=>n?tile(visTxt(n.s.vis),T('Visibility','ทัศนวิสัย')+(VIS_KIND[n.s.kind]?' · '+T(...VIS_KIND[n.s.kind]):''),T('weather station ','สถานีอุตุนิยมวิทยา')+esc(visName(n.s))+` · ${n.d.toFixed(0)} ${T('km','กม.')} · ${hm(n.s.t)}`):'')(visNear(lat,lon,Date.now()))}
@@ -7366,7 +7375,7 @@ function chatAnsWxWin(pl,w){ const [lat,lon]=chatWxPt(pl), nm=chatPlaceName(pl);
     `${w.lab}ที่<b>${nm}</b> ${r>=0.3?`น่าจะมีฝนตกนะ รวม ๆ ราว ${r.toFixed(1)} มม.`:'ไม่น่าจะมีฝน'}${tr?` อุณหภูมิประมาณ ${tr} °C`:''}`); }
 // fog: not forecast as such; judged from the ECMWF humidity and 10-m wind of those hours (fog needs near-saturated air and little wind)
 function chatAnsFog(pl,w){ const [lat,lon]=chatWxPt(pl), nm=chatPlaceName(pl); let rh=-1,ws=null,n=0,sw=0;
-  for(const t of w.hours){ const x=wxAt(lat,lon,t); if(!x||x.rhE==null) continue; n++; const v=Math.hypot(x.u10,x.v10); sw+=v; if(x.rhE>rh){rh=x.rhE;ws=v;} }
+  for(const t of w.hours){ const x=wxAt(lat,lon,t); if(!x||x.rhE==null) continue; n++; const v=Math.hypot(x.u10E,x.v10E); sw+=v; if(x.rhE>rh){rh=x.rhE;ws=v;} }
   if(!n) return T('No humidity forecast for that time yet, so I cannot tell about fog.','ยังไม่มีพยากรณ์ความชื้นของช่วงนั้นเลย เลยบอกเรื่องหมอกไม่ได้นะ');
   const wm=sw/n, k=rh>=95&&wm<2.5?2:rh>=90&&wm<3.5?1:0;
   const verdict=[T('fog is unlikely','ไม่น่าจะมีหมอกนะ'),T('a thin mist is possible','อาจมีหมอกบาง ๆ ได้'),T('fog is quite likely','มีโอกาสเกิดหมอกค่อนข้างสูงเลย')][k];

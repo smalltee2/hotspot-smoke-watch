@@ -6368,8 +6368,15 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
       if(n){ $('hWxV').textContent=visTxt(n.s.vis);
         $('hWxSrc').textContent=T(`Visibility: observed at the weather station ${visName(n.s)}, ${n.d.toFixed(0)} km away, at ${hm(n.s.t)}`,`ทัศนวิสัย: ตรวจวัดที่สถานีอุตุนิยมวิทยา${visName(n.s)} ห่าง ${n.d.toFixed(0)} กม. เวลา ${hm(n.s.t)} น.`)+(k?' · '+T(...k):''); } }
     // next 72 h and the highest hour of each Thai day
-    if(!q||!P.data){ $('hChart').innerHTML=''; $('hDays').innerHTML=''; return; }
+    if(!q||!P.data){ $('hChart').innerHTML=''; $('hDays').innerHTML=''; if($('hHours')) $('hHours').hidden=true; return; }
     const c=chart(q,t0); $('hChart').innerHTML=c.svg;
+    // the next 24 h every 3 h (the redesign's Home): the same hourly values as the chart, a dot on 0 – max(75, highest) in its PCD band's colour
+    // whole µg/m³, but never rounded across a band edge (37.5 stays yellow, 75 orange)
+    const hourTxt=v=>{ const r=Math.round(v); return v<=37.5&&r>37.5?'37.5':v<=75&&r>75?'75':String(r); };
+    if($('hHourRow')){ const hs=[...Array(8)].map((_,k)=>{ const t=t0+k*3*HR, p=c.pts.find(p=>p[0]===t); return [t,p?p[1]:null]; }), top=Math.max(75,...hs.map(h=>h[1]??0));
+      $('hHours').hidden=!hs.some(h=>h[1]!=null);
+      $('hHourRow').innerHTML=hs.map(([t,v])=>{ const hh=String(new Date(t+7*HR).getUTCHours()).padStart(2,'0'), tx=v==null?'–':fmtN(v);
+        return `<div role="listitem" aria-label="${hh}:00 ${tx} µg/m³"><span>${hh}</span><i style="--y:${v==null?0:Math.min(100,v/top*100).toFixed(1)}%;--c:${v==null?'transparent':`var(--${pcdBand(v).key})`}"></i><b>${v==null?'–':hourTxt(v)}</b></div>`; }).join(''); }
     const names=[T('Today','วันนี้'),T('Tomorrow','พรุ่งนี้'),T('Day after','มะรืน')], d0=thDay(t0); let hDanger=false;
     $('hDays').innerHTML=names.map((nm,k)=>{ const d=thDay(Date.parse(d0+'T12:00:00+07:00')+k*24*HR), vs=c.pts.filter(p=>thDay(p[0])===d).map(p=>p[1]);
       if(!vs.length) return `<div class="hd"><span>${esc(nm)}</span><b>–</b></div>`; const m=Math.max(...vs), b=pcdBand(m);

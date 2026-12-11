@@ -1502,6 +1502,9 @@ header,main>aside,.tabbar{--muted:#475569}
 /* how much of the panel colour the WebGL water's panes lay over the water (glass/water.mjs reads --water-fill) */
 main>aside{--water-fill:.8}
 header .status>.btn{--water-fill:.72}
+/* the header alert switch belongs to the phones Home (rules in the Home block); its text is for screen readers only */
+header .status .h-bell{display:none}
+header .status .h-belltxt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   /* Computers and tablets in the wide layout: soft colour behind the window, the side panel as a floating glass pane. */
@@ -1884,6 +1887,11 @@ header.hdr-tighter .brand h1{display:none}
   .h-bell{flex:none;display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:4px 11px;border-radius:17px;border:1px solid var(--line-strong);background:var(--panel);color:var(--fg);font:600 var(--fs-xs)/1.2 var(--font-body);cursor:pointer}
   .h-bell.on{background:color-mix(in srgb,#059669 14%,var(--panel));border-color:#059669}
   .h-bell[hidden]{display:none}
+  /* the alert switch sits in the header (owner, 11 Dec 2026), on Home only: a round button like its neighbours; grey bell = off,
+     coloured bell with a green ring = on; the state text (hBellTxt) is kept for screen readers */
+  body.papp[data-view=home] header .status .h-bell:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;padding:0;border-radius:50%;font-size:1rem}
+  header .status .h-bell:not(.on)>span[aria-hidden]{filter:grayscale(1);opacity:.75}
+  header .status .h-bell.on{box-shadow:0 0 0 2px #059669}
   .h-main{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:8px 0 2px}
   .h-val{display:flex;align-items:baseline;gap:6px}
   .h-val b{font:800 3rem/1 var(--font-data);font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--fg)}
@@ -1977,8 +1985,7 @@ header.hdr-tighter .brand h1{display:none}
   html[data-mode=public] body.papp[data-view=home] .h-badge{background:rgba(0,0,0,.24)!important;color:#fff!important;max-width:none;padding:5px 15px}
   html[data-mode=public] body.papp[data-view=home] .h-hero .h-src{order:3;color:#fff;margin:12px 0 0;max-width:36em}
   html[data-mode=public] body.papp[data-view=home] .h-adv{order:4;max-width:36em;background:rgba(0,0,0,.2);border:0;color:#fff;text-align:center}
-  html[data-mode=public] body.papp[data-view=home] .h-bell{order:5;margin-top:12px;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.4);color:#fff;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-  html[data-mode=public] body.papp[data-view=home] .h-bell.on{background:rgba(0,0,0,.28);border-color:#fff}
+  html[data-mode=public] body.papp[data-view=home] header .status .h-bell.on{box-shadow:0 0 0 2px #fff}
   html[data-mode=public] body.papp[data-view=home] .h-locate{order:6;background:#fff;border-color:#fff;color:#0f172a}
   /* everything below the hero: frosted cards of the band's deep colour */
   html[data-mode=public] body.papp[data-view=home] :is(.h-wx>div,.h-card,.h-act,.h-wxsrc){background:color-mix(in srgb,var(--skyc) 70%,transparent);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff}
@@ -2112,6 +2119,7 @@ header.hdr-tighter .brand h1{display:none}
     <button id="btnNews" class="btn btn-news" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="annMenu" title="Announcements and help · ประกาศและวิธีใช้งาน"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg> <span class="hdr-txt" data-th="ประกาศ ▾">Announcements ▾</span><i id="newsDot" class="news-dot" hidden></i></button>
       <div id="annMenu" class="ann-dd" role="menu" hidden><button id="annMenuNews" type="button" role="menuitem" data-th="📢 ประกาศถึงผู้ใช้">📢 Notifications</button><button id="btnTour" class="btn-tour" type="button" role="menuitem" title="A short tour of the page · แนะนำการใช้งานหน้านี้ทีละขั้น" data-th="❓ วิธีใช้งาน (แนะนำทีละขั้น)">❓ How to use (step-by-step tour)</button><a id="annMenuGuide" href="guide.html" role="menuitem" data-th="📖 คู่มือการใช้งานฉบับเต็ม">📖 Full user guide</a><hr class="public-only"><a class="public-only" href="dev.html" role="menuitem" data-th="🔒 หน้าสำหรับผู้พัฒนา (ต้องเข้าสู่ระบบ)">🔒 Developer page (sign-in)</a></div>
     <button id="btnFeedback" class="btn" type="button" title="Send feedback or report a problem · ส่งความคิดเห็นหรือแจ้งปัญหา"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg> <span class="hdr-txt" data-th="ข้อเสนอแนะ">Feedback</span></button>
+    <button type="button" class="btn h-bell" id="hBell" hidden title="PM2.5 alerts on this phone · แจ้งเตือนฝุ่นบนโทรศัพท์นี้"><span aria-hidden="true">🔔</span><span id="hBellTxt" class="h-belltxt" data-th="แจ้งเตือน">Alerts</span></button>
     <button id="btnLang" class="btn" type="button" lang="th" title="ภาษาไทย / English">ไทย</button>
   </div>
 </header>
@@ -2160,7 +2168,6 @@ header.hdr-tighter .brand h1{display:none}
       <div class="h-hero" id="hHero">
         <div class="h-top">
           <div class="h-where"><span class="h-kind" id="hKind"></span><h2 id="hPlaceName" data-th="ฝุ่นตรงที่คุณอยู่">PM2.5 where you are</h2></div>
-          <button type="button" class="h-bell" id="hBell"><span aria-hidden="true">🔔</span> <span id="hBellTxt" data-th="แจ้งเตือน">Alerts</span></button>
         </div>
         <div class="h-main">
           <div class="h-val"><b id="hPm">–</b><small>µg/m³</small></div>

@@ -37,6 +37,7 @@ import { AIFS, loadAifsRuns, aifsMet, aifsAt, aifsBlockAt, CMP_HEADER as AIFS_CM
 import { scoreAifs } from './aifs_score.mjs';
 import { assimilateFires, assimSummary } from './assim.mjs';
 import { LOWCOST, scaleLowcost, updateDaily, lowcostQC } from './lowcost.mjs';
+import { EXTRA, fetchExtra, updateExtra, extra24 } from './extrasensors.mjs';
 import { loadDataset, dailyLearn, mlCorrection, mlActive, FEAT_COLS, storeDay, loadSeasonRows, MLCFG, setHindcastModel } from './ml.mjs';
 import { updateIqair, forPage as iqairForPage } from './iqair.mjs';
 import { updatePmMean } from './pmmean.mjs';
@@ -675,6 +676,22 @@ async function main() {
   const lcQC = LCc.use ? lowcostQC(state.daily, stations, dayNow, LCc) : new Map();
   { const c = {}; for (const v of lcQC.values()) c[v] = (c[v] || 0) + 1; log(`low-cost check (${LCc.windowD} d, past only): ${Object.entries(c).map(([k, v]) => `${k} ${v}`).join(', ') || 'no sensors'}`); }
   const lcIn = s => !s.monitor && (lcQC.get(s.id) === 'pass' || lcQC.get(s.id) === 'isolated');
+  // extra low-cost sensors, silent test (owner, 12 Dec 2026; scripts/extrasensors.mjs): sensors not in the station list, in their own
+  // hourly store, with daily means and the same rolling check (neighbours: the station list and each other) on a merged copy of the
+  // daily stores, so the check of the existing sensors is unchanged. They enter only the log-only copy of the map correction
+  // (mapx-*.csv), so the CAMS run reads them; the SILAM and GEOS-FP runs leave them out (nothing of theirs would use them).
+  let xSt = [];
+  if (EXTRA.use && !SIL) {
+    state.extra ||= {}; state.extraDaily ||= {};
+    try { updateExtra(state.extra, await fetchExtra({ get, sleep, log, bbox: CFG.bbox, stations, now }), now); } catch (e) { log(`extra sensors failed: ${e.message}`); }
+    xSt = Object.entries(state.extra).map(([id, o]) => ({ id, src: o.src, name: o.name, lat: o.lat, lon: o.lon, monitor: false }));
+    const x24 = id => extra24(state.extra[id], now, CFG.obsMaxAgeH);
+    updateDaily(state.extraDaily, xSt, x24, dayNow, LCc);
+    const qcX = lowcostQC({ ...state.daily, ...state.extraDaily }, stations.concat(xSt), dayNow, LCc);
+    for (const s of xSt) { s.qc = qcX.get(s.id) || 'none'; s.o24 = x24(s.id); }
+    const c = {}; for (const s of xSt) c[s.qc] = (c[s.qc] || 0) + 1;
+    log(`extra sensors (silent test): ${xSt.length} kept, ${xSt.filter(s => s.o24?.valid).length} with a 24-h mean; check: ${Object.entries(c).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
+  }
 
   // 3b. meteorology (fixed model, nested grids), refreshed every few hours
   let met = await readJSON(path.join(DATA, 'met.json'), null);
@@ -1451,7 +1468,15 @@ async function main() {
   // M: the model corrected (CAMS by default; SILAM for its own layer): times, st[i] = series at station i, grid[p] = series at the
   // model's grid node p on gdef, name, file suffix of the 0.025° correction
   const CAMSM = { name: 'CAMS', times: C.times, st: C.st, grid: C.grid, gdef: { lon0: g[0], lat0: g[1], step, nx, ny } };
-  function runRK(withInc, M = CAMSM) {
+  // the model's 24-h mean at a point from its grid (bilinear), for sites without a station series (the extra sensors)
+  const mean24At = (M, lat, lon, tEnd) => { const GD = M.gdef, fx = (lon - GD.lon0) / GD.step, fy = (lat - GD.lat0) / GD.step;
+    if (fx < 0 || fy < 0 || fx > GD.nx - 1 || fy > GD.ny - 1) return null;
+    const x0 = Math.min(Math.floor(fx), GD.nx - 2), y0 = Math.min(Math.floor(fy), GD.ny - 2), ax = fx - x0, ay = fy - y0;
+    const P = [[y0 * GD.nx + x0, (1 - ax) * (1 - ay)], [y0 * GD.nx + x0 + 1, ax * (1 - ay)], [(y0 + 1) * GD.nx + x0, (1 - ax) * ay], [(y0 + 1) * GD.nx + x0 + 1, ax * ay]];
+    let su = 0, n = 0; for (let h = 0; h < 24; h++) { let v = 0, ok = true; for (const [p, w] of P) { const q = interpT(M.times, M.grid[p], tEnd - h * HOUR); if (q == null) { ok = false; break; } v += w * q; } if (ok) { su += v; n++; } }
+    return n >= 18 ? su / n : null; };
+  // opt.extra: the extra sensors (silent test) added as low-cost inputs; opt.shadow: return after the leave-one-out (no files, no fields)
+  function runRK(withInc, M = CAMSM, opt = {}) {
     const label = withInc ? 'RK+assim' : M === CAMSM ? 'RK' : `RK ${M.name}`, suffix = withInc ? '-A' : M === CAMSM ? '' : '-' + M.name[0];
     const rkObs = [];
     // the kriging works on 24-h means (what Air4Thai reports and what the AQI uses): observed 24-h mean vs model 24-h mean
@@ -1465,6 +1490,13 @@ async function main() {
       if (met) { const m = sampleMet(met, s.lat, s.lon, s.obs.t); x.push(Math.log(Math.max(m.blh, 50) / 1000), m.ws); }
       rkObs.push({ id: s.id, lat: s.lat, lon: s.lon, y: Math.log(ov + 1), x, obs: ov, raw: o24.v, cams: c, t: s.obs.t, cc: s.country, lc: !s.monitor });
     });
+    if (opt.extra) for (const s of opt.extra) {
+      if (!(s.qc === 'pass' || s.qc === 'isolated') || !s.o24?.valid) continue;
+      const ov = scaleLowcost(s.o24.v, LCc), c = mean24At(M, s.lat, s.lon, s.o24.tEnd); if (c == null) continue;
+      const x = [Math.log(c + 1)]; if (dem) { const e = sampleGrid(dem, s.lat, s.lon); if (e == null) continue; x.push(e / 1000); }
+      if (met) { const m = sampleMet(met, s.lat, s.lon, s.o24.tEnd); x.push(Math.log(Math.max(m.blh, 50) / 1000), m.ws); }
+      rkObs.push({ id: s.id, lat: s.lat, lon: s.lon, y: Math.log(ov + 1), x, obs: ov, raw: s.o24.v, cams: c, t: s.o24.tEnd, cc: '', lc: true });
+    }
     if (rkObs.length < CFG.rk.minStations) { log(`${label} skipped: only ${rkObs.length} monitors with fresh data`); return null; }
     const out = regressionKriging(rkObs, { lon0: g[0], lat0: g[1], step: rs, nx: rnx, ny: rny }, { K: CFG.rk.K, declusterDeg: CFG.rk.declusterDeg });
     if (!out) return null;
@@ -1486,6 +1518,7 @@ async function main() {
       regCov: { s2n: +out.regCov.s2n.toPrecision(4), xbar: out.regCov.xbar.map(x => +x.toPrecision(6)), covSlope: out.regCov.covSlope && out.regCov.covSlope.map(r => r.map(x => +x.toPrecision(6))) } };
     // per-site leave-one-out values of this analysis (not written to latest.json): logged to history for the daily evaluation of the map
     Object.defineProperty(rk, 'cvRows', { value: rkObs.map((r, k) => [r.id, r.lc ? 0 : 1, +r.obs.toFixed(1), +r.cams.toFixed(1), +out.cv[k].toFixed(1), r.lc ? +r.raw.toFixed(1) : '']), enumerable: false });
+    if (opt.shadow) return rk;
     // bias field for the page: B = predicted ln(PM24+1) − ln(C24+1) on the residual grid, applied to the hourly C as (c+1)·e^(w·B) − 1;
     // total σ (kriged residual + regression part) on the same grid
     const R = out.resid, cg = M.grid, GD = M.gdef, gnx = GD.nx, gny = GD.ny, B = new Array(R.nx * R.ny), SD = new Array(R.nx * R.ny);
@@ -1540,6 +1573,14 @@ async function main() {
   }
   const rkFineFiles = [];
   const rk = runRK(false), rkA = anyInc ? runRK(true) : null;   // without an increment rkA would equal rk
+  // silent test of the extra sensors: the same map correction with them added, scored by leave-one-out at the same sites (log only)
+  let rkX = null;
+  if (rk && xSt.some(s => (s.qc === 'pass' || s.qc === 'isolated') && s.o24?.valid)) {
+    try { rkX = runRK(false, CAMSM, { extra: xSt, shadow: true });
+      if (rkX) { const a = rk.cv.byType.reference, b = rkX.cv.byType.reference;
+        log(`RK +extra sensors (log only): ${rkX.n - rk.n} extra inputs; LOO RMSE at the reference monitors ${a?.rk.rmse} → ${b?.rk.rmse} µg/m³ (n=${b?.n})`); }
+    } catch (e) { log(`RK +extra sensors failed: ${e.message}`); }
+  }
   if (!SIL) log(await updatePmMean(path.join(DATA, 'history'), path.join(DATA, 'pm-mean.json'), rk?.ana || null, now));   // weekly / monthly mean maps
   for (const [f, obj] of rkFineFiles) { await writeJSON(f, obj); log(`map correction ${path.basename(f)}: ${obj.nx}×${obj.ny} at ${obj.step}°, ${(JSON.stringify(obj).length / 1048576).toFixed(1)} MB`); }
   const gridRaw = hours.map((t, j) => gridPts.map((_, p) => { const v = C.grid[p][i0 + j]; return v == null ? -1 : r1(v); }));
@@ -1620,6 +1661,15 @@ async function main() {
   const mapRows = [];
   for (const [ver, r] of [['map', rk], ['mapA', rkA]]) if (r && r.cvRows) for (const row of r.cvRows) mapRows.push([iso.slice(0, 13) + ':00Z', new Date(r.t).toISOString().slice(0, 13) + ':00Z', ver, ...row]);
   if (newRun) await appendCSV(path.join(hdir, `map-${stamp}.csv`), 'run_utc,analysis_utc,version,station_id,monitor,obs24,cams24,map_loo,obs24_raw', mapRows);
+  // extra sensors, silent test: their hourly values (with the rolling check) and the log-only map with them, same columns as map-*.csv
+  if (newRun && !SIL && xSt.length) {
+    const hk = Math.round(now / HOUR) * HOUR, xr = [];
+    for (const s of xSt) { const H = state.extra[s.id]?.h || [], last = H[H.length - 1]; if (last && last[0] >= hk - HOUR)
+      xr.push([new Date(last[0]).toISOString().slice(0, 13) + ':00Z', s.id, s.src, String(s.name).replace(/[,"\n]/g, ' '), +(+s.lat).toFixed(5), +(+s.lon).toFixed(5), last[1], s.o24?.valid ? s.o24.v : '', s.qc]); }
+    if (xr.length) await appendCSV(path.join(hdir, `extra-${stamp}.csv`), 'time_utc,sensor_id,source,name,lat,lon,pm25,pm25_24h,check', xr);
+    if (rkX?.cvRows) await appendCSV(path.join(hdir, `mapx-${stamp}.csv`), 'run_utc,analysis_utc,version,station_id,monitor,obs24,cams24,map_loo,obs24_raw',
+      rkX.cvRows.map(row => [iso.slice(0, 13) + ':00Z', new Date(rkX.t).toISOString().slice(0, 13) + ':00Z', 'mapx', ...row]));
+  }
   // forecast log: without and with the fire assimilation (corrA, blend24A), so verify.mjs scores both on the same rows
   const fRows = [], stIndex = new Map(stations.map((s, i) => [s.id, i]));
   const m24 = (arr, j) => { if (!arr) return ''; let su = 0, n = 0; for (let q = j - 23; q <= j; q++) { const v = q >= 0 ? arr[q] : null; if (v != null) { su += v; n++; } } return n >= 18 ? r1(su / n) : ''; };

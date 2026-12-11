@@ -152,6 +152,13 @@ See `README.md` for the method and data sources.
   (table `contact`) and e-mails it to the owner through Resend (Pages secrets `RESEND_API_KEY`, `FEEDBACK_TO`, set by
   `cloudflare-setup.yml` from the GitHub secrets of the same names); the owner's address stays out of the page and the repository.
   `api/announce.js` keeps the announcements in KV, written on the dev page (EXPORT_TOKEN); the page shows them as text only.
+- Extra low-cost sensors, silent test (owner, 12 Dec 2026): `scripts/extrasensors.mjs` fetches the AirGradient sensors of the AirGradient map
+  service that are not in the station list (more than 0.2 km from every station; source AirGradient only, CC BY-SA 4.0) and the outdoor
+  Sensor.Community sensors (ODbL), in the CAMS run only. They pass the same 30-day neighbour check as the low-cost sensors, are logged
+  (`extra-*.csv`) and go into a log-only copy of the map correction (`mapx-*.csv`, the LOO RMSE beside the live one in the run log).
+  Nothing is published and no correction uses them. After about 2 weeks of mapx logs, compare with map-*.csv at the reference monitors
+  (RMSE, high hours caught, false-alarm share); using them goes to the owner. Sources that do not allow API access (DustBoy, AirBKK,
+  Clarity, CNEMC, ...) are not fetched from the map service; DustBoy needs its own key.
 - Observed visibility and fog (owner, 11 Dec 2026): `scripts/synop.mjs` reads the 3-hourly SYNOP reports of the weather stations (WMO block 48)
   from Ogimet (one request an hour, no key; positions in `data/static/synop-stations.json`), writes `data/visibility.json` (published; the home
   view and the point sheet show the nearest station within 50 km with its name (Thai names of the Thai stations in the station file), distance and time; the weather card of the point sheet says fog when a station within 30 km reported fog in the last 3 h) and logs `synop-*.csv` on the history branch. These are

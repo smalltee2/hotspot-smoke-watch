@@ -3693,6 +3693,10 @@ async function loadVis(){ const g=P.data?.generated; if(!g||loadVis.g===g) retur
 function visNear(lat,lon,now){ if(!VIS) return null; let best=null,dk=VIS_KM; const old=(VIS.maxAgeH||6)*HR;
   for(const s of VIS.stations){ if(s.vis==null||now-s.t>old) continue; const d=haversineKm(lat,lon,s.lat,s.lon); if(d<dk){dk=d;best=s;} } return best?{s:best,d:dk}:null; }
 const visName=s=>T(s.name,s.nameTH||s.name);
+// fog reported now at a station close by: its newest report, at most 3 h old (the next 3-hourly report replaces it) and within
+// FOG_KM (fog is local); the weather card of the point sheet then says fog, with the station and the time, instead of the model's sky
+const FOG_KM=30, fogNear=(lat,lon,now)=>{ const n=visNear(lat,lon,now); return n&&n.s.kind==='fog'&&n.d<=FOG_KM&&now-n.s.t<=3*HR?n:null; };
+const FOG_SVG='<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 30a12 12 0 0 1 23-4 9 9 0 0 1 2 18H21a8 8 0 0 1-1-14Z" fill="#c3cacc"/><path d="M10 50h44M16 57h32" stroke="#98a3a7" stroke-width="4" stroke-linecap="round" fill="none"/></svg>';
 const visTxt=v=>(v<0.1?'< 0.1':v<5?(+v.toFixed(1)).toString():String(Math.round(v)))+' '+T('km','กม.');
 // identity of the published observed-rain file: the satellite hours and the radar/nowcast state (one key for loadRainObs and ensureRainObs)
 const rainObsKey=info=>info.times.join('|')+'|'+(info.radar?.latest??'')+'|'+(info.radar?.nowcast?.t0??'');
@@ -5379,7 +5383,9 @@ function locPopHero(lat,lon,tNow,O,vNow,aqi24,w){
   const pmV=O.pm?O.pm.v:vNow, tV=O.wx?.t2??w?.t2, rV=O.rain?O.rain.r:Math.max(rainAt(lat,lon,tNow)??0,rainAt(lat,lon,tNow+HR)??0), wi=wxIcon(lat,lon,tNow,rV);
   const src=o=>o?`<span class="obs">${T('measured','ตรวจวัด')}</span>`:`<span class="mod">${T('model','แบบจำลอง')}</span>`;
   const pm=pmV!=null?`<div>${pmIcon(pmV)}<div><div class="hs">PM₂.₅ ${src(O.pm)}${O.pm?` · ${obsWhen(O.pm.st,O.pm.t,O.pm.avg24,true)}`:''}</div><div class="hv">${fmtN(pmV)} <small style="font-size:.6em">µg/m³</small></div><div class="hl">${esc(bandFor(pmV).en)}</div>${aqi24!=null?`<div class="hs">AQI ${T('Thai','ไทย')} ${aqiTH(aqi24)}</div>`:''}</div></div>`:'';
-  const wx=wi?`<div>${wi.svg}<div><div class="hs">${T('Weather','สภาพอากาศ')} ${src(O.wx||O.rain)}</div><div class="hv">${tV!=null?Math.round(tV)+'°C':'–'}</div><div class="hl">${esc(wi.label)}</div><div class="hs">${wi.cc!=null&&isFinite(wi.cc)?`${T('cloud','เมฆ')} ${Math.round(wi.cc)}% (ECMWF)`:''}${wi.rain>=0.1?` · ${T('rain','ฝน')} ${wi.rain<10?wi.rain.toFixed(1):Math.round(wi.rain)} ${T('mm/h','มม./ชม.')}`:''}</div></div></div>`:'';
+  const fog=rV<0.1?fogNear(lat,lon,Date.now()):null;   // rain in the hour keeps the rain icon
+  const wx=fog?`<div>${FOG_SVG}<div><div class="hs">${T('Weather','สภาพอากาศ')} ${src(true)}</div><div class="hv">${tV!=null?Math.round(tV)+'°C':'–'}</div><div class="hl">${T('Fog','หมอก')}</div><div class="hs">${T('weather station ','สถานีอุตุนิยมวิทยา')+esc(visName(fog.s))} · ${fog.d.toFixed(0)} ${T('km','กม.')} · ${hm(fog.s.t)} · ${T('visibility','ทัศนวิสัย')} ${visTxt(fog.s.vis)}</div></div></div>`
+    :wi?`<div>${wi.svg}<div><div class="hs">${T('Weather','สภาพอากาศ')} ${src(O.wx||O.rain)}</div><div class="hv">${tV!=null?Math.round(tV)+'°C':'–'}</div><div class="hl">${esc(wi.label)}</div><div class="hs">${wi.cc!=null&&isFinite(wi.cc)?`${T('cloud','เมฆ')} ${Math.round(wi.cc)}% (ECMWF)`:''}${wi.rain>=0.1?` · ${T('rain','ฝน')} ${wi.rain<10?wi.rain.toFixed(1):Math.round(wi.rain)} ${T('mm/h','มม./ชม.')}`:''}</div></div></div>`:'';
   return pm||wx?`<div class="lphero">${pm}${wx}</div>`:'';
 }
 // ---- forecast summary for one place (the "More details" window): drafted from everything the page holds for that point —

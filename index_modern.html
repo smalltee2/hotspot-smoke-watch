@@ -1925,6 +1925,72 @@ header.hdr-tighter .brand h1{display:none}
   .h-act small{font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .h-ai{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--ink-soft);font-size:1.05rem}
 }
+/* ---- Home on phones: atmospheric sky (owner, 11 Dec 2026). Public page, Home tab only (body.papp[data-view=home]); the wide layout,
+   the developer page and the other four tabs keep their look. renderHome() sets body[data-hband] (and #pane-home[data-band]) from the
+   PM2.5 shown: aq1–aq5 by the Thai PCD bands (orange from > 37.5, red from > 75), none without a value. The sky runs top → middle →
+   bottom; all text on it is white. White on: every top and middle stop >= 4.86:1 (the asked middles #0284c7 and #0d9488 gave 4.10 and
+   3.74, so #0277b6 and #0f766e); the light bottom stops (1.9–4.8:1) carry no bare text, only frosted cards of the band's deep colour
+   at 70 % (white >= 5.59:1 over any stop; day boxes inside >= 4.58:1). Pills and the bell are frosted dark (black 18 %): white 18 % gave
+   3.6–4.1:1 on the blue and green skies. Secondary text stays white (white 85 % fell to 3.6:1). Dark theme: the bottom stop goes to night. */
+@media (max-width:860px){
+  html[data-mode=public] body.papp[data-view=home]{--sky1:#1e3a5f;--sky2:#334155;--sky3:#64748b;--skyc:#1e293b}
+  html[data-mode=public] body.papp[data-view=home][data-hband=aq1]{--sky1:#0369a1;--sky2:#0277b6;--sky3:#38bdf8;--skyc:#0c4a6e}
+  html[data-mode=public] body.papp[data-view=home][data-hband=aq2]{--sky1:#047857;--sky2:#0f766e;--sky3:#34d399;--skyc:#064e3b}
+  html[data-mode=public] body.papp[data-view=home][data-hband=aq3]{--sky1:#92400e;--sky2:#b45309;--sky3:#d97706;--skyc:#78350f}
+  html[data-mode=public] body.papp[data-view=home][data-hband=aq4]{--sky1:#9a3412;--sky2:#c2410c;--sky3:#ea580c;--skyc:#7c2d12}
+  html[data-mode=public] body.papp[data-view=home][data-hband=aq5]{--sky1:#7f1d1d;--sky2:#b91c1c;--sky3:#dc2626;--skyc:#7f1d1d}
+  :root[data-theme="dark"][data-mode=public] body.papp[data-view=home]{--sky3:#0f172a}
+  :root[data-theme="dark"][data-mode=public] body.papp[data-view=home]:is([data-hband=aq3],[data-hband=aq4],[data-hband=aq5]){--sky3:#1c1917}
+  /* the header takes the top of the sky; buttons and the status chip become frosted */
+  html[data-mode=public] body.papp[data-view=home] header{background:var(--sky1)!important;border-bottom-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+  html[data-mode=public] body.papp[data-view=home] header .brand h1{color:#fff}
+  html[data-mode=public] body.papp[data-view=home] header .brand .mark .i,html[data-mode=public] body.papp[data-view=home] header .brand .mark .e{stroke:#fff}
+  html[data-mode=public] body.papp[data-view=home] header .brand .mark .d{fill:#fff}
+  html[data-mode=public] body.papp[data-view=home] header .status :is(.st-grp,.btn,.chip){background:rgba(0,0,0,.18);border-color:rgba(255,255,255,.35);color:#fff;box-shadow:none}
+  /* the page: one full-bleed sky behind the scrolling content */
+  html[data-mode=public] body.papp[data-view=home] aside{background:linear-gradient(180deg,var(--sky1) 0%,var(--sky2) 45%,var(--sky3) 100%)!important;color:#fff}
+  html[data-mode=public] body.papp[data-view=home] :is(.hp,.h-bell,.h-act,.h-locate):focus-visible{outline-color:#fff}
+  /* saved places: frosted pills */
+  html[data-mode=public] body.papp[data-view=home] .hp{background:rgba(0,0,0,.18);border-color:rgba(255,255,255,.35);color:#fff;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  html[data-mode=public] body.papp[data-view=home] .hp.on{background:#fff;border-color:#fff;color:#0f172a}
+  html[data-mode=public] body.papp[data-view=home] .hp.add{color:#fff;border-color:rgba(255,255,255,.6)}
+  /* hero: no box, centred type on the sky */
+  html[data-mode=public] body.papp[data-view=home] .h-hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:16px 4px 6px;background:none;border:0;border-radius:0;box-shadow:none}
+  html[data-mode=public] body.papp[data-view=home] .h-top{display:contents}
+  html[data-mode=public] body.papp[data-view=home] .h-where{order:1;max-width:100%}
+  html[data-mode=public] body.papp[data-view=home] .h-kind{color:#fff;font-size:var(--fs-xs);letter-spacing:.01em}
+  html[data-mode=public] body.papp[data-view=home] .h-where h2{color:#fff;font-size:1.25rem;margin-top:3px}
+  html[data-mode=public] body.papp[data-view=home] .h-main{order:2;flex-direction:column;align-items:center;gap:10px;margin:10px 0 0}
+  html[data-mode=public] body.papp[data-view=home] .h-val{align-items:baseline;gap:6px}
+  html[data-mode=public] body.papp[data-view=home] .h-val b{font:900 3.75rem/1 var(--font-data);font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.18)}
+  html[data-mode=public] body.papp[data-view=home] .h-val small{color:#fff;font-size:var(--fs-base)}
+  html[data-mode=public] body.papp[data-view=home] .h-badge{background:rgba(0,0,0,.24)!important;color:#fff!important;max-width:none;padding:5px 15px}
+  html[data-mode=public] body.papp[data-view=home] .h-hero .h-src{order:3;color:#fff;margin:12px 0 0;max-width:36em}
+  html[data-mode=public] body.papp[data-view=home] .h-adv{order:4;max-width:36em;background:rgba(0,0,0,.2);border:0;color:#fff;text-align:center}
+  html[data-mode=public] body.papp[data-view=home] .h-bell{order:5;margin-top:12px;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.4);color:#fff;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  html[data-mode=public] body.papp[data-view=home] .h-bell.on{background:rgba(0,0,0,.28);border-color:#fff}
+  html[data-mode=public] body.papp[data-view=home] .h-locate{order:6;background:#fff;border-color:#fff;color:#0f172a}
+  /* everything below the hero: frosted cards of the band's deep colour */
+  html[data-mode=public] body.papp[data-view=home] :is(.h-wx>div,.h-card,.h-act,.h-wxsrc){background:color-mix(in srgb,var(--skyc) 70%,transparent);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff}
+  html[data-mode=public] body.papp[data-view=home] .h-wx>.h-heat{border-top:4px solid var(--c,rgba(255,255,255,.16))}
+  html[data-mode=public] body.papp[data-view=home] .h-wxsrc{margin:-4px 0 0;padding:6px 10px;border-radius:12px}
+  html[data-mode=public] body.papp[data-view=home] :is(.h-wx span,.h-wx b,.h-wx i,.h-card h3,.h-note,.h-card .h-src,.h-act b,.h-act small,.hd span,.hd b,.hd small,.hd i,.hd-heat){color:#fff}
+  html[data-mode=public] body.papp[data-view=home] .hd{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16);border-left-color:var(--c,rgba(255,255,255,.16))}
+  html[data-mode=public] body.papp[data-view=home] .h-ai{background:rgba(255,255,255,.16)}
+  html[data-mode=public] body.papp[data-view=home] .h-chart text,html[data-mode=public] body.papp[data-view=home] .h-chart .hc-tht{fill:#fff}
+  html[data-mode=public] body.papp[data-view=home] .h-chart .hc-l{stroke:#fff}
+  html[data-mode=public] body.papp[data-view=home] .h-chart .hc-day{stroke:rgba(255,255,255,.25)}
+  html[data-mode=public] body.papp[data-view=home] .h-chart .hc-now{fill:#fff;stroke:var(--skyc)}
+}
+@media (max-width:860px) and (prefers-color-scheme:dark){
+  :root:not([data-theme="light"])[data-mode=public] body.papp[data-view=home]{--sky3:#0f172a}
+  :root:not([data-theme="light"])[data-mode=public] body.papp[data-view=home]:is([data-hband=aq3],[data-hband=aq4],[data-hband=aq5]){--sky3:#1c1917}
+}
+/* less transparency asked for: solid cards and pills, no blur */
+@media (max-width:860px) and (prefers-reduced-transparency:reduce){
+  html[data-mode=public] body.papp[data-view=home] :is(.h-wx>div,.h-card,.h-act,.h-wxsrc){background:var(--skyc);-webkit-backdrop-filter:none;backdrop-filter:none}
+  html[data-mode=public] body.papp[data-view=home] :is(.hp,.h-bell){background:var(--skyc);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
 /* feedback form and announcements (owner, 9 Dec 2026) */
 .hsw-dlg{width:min(560px,calc(100vw - 32px));max-width:none;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);box-shadow:0 12px 40px rgba(0,0,0,.35)}
 .hsw-dlg::backdrop{background:rgba(0,0,0,.45)}
@@ -7772,6 +7838,8 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     $('hPlaceName').textContent=q?q.name:T('PM2.5 where you are','ฝุ่นตรงที่คุณอยู่');
     const on_=pushOn(); $('hBellTxt').textContent=on_?T('Alerts on','เปิดแจ้งเตือนอยู่'):T('Alerts','แจ้งเตือน'); $('hBell').classList.toggle('on',on_); $('hBell').setAttribute('aria-pressed',String(on_));
     const v=q&&P.data?totalAt(q.lat,q.lon,t0):null, hero=$('hHero');
+    // the sky of the redesign's Home (index_modern.html, phones): the PCD band of the value shown, none without one
+    { const bk=v==null?'none':pcdBand(v).key; home.dataset.band=bk; B.dataset.hband=bk; }
     if(v==null){ $('hPm').textContent='–'; $('hBadge').textContent=''; $('hBadge').hidden=true; hero.style.removeProperty('--hc');
       $('hAdv').textContent=!P.data?T('Loading the forecast…','กำลังโหลดข้อมูลพยากรณ์…'):q?T('No PM2.5 value for this place at this hour.','ไม่มีค่า PM2.5 ที่นี่ในชั่วโมงนี้'):T('Allow your location, or pick one of your places, to see PM2.5 here, the weather and the next 3 days.','อนุญาตให้ใช้ตำแหน่ง หรือเลือกจุดของคุณ เพื่อดูค่าฝุ่น สภาพอากาศ และแนวโน้ม 3 วันข้างหน้า');
       $('hSrc').textContent=''; }

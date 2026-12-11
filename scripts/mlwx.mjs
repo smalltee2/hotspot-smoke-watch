@@ -5,7 +5,7 @@
 //                    R_page = ECMWF × CHELSA factor (pr_fine); correction limited to a factor of 4 either way
 //   humidity and 10-m wind (candidates, owner 4 Dec 2026): target y = measured − ECMWF (RH %, clipped ±30; wind speed m/s, ±5), the
 //                    ECMWF value at the station (rh_ecmwf, ws_ecmwf of wxf-*.csv); logged as rh_ml / ws_ml beside it and checked daily
-//                    (wxCandCheck: lower RMSE with no larger bias, 14 days) but not shown on the page yet. Air4Thai wind is measured a
+//                    (wxCandCheck: lower RMSE with no larger bias, 14 days); shown on the page only while it passes (owner, 11 Dec 2026). Air4Thai wind is measured a
 //                    few metres up at mostly urban sites, so the wind correction learns those sensors, not the open-country 10-m wind.
 // Training rows: the weather forecast logs (wxf-*.csv, Air4Thai stations, leads 1–48 h) joined with the measured temperature
 // (a4tw-*.csv) and the observed rain (rainobs-*.csv) of the valid hour. Features are values known at issue time only.

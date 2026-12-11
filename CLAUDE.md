@@ -115,8 +115,10 @@ See `README.md` for the method and data sources.
   SILAM, it stays off the public page until its logged scores are at least as good as CAMS. The developer page's long-range table
   (`scripts/longrange.mjs`) shows CAMS days 1–5, SILAM, GEOS-FP and the ensemble outlook side by side; none of it is checked yet.
 - Weather ML (`scripts/mlwx.mjs`): temperature (published), rain (published only while `rainDetectCheck` passes), humidity and 10-m wind
-  (candidates since 4 Dec 2026: learned and logged as `rh_ml` / `ws_ml` in `wxf-*.csv`, checked daily by `wxCandCheck`, not on the page).
-  Don't show the humidity or wind corrections or loosen their check by hand; once the check passes, ask the owner.
+  (learned and logged as `rh_ml` / `ws_ml` in `wxf-*.csv` since 4 Dec 2026, checked daily by `wxCandCheck`). Both passed on 11 Dec 2026 and the
+  owner had them shown: they are on the page only while `wxCandCheck` passes (fields `rh`, `ws` in `wx-ml.json`; the page adds the humidity
+  correction to the ECMWF RH and then takes it to the 0.025° temperature, and scales the wind vector to the corrected speed). The heat index
+  and the chat fog verdict keep the ECMWF values. Don't loosen their check by hand.
 - AIFS ENS (ECMWF machine-learning ensemble, owner 3 Dec 2026) is a weather test on the developer page only: `scripts/aifs_ens.py` reads
   all members of the 00 UTC run once a day, `scripts/aifs.mjs` makes it a met-like object read by the same code as the IFS weather (owner,
   3 Dec 2026: "the same methods, only the input differs"): downscaling, observed hours, the radar diagnosis and rain blend (`CFG.rainBlendAifs`,

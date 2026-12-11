@@ -594,6 +594,21 @@
    "stepId": "synop"
   },
   {
+   "id": "sounding",
+   "what": "upper-air soundings, silent test (owner, 12 Dec 2026): radiosonde TEMP reports from Ogimet, inversion and mixing height beside the ECMWF BLH; logged only",
+   "code": [
+    "scripts/sounding.mjs"
+   ],
+   "step": "Upper-air soundings, silent test (radiosonde TEMP reports read from Ogimet at 02-03 and 14-15 UTC; logged only)",
+   "stepId": "sond",
+   "hist": [
+    {
+     "f": "{YM}/sond-{YMD}.csv",
+     "h": 36
+    }
+   ]
+  },
+  {
    "id": "longlead",
    "what": "long-lead correction, shadow test",
    "code": [

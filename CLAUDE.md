@@ -164,6 +164,13 @@ See `README.md` for the method and data sources.
   view and the point sheet show the nearest station within 50 km with its name (Thai names of the Thai stations in the station file), distance and time; the weather card of the point sheet says fog when a station within 30 km reported fog in the last 3 h) and logs `synop-*.csv` on the history branch. These are
   observations at a station, never spread over the map. A visibility estimate from PM2.5 and a fog forecast are not made yet: both are
   to be tested against these logs first and go to the owner.
+- Upper-air soundings, silent test (owner, 12 Dec 2026): `scripts/sounding.mjs` reads the radiosonde reports (TEMP) of the stations
+  in and around the map from Ogimet (one request per station in the runs of 02-03 and 14-15 UTC; Ogimet keeps only about 2 days, so
+  there was no archive to backtest on). In Dec 2026 only Chiang Mai, Ubon Ratchathani and Prachuap Khiri Khan sent real soundings in
+  Thailand, mostly at 00 UTC (07 local). It logs `sond-*.csv` (the lowest inversion, the parcel mixing height, the θ gradient of the
+  lowest 500 m, the ECMWF BLH the pipeline used for the same place and hour, and the levels to 500 hPa). Logging only; after 4-6 weeks
+  (within the 35 days the history branch keeps) test whether the ECMWF BLH error goes with the morning PM2.5 forecast errors at the
+  stations nearby; any use goes to the owner.
 - Heat index (owner, 11 Dec 2026): page only (`heatIdx`, `HEAT_LV` in index.html): NWS Rothfusz from temperature and humidity in the Thai
   levels (27 caution, 33 extreme caution, 42 danger, 52 extreme danger). Measured at an Air4Thai station within 25 km, else the page
   temperature (0.025°, weather ML) with ECMWF humidity; home tile, daily highest in the day cards, sheet tile and table column. Backtest

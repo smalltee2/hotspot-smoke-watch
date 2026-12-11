@@ -1788,7 +1788,7 @@ header.hdr-tighter .brand h1{display:none}
   html[data-mode=public] body.papp .brand{flex:0 1 auto;min-width:0;gap:7px}
   html[data-mode=public] body.papp .status{margin-left:auto;gap:6px}
   html[data-mode=public] body.papp #modeChip{max-width:34vw}
-  html[data-mode=public] body.papp #btnRun,html[data-mode=public] body.papp #btnLang{min-height:34px;padding:4px 10px}
+  html[data-mode=public] body.papp #btnRun,html[data-mode=public] body.papp #btnLang{min-height:44px;min-width:44px;padding:4px 10px}
   html[data-mode=public] body.papp .maplogo{display:none!important}
   /* the map fills the screen under the header; the floating bar and the tab capsule lie over it */
   html[data-mode=public] body.papp .mapwrap{top:var(--hdrH);bottom:0}
@@ -1901,6 +1901,16 @@ header.hdr-tighter .brand h1{display:none}
   .h-src{margin:6px 0 0;font-size:var(--fs-xs);color:var(--muted)}
   .h-adv{margin:8px 0 0;padding:8px 10px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:var(--fs-sm);line-height:1.45;color:var(--fg)}
   .h-adv:empty{display:none}
+  /* the state of the data: the time of the run shown; more than 3 h old, a clear note; a failed load, a retry button */
+  .h-time{margin:6px 0 0;font-size:var(--fs-xs);color:var(--muted)}.h-time[hidden],.h-retry[hidden]{display:none}
+  .h-time.stale{padding:6px 10px;border-radius:10px;border:1px solid var(--aq4);background:color-mix(in srgb,var(--aq4) 14%,var(--panel));color:var(--fg);font-weight:600;font-size:var(--fs-sm)}
+  .h-retry{margin:10px auto 0;min-height:44px}
+  /* folded: where the values come from, and the hourly 3-day chart (the day boxes and the 24-h strip stay open) */
+  .h-info{padding:0 12px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+  .h-info:not(:has(>p:not([hidden]):not(:empty))){display:none}
+  .h-info>p{margin:0 0 10px}.h-info>p[hidden],.h-info>p:empty{display:none}
+  :is(.h-info,.h-graph)>summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:var(--fs-sm);font-weight:600;color:var(--fg)}
+  .h-graph{margin-top:6px}.h-graph>summary{justify-content:center}
   .h-locate{margin-top:10px;width:100%;justify-content:center;min-height:42px}
   .h-locate[hidden]{display:none}
   .h-wx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
@@ -1924,7 +1934,7 @@ header.hdr-tighter .brand h1{display:none}
   .h-card h3{margin:0;font:700 var(--fs-base)/1.3 var(--font-display);color:var(--fg)}
   .h-note{margin:2px 0 6px;font-size:var(--fs-xs);color:var(--muted)}
   .h-chart svg{display:block;width:100%;height:auto;overflow:visible}
-  .h-chart text{font:500 9.5px var(--font-data);fill:var(--muted)}
+  .h-chart text{font:500 12px var(--font-data);fill:var(--muted)}
   .h-chart .hc-l{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
   .h-chart .hc-th{stroke:var(--aq4);stroke-width:1.4;stroke-dasharray:5 4}
   .h-chart .hc-tht{fill:var(--fg);font-weight:600}
@@ -1983,14 +1993,16 @@ header.hdr-tighter .brand h1{display:none}
   html[data-mode=public] body.papp[data-view=home] .h-val b{font:900 3.75rem/1 var(--font-data);font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.18)}
   html[data-mode=public] body.papp[data-view=home] .h-val small{color:#fff;font-size:var(--fs-base)}
   html[data-mode=public] body.papp[data-view=home] .h-badge{background:rgba(0,0,0,.24)!important;color:#fff!important;max-width:none;padding:5px 15px}
-  html[data-mode=public] body.papp[data-view=home] .h-hero .h-src{order:3;color:#fff;margin:12px 0 0;max-width:36em}
+  html[data-mode=public] body.papp[data-view=home] .h-time{order:3;color:#fff;margin:12px 0 0;max-width:36em}
+  html[data-mode=public] body.papp[data-view=home] .h-time.stale{background:rgba(0,0,0,.3);border-color:#fff}
+  html[data-mode=public] body.papp[data-view=home] .h-retry{order:5;background:#fff;border-color:#fff;color:#0f172a}
+  html[data-mode=public] body.papp[data-view=home] :is(.h-info,.h-graph)>summary{color:#fff}
   html[data-mode=public] body.papp[data-view=home] .h-adv{order:4;max-width:36em;background:rgba(0,0,0,.2);border:0;color:#fff;text-align:center}
   html[data-mode=public] body.papp[data-view=home] header .status .h-bell.on{box-shadow:0 0 0 2px #fff}
   html[data-mode=public] body.papp[data-view=home] .h-locate{order:6;background:#fff;border-color:#fff;color:#0f172a}
   /* everything below the hero: frosted cards of the band's deep colour */
-  html[data-mode=public] body.papp[data-view=home] :is(.h-wx>div,.h-card,.h-act,.h-wxsrc){background:color-mix(in srgb,var(--skyc) 70%,transparent);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff}
+  html[data-mode=public] body.papp[data-view=home] :is(.h-wx>div,.h-card,.h-act,.h-info){background:color-mix(in srgb,var(--skyc) 70%,transparent);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff}
   html[data-mode=public] body.papp[data-view=home] .h-wx>.h-heat{border-top:4px solid var(--c,rgba(255,255,255,.16))}
-  html[data-mode=public] body.papp[data-view=home] .h-wxsrc{margin:-4px 0 0;padding:6px 10px;border-radius:12px}
   html[data-mode=public] body.papp[data-view=home] :is(.h-wx span,.h-wx b,.h-wx i,.h-card h3,.h-note,.h-card .h-src,.h-act b,.h-act small,.hd span,.hd b,.hd small,.hd i,.hd-heat){color:#fff}
   html[data-mode=public] body.papp[data-view=home] .hd{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16);border-left-color:var(--c,rgba(255,255,255,.16))}
   html[data-mode=public] body.papp[data-view=home] .h-ai{background:rgba(255,255,255,.16)}
@@ -2007,8 +2019,37 @@ header.hdr-tighter .brand h1{display:none}
   :root:not([data-theme="light"])[data-mode=public] body.papp[data-view=home]:is([data-hband=aq3],[data-hband=aq4],[data-hband=aq5]){--sky3:#1c1917}
 }
 /* less transparency asked for: solid cards and pills, no blur */
+/* Phones (the public app, all tabs): touch areas of at least 44 px (iOS 44 pt; Android asks 48 dp) and text of at least 12 px.
+   The header keeps the status and refresh, the alert switch (Home) and the language; announcements, the tour and feedback are in the More tab
+   (aboutNews, aboutTour, aboutFeedback), so the two header buttons that only open those are left out here. */
+@media (max-width:860px){
+  body.papp header :is(#btnNews,#btnFeedback){display:none}
+  /* the phone root font is about 14 px, so the two smallest steps fell to 10.6 and 11.4 px */
+  body.papp{--fs-xs:max(12px,.75rem);--fs-sm:max(12.5px,.8125rem)}
+  body.papp header .status>.btn,body.papp[data-view=home] header .status .h-bell:not([hidden]){min-width:44px;min-height:44px}
+  body.papp header .st-grp{min-height:44px}
+  body.papp header .st-grp #btnRun{min-width:40px;min-height:40px}
+  /* small buttons over the map keep their look; an invisible margin makes the touch area about 44 px */
+  body.papp :is(#btnPlay,#scrubHide){position:relative}
+  body.papp :is(#btnPlay,#scrubHide)::after{content:"";position:absolute;inset:-8px}
+  body.papp .a4tnote{font-size:.75rem}
+  body.papp .a4tnote button{position:relative;min-width:44px;min-height:32px;font-size:.75rem}
+  body.papp .a4tnote button::after{content:"";position:absolute;inset:-6px 0}
+  /* More: the place search and its buttons */
+  body.papp #placeQ{min-height:44px}
+  body.papp #pane-set .actions{margin-bottom:12px}
+  body.papp :is(#pane-set,#pane-about) .btn{min-height:44px}
+  /* chart labels in the panes (drawn on a 320-unit canvas shown about 1.1 times larger, so 10.5 units is about 12 px; the Home chart is
+     shown slightly smaller than its 340 units) and the numbers over the monitors: about 12 px */
+  body.papp .pane svg text{font-size:10.5px}
+  body.papp .pane svg{overflow:visible}
+  body.papp .pane .h-chart svg text{font-size:13px}
+  body.papp .wmark u{font-size:12px}
+  /* the remaining small steps (.66–.74rem, also as inline styles in the page code) lifted to 12 px on phones */
+  body.papp :is(.hd small,.hd .hd-heat,.chat-head small,.chat-m .cnote,.chat-chips button,.chat-pick button,.chat-wrong,.chat-share,.ncnow .pill,.qs-it .pill,.qs-it small,.lrt th,.acctab th small,.v3d-note,[style*="font-size:.6"],[style*="font-size:.7"]){font-size:12px!important}
+}
 @media (max-width:860px) and (prefers-reduced-transparency:reduce){
-  html[data-mode=public] body.papp[data-view=home] :is(.h-wx>div,.h-card,.h-act,.h-wxsrc){background:var(--skyc);-webkit-backdrop-filter:none;backdrop-filter:none}
+  html[data-mode=public] body.papp[data-view=home] :is(.h-wx>div,.h-card,.h-act,.h-info){background:var(--skyc);-webkit-backdrop-filter:none;backdrop-filter:none}
   html[data-mode=public] body.papp[data-view=home] :is(.hp,.h-bell){background:var(--skyc);-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 /* feedback form and announcements (owner, 9 Dec 2026) */
@@ -2173,8 +2214,9 @@ header.hdr-tighter .brand h1{display:none}
           <div class="h-val"><b id="hPm">–</b><small>µg/m³</small></div>
           <span class="h-badge" id="hBadge"></span>
         </div>
-        <p class="h-src" id="hSrc"></p>
+        <p class="h-time" id="hTime" hidden></p>
         <p class="h-adv" id="hAdv"></p>
+        <button type="button" class="btn primary h-retry" id="hRetry" hidden data-th="ลองอีกครั้ง">Try again</button>
         <button type="button" class="btn primary h-locate" id="hLocate" hidden><span aria-hidden="true">📍</span> <span data-th="ดูค่าฝุ่นที่ตำแหน่งของฉัน">Show PM2.5 at my location</span></button>
       </div>
       <div class="h-card h-hours" id="hHours" hidden>
@@ -2189,13 +2231,18 @@ header.hdr-tighter .brand h1{display:none}
         <div role="listitem" class="h-heat"><span data-th="ดัชนีความร้อน">Heat index</span><b id="hWxHI">–</b><i id="hWxHIL"></i></div>
         <div role="listitem" hidden><span data-th="ทัศนวิสัย">Visibility</span><b id="hWxV">–</b></div>
       </div>
-      <p class="h-src h-wxsrc" id="hHeatSrc" hidden></p>
-      <p class="h-src h-wxsrc" id="hWxSrc" hidden></p>
+      <details class="h-info"><summary data-th="ⓘ ที่มาของค่าเหล่านี้">ⓘ Where these values come from</summary>
+        <p class="h-src" id="hSrc"></p>
+        <p class="h-src" id="hHeatSrc" hidden></p>
+        <p class="h-src" id="hWxSrc" hidden></p>
+      </details>
       <div class="h-card">
         <h3 data-th="PM&lt;sub&gt;2.5&lt;/sub&gt; ล่วงหน้า 3 วัน">PM<sub>2.5</sub>, the next 3 days</h3>
-        <p class="h-note" data-th="เส้นประ = 37.5 µg/m³ เกินกว่านี้เริ่มมีผลกระทบต่อสุขภาพ (สีส้ม)">Dashed line = 37.5 µg/m³; above it PM2.5 starts to affect health (orange)</p>
-        <div class="h-chart" id="hChart"></div>
         <div class="h-days" id="hDays"></div>
+        <details class="h-graph"><summary data-th="ดูกราฟรายชั่วโมง 3 วัน">Show the hourly chart, 3 days</summary>
+          <p class="h-note" data-th="เส้นประ = 37.5 µg/m³ เกินกว่านี้เริ่มมีผลกระทบต่อสุขภาพ (สีส้ม)">Dashed line = 37.5 µg/m³; above it PM2.5 starts to affect health (orange)</p>
+          <div class="h-chart" id="hChart"></div>
+        </details>
         <p class="h-src" id="hHeatNote" hidden data-th="ค่าพยากรณ์ดัชนีความร้อนระดับอันตรายขึ้นไปยังเตือนผิดบ่อย (ทดสอบย้อนหลัง 4–11 ธ.ค. 2569)">A heat-index forecast of danger or above has often been a false alarm so far (backtest 4–11 Dec 2026).</p>
       </div>
       <div class="h-acts">
@@ -3479,7 +3526,8 @@ function banner(html,cls=''){ BANNER=typeof html==='function'?{f:html,cls}:null;
 let LOADFAIL=false;
 // the side panel's lists on a public page whose data did not load (the map shows the full message; autoCheck retries)
 const failTxt=()=>T('The forecast could not be loaded. The page will try again by itself.','โหลดข้อมูลพยากรณ์ไม่สำเร็จ หน้าเว็บจะลองใหม่เองโดยอัตโนมัติ');
-function loadFail(on){ const was=LOADFAIL; LOADFAIL=on; if(on&&!was&&!P.data){ try{ renderAll(); }catch(e){} } let el=document.getElementById('mapMsg');
+function loadFail(on){ const was=LOADFAIL; LOADFAIL=on; setTimeout(()=>window.PAPP?.renderHome?.(),0);   // the phones Home says it too
+  if(on&&!was&&!P.data){ try{ renderAll(); }catch(e){} } let el=document.getElementById('mapMsg');
   if(!on){ if(el) el.remove(); return; }
   if(!el){ el=document.createElement('div'); el.id='mapMsg'; el.className='mapmsg'; el.setAttribute('role','alert'); document.querySelector('.mapwrap').appendChild(el);
     L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }
@@ -6703,7 +6751,7 @@ function trendSvg(H,v,opt={}){
   let band=''; if(opt.lo&&opt.hi){const idx=H.map((_,i)=>i).filter(i=>opt.lo[i]!=null&&opt.hi[i]!=null);
     if(idx.length>1) band=`<path d="M${idx.map(i=>`${X(i).toFixed(1)},${Y(opt.hi[i]).toFixed(1)}`).join('L')}L${idx.slice().reverse().map(i=>`${X(i).toFixed(1)},${Y(opt.lo[i]).toFixed(1)}`).join('L')}Z" fill="var(--ember)" fill-opacity=".13"/>`;}
   const lines=[15,25,37.5,75].filter(l=>l<max).map((l,k)=>`<line x1="${pad}" x2="${W-6}" y1="${Y(l)}" y2="${Y(l)}" stroke="var(--${PCD[k].key})" stroke-dasharray="3 3"/><text x="${pad-4}" y="${Y(l)+3}" text-anchor="end" font-size="8" fill="var(--muted)">${l}</text>`).join('');
-  let ticks=''; H.forEach((t,i)=>{if(((t+BKK)%(24*HR))===0) ticks+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Ht-18}" y2="${Ht-14}" stroke="var(--muted)"/><text x="${X(i)+2}" y="${Ht-5}" font-size="7.5" fill="var(--muted)">${esc(new Date(t).toLocaleDateString(LOC(),{weekday:'short',timeZone:'Asia/Bangkok'}))}</text>`;});
+  let ticks=''; H.forEach((t,i)=>{if(((t+BKK)%(24*HR))===0) ticks+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Ht-18}" y2="${Ht-14}" stroke="var(--muted)"/>`+(X(i)<W-40?`<text x="${X(i)+2}" y="${Ht-5}" font-size="7.5" fill="var(--muted)">${esc(new Date(t).toLocaleDateString(LOC(),{weekday:'short',timeZone:'Asia/Bangkok'}))}</text>`:'');});   // no day name for a day that starts at the right edge: it would run off the chart
   const iNow=H.findIndex(h=>h>=now);
   return `<div class="tablewrap"><svg viewBox="0 0 ${W} ${Ht}" width="100%" role="img" aria-label="${esc(opt.label||'PM2.5 trend')}">
     <rect width="${W}" height="${Ht}" fill="var(--panel)"/>${lines}${band}
@@ -6758,7 +6806,7 @@ function wxSvg(H,wx){
   // rain scale on the right edge: 0, half and full height in mm per hour (the bar scale changes with the wettest hour shown)
   const rf=v=>v<10?(Math.round(v*10)/10).toString():Math.round(v).toString();
   const rl=[prMax,prMax/2].map(v=>`<line x1="${pad}" x2="${W-padR}" y1="${Yr(v).toFixed(1)}" y2="${Yr(v).toFixed(1)}" stroke="#3a86d6" stroke-opacity=".25" stroke-dasharray="1 3"/><text x="${W-padR-1}" y="${(Yr(v)-1.5).toFixed(1)}" text-anchor="end" font-size="9" font-weight="600" fill="#3a86d6">${rf(v)} ${T('mm/h','มม./ชม.')}</text>`).join('');
-  let ticks=''; H.forEach((t,i)=>{if(((t+BKK)%(24*HR))===0) ticks+=`<line x1="${X(i)}" x2="${X(i)}" y1="${bot}" y2="${bot+4}" stroke="var(--muted)"/><text x="${X(i)+2}" y="${Ht-5}" font-size="7.5" fill="var(--muted)">${esc(new Date(t).toLocaleDateString(LOC(),{weekday:'short',timeZone:'Asia/Bangkok'}))}</text>`;});
+  let ticks=''; H.forEach((t,i)=>{if(((t+BKK)%(24*HR))===0) ticks+=`<line x1="${X(i)}" x2="${X(i)}" y1="${bot}" y2="${bot+4}" stroke="var(--muted)"/>`+(X(i)<W-40?`<text x="${X(i)+2}" y="${Ht-5}" font-size="7.5" fill="var(--muted)">${esc(new Date(t).toLocaleDateString(LOC(),{weekday:'short',timeZone:'Asia/Bangkok'}))}</text>`:'');});   // no day name for a day that starts at the right edge: it would run off the chart
   const iNow=H.findIndex(h=>h>=now);
   const k=WXSTORE.push({H,wx,W,pad,padR})-1;
   return `<div class="wxblock"><div class="wxhead">${T('Temperature and rain','อุณหภูมิและฝน')}</div><div class="tablewrap"><svg class="wxsvg" data-k="${k}" style="cursor:crosshair" viewBox="0 0 ${W} ${Ht}" width="100%" role="img" aria-label="${esc(T('Temperature and rain trend','แนวโน้มอุณหภูมิและฝน'))}">
@@ -7837,6 +7885,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
   $('hLocate').onclick=locate;
   $('hGoMap').onclick=()=>{ const q=place(); setView('map'); if(q){ areaReach(q.lat,q.lon); map.setView([q.lat,q.lon],Math.max(map.getZoom(),9)); } };
   $('hGoAsk').onclick=()=>setView('ask');
+  if($('hRetry')) $('hRetry').onclick=()=>refreshClick();
   $('hBell').onclick=async()=>{ const b=$('hBell'), q=place(); b.disabled=true;
     try{ if(pushOn()){ await pushUnsubscribe(); toast(T('Alerts turned off.','ปิดการแจ้งเตือนแล้ว')); }
       else { if(!q) throw new Error(T('Find your location or pick a place first.','หาตำแหน่งหรือเลือกสถานที่ก่อน')); await pushSubscribe(q.lat,q.lon); toast(T('Alerts on: your phone is told before PM2.5 here goes above 37.5 µg/m³.','เปิดการแจ้งเตือนแล้ว มือถือจะเตือนก่อนฝุ่นที่นี่เกิน 37.5 µg/m³'),6000); } }
@@ -7862,10 +7911,15 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     $('hPlaceName').textContent=q?q.name:T('PM2.5 where you are','ฝุ่นตรงที่คุณอยู่');
     const on_=pushOn(); $('hBellTxt').textContent=on_?T('Alerts on','เปิดแจ้งเตือนอยู่'):T('Alerts','แจ้งเตือน'); $('hBell').classList.toggle('on',on_); $('hBell').setAttribute('aria-pressed',String(on_));
     const v=q&&P.data?totalAt(q.lat,q.lon,t0):null, hero=$('hHero');
+    // what state the data is in: failed (with a retry), the time of the run shown, and a clear note when it is more than 3 h old
+    if($('hRetry')){ $('hRetry').hidden=!(LOADFAIL&&!P.data); hero.classList.toggle('h-fail',LOADFAIL&&!P.data); }
+    if($('hTime')){ const tm=$('hTime'), age=P.data?(Date.now()-P.data.generated)/HR:null; tm.hidden=age==null; tm.classList.toggle('stale',age>3);
+      if(age!=null) tm.textContent=age>3?T(`⚠ Data delayed: last update ${hm(P.data.generated)}, ${Math.floor(age)} h ago. The value is that run's forecast for this hour.`,`⚠ ข้อมูลล่าช้า: อัปเดตล่าสุด ${hm(P.data.generated)} น. (${Math.floor(age)} ชม. ก่อน) ค่านี้เป็นพยากรณ์ของชั่วโมงนี้จากรอบนั้น`)
+        :T(`Updated ${hm(P.data.generated)}`,`อัปเดต ${hm(P.data.generated)} น.`); }
     // the sky of the redesign's Home (index_modern.html, phones): the PCD band of the value shown, none without one
     { const bk=v==null?'none':pcdBand(v).key; home.dataset.band=bk; B.dataset.hband=bk; }
     if(v==null){ $('hPm').textContent='–'; $('hBadge').textContent=''; $('hBadge').hidden=true; hero.style.removeProperty('--hc');
-      $('hAdv').textContent=!P.data?T('Loading the forecast…','กำลังโหลดข้อมูลพยากรณ์…'):q?T('No PM2.5 value for this place at this hour.','ไม่มีค่า PM2.5 ที่นี่ในชั่วโมงนี้'):T('Allow your location, or pick one of your places, to see PM2.5 here, the weather and the next 3 days.','อนุญาตให้ใช้ตำแหน่ง หรือเลือกจุดของคุณ เพื่อดูค่าฝุ่น สภาพอากาศ และแนวโน้ม 3 วันข้างหน้า');
+      $('hAdv').textContent=!P.data?(LOADFAIL?T('The forecast could not be loaded. Check your internet connection and try again; if it still fails, the hourly update may be late.','โหลดข้อมูลพยากรณ์ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง หากยังไม่ได้ ข้อมูลรายชั่วโมงอาจมาช้า'):T('Loading the forecast…','กำลังโหลดข้อมูลพยากรณ์…')):q?T('No PM2.5 value for this place at this hour.','ไม่มีค่า PM2.5 ที่นี่ในชั่วโมงนี้'):T('Allow your location, or pick one of your places, to see PM2.5 here, the weather and the next 3 days.','อนุญาตให้ใช้ตำแหน่ง หรือเลือกจุดของคุณ เพื่อดูค่าฝุ่น สภาพอากาศ และแนวโน้ม 3 วันข้างหน้า');
       $('hSrc').textContent=''; }
     else { const b=pcdBand(v); $('hPm').textContent=fmtN(v); const bd=$('hBadge'); bd.hidden=false; bd.textContent=T(b.en,b.th); bd.style.background=`var(--${b.key})`; bd.style.color=bandInk(b.key);
       hero.style.setProperty('--hc',`var(--${b.key})`); $('hAdv').textContent=T(...PCD_ADV[b.key]);

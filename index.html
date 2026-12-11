@@ -6351,6 +6351,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
         :T(`Updated ${hm(P.data.generated)}`,`อัปเดต ${hm(P.data.generated)} น.`); }
     // the sky of the redesign's Home (index_modern.html, phones): the PCD band of the value shown, none without one
     { const bk=v==null?'none':pcdBand(v).key; home.dataset.band=bk; B.dataset.hband=bk; }
+    { const ic=$('hPmIc'); if(ic) ic.innerHTML=v==null?'':pmIcon(v); }   // the face of the band beside the number (owner, 12 Dec 2026)
     if(v==null){ $('hPm').textContent='–'; $('hBadge').textContent=''; $('hBadge').hidden=true; hero.style.removeProperty('--hc');
       $('hAdv').textContent=!P.data?(LOADFAIL?T('The forecast could not be loaded. Check your internet connection and try again; if it still fails, the hourly update may be late.','โหลดข้อมูลพยากรณ์ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง หากยังไม่ได้ ข้อมูลรายชั่วโมงอาจมาช้า'):T('Loading the forecast…','กำลังโหลดข้อมูลพยากรณ์…')):q?T('No PM2.5 value for this place at this hour.','ไม่มีค่า PM2.5 ที่นี่ในชั่วโมงนี้'):T('Allow your location, or pick one of your places, to see PM2.5 here, the weather and the next 3 days.','อนุญาตให้ใช้ตำแหน่ง หรือเลือกจุดของคุณ เพื่อดูค่าฝุ่น สภาพอากาศ และแนวโน้ม 3 วันข้างหน้า');
       $('hSrc').textContent=''; }

@@ -1959,7 +1959,8 @@ function banner(html,cls=''){ BANNER=typeof html==='function'?{f:html,cls}:null;
 let LOADFAIL=false;
 // the side panel's lists on a public page whose data did not load (the map shows the full message; autoCheck retries)
 const failTxt=()=>T('The forecast could not be loaded. The page will try again by itself.','โหลดข้อมูลพยากรณ์ไม่สำเร็จ หน้าเว็บจะลองใหม่เองโดยอัตโนมัติ');
-function loadFail(on){ const was=LOADFAIL; LOADFAIL=on; if(on&&!was&&!P.data){ try{ renderAll(); }catch(e){} } let el=document.getElementById('mapMsg');
+function loadFail(on){ const was=LOADFAIL; LOADFAIL=on; setTimeout(()=>window.PAPP?.renderHome?.(),0);   // the phones Home says it too
+  if(on&&!was&&!P.data){ try{ renderAll(); }catch(e){} } let el=document.getElementById('mapMsg');
   if(!on){ if(el) el.remove(); return; }
   if(!el){ el=document.createElement('div'); el.id='mapMsg'; el.className='mapmsg'; el.setAttribute('role','alert'); document.querySelector('.mapwrap').appendChild(el);
     L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }
@@ -5183,7 +5184,7 @@ function trendSvg(H,v,opt={}){
   let band=''; if(opt.lo&&opt.hi){const idx=H.map((_,i)=>i).filter(i=>opt.lo[i]!=null&&opt.hi[i]!=null);
     if(idx.length>1) band=`<path d="M${idx.map(i=>`${X(i).toFixed(1)},${Y(opt.hi[i]).toFixed(1)}`).join('L')}L${idx.slice().reverse().map(i=>`${X(i).toFixed(1)},${Y(opt.lo[i]).toFixed(1)}`).join('L')}Z" fill="var(--ember)" fill-opacity=".13"/>`;}
   const lines=[15,25,37.5,75].filter(l=>l<max).map((l,k)=>`<line x1="${pad}" x2="${W-6}" y1="${Y(l)}" y2="${Y(l)}" stroke="var(--${PCD[k].key})" stroke-dasharray="3 3"/><text x="${pad-4}" y="${Y(l)+3}" text-anchor="end" font-size="8" fill="var(--muted)">${l}</text>`).join('');
-  let ticks=''; H.forEach((t,i)=>{if(((t+BKK)%(24*HR))===0) ticks+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Ht-18}" y2="${Ht-14}" stroke="var(--muted)"/><text x="${X(i)+2}" y="${Ht-5}" font-size="7.5" fill="var(--muted)">${esc(new Date(t).toLocaleDateString(LOC(),{weekday:'short',timeZone:'Asia/Bangkok'}))}</text>`;});
+  let ticks=''; H.forEach((t,i)=>{if(((t+BKK)%(24*HR))===0) ticks+=`<line x1="${X(i)}" x2="${X(i)}" y1="${Ht-18}" y2="${Ht-14}" stroke="var(--muted)"/>`+(X(i)<W-40?`<text x="${X(i)+2}" y="${Ht-5}" font-size="7.5" fill="var(--muted)">${esc(new Date(t).toLocaleDateString(LOC(),{weekday:'short',timeZone:'Asia/Bangkok'}))}</text>`:'');});   // no day name for a day that starts at the right edge: it would run off the chart
   const iNow=H.findIndex(h=>h>=now);
   return `<div class="tablewrap"><svg viewBox="0 0 ${W} ${Ht}" width="100%" role="img" aria-label="${esc(opt.label||'PM2.5 trend')}">
     <rect width="${W}" height="${Ht}" fill="var(--panel)"/>${lines}${band}
@@ -5238,7 +5239,7 @@ function wxSvg(H,wx){
   // rain scale on the right edge: 0, half and full height in mm per hour (the bar scale changes with the wettest hour shown)
   const rf=v=>v<10?(Math.round(v*10)/10).toString():Math.round(v).toString();
   const rl=[prMax,prMax/2].map(v=>`<line x1="${pad}" x2="${W-padR}" y1="${Yr(v).toFixed(1)}" y2="${Yr(v).toFixed(1)}" stroke="#3a86d6" stroke-opacity=".25" stroke-dasharray="1 3"/><text x="${W-padR-1}" y="${(Yr(v)-1.5).toFixed(1)}" text-anchor="end" font-size="9" font-weight="600" fill="#3a86d6">${rf(v)} ${T('mm/h','มม./ชม.')}</text>`).join('');
-  let ticks=''; H.forEach((t,i)=>{if(((t+BKK)%(24*HR))===0) ticks+=`<line x1="${X(i)}" x2="${X(i)}" y1="${bot}" y2="${bot+4}" stroke="var(--muted)"/><text x="${X(i)+2}" y="${Ht-5}" font-size="7.5" fill="var(--muted)">${esc(new Date(t).toLocaleDateString(LOC(),{weekday:'short',timeZone:'Asia/Bangkok'}))}</text>`;});
+  let ticks=''; H.forEach((t,i)=>{if(((t+BKK)%(24*HR))===0) ticks+=`<line x1="${X(i)}" x2="${X(i)}" y1="${bot}" y2="${bot+4}" stroke="var(--muted)"/>`+(X(i)<W-40?`<text x="${X(i)+2}" y="${Ht-5}" font-size="7.5" fill="var(--muted)">${esc(new Date(t).toLocaleDateString(LOC(),{weekday:'short',timeZone:'Asia/Bangkok'}))}</text>`:'');});   // no day name for a day that starts at the right edge: it would run off the chart
   const iNow=H.findIndex(h=>h>=now);
   const k=WXSTORE.push({H,wx,W,pad,padR})-1;
   return `<div class="wxblock"><div class="wxhead">${T('Temperature and rain','อุณหภูมิและฝน')}</div><div class="tablewrap"><svg class="wxsvg" data-k="${k}" style="cursor:crosshair" viewBox="0 0 ${W} ${Ht}" width="100%" role="img" aria-label="${esc(T('Temperature and rain trend','แนวโน้มอุณหภูมิและฝน'))}">
@@ -6317,6 +6318,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
   $('hLocate').onclick=locate;
   $('hGoMap').onclick=()=>{ const q=place(); setView('map'); if(q){ areaReach(q.lat,q.lon); map.setView([q.lat,q.lon],Math.max(map.getZoom(),9)); } };
   $('hGoAsk').onclick=()=>setView('ask');
+  if($('hRetry')) $('hRetry').onclick=()=>refreshClick();
   $('hBell').onclick=async()=>{ const b=$('hBell'), q=place(); b.disabled=true;
     try{ if(pushOn()){ await pushUnsubscribe(); toast(T('Alerts turned off.','ปิดการแจ้งเตือนแล้ว')); }
       else { if(!q) throw new Error(T('Find your location or pick a place first.','หาตำแหน่งหรือเลือกสถานที่ก่อน')); await pushSubscribe(q.lat,q.lon); toast(T('Alerts on: your phone is told before PM2.5 here goes above 37.5 µg/m³.','เปิดการแจ้งเตือนแล้ว มือถือจะเตือนก่อนฝุ่นที่นี่เกิน 37.5 µg/m³'),6000); } }
@@ -6342,10 +6344,15 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     $('hPlaceName').textContent=q?q.name:T('PM2.5 where you are','ฝุ่นตรงที่คุณอยู่');
     const on_=pushOn(); $('hBellTxt').textContent=on_?T('Alerts on','เปิดแจ้งเตือนอยู่'):T('Alerts','แจ้งเตือน'); $('hBell').classList.toggle('on',on_); $('hBell').setAttribute('aria-pressed',String(on_));
     const v=q&&P.data?totalAt(q.lat,q.lon,t0):null, hero=$('hHero');
+    // what state the data is in: failed (with a retry), the time of the run shown, and a clear note when it is more than 3 h old
+    if($('hRetry')){ $('hRetry').hidden=!(LOADFAIL&&!P.data); hero.classList.toggle('h-fail',LOADFAIL&&!P.data); }
+    if($('hTime')){ const tm=$('hTime'), age=P.data?(Date.now()-P.data.generated)/HR:null; tm.hidden=age==null; tm.classList.toggle('stale',age>3);
+      if(age!=null) tm.textContent=age>3?T(`⚠ Data delayed: last update ${hm(P.data.generated)}, ${Math.floor(age)} h ago. The value is that run's forecast for this hour.`,`⚠ ข้อมูลล่าช้า: อัปเดตล่าสุด ${hm(P.data.generated)} น. (${Math.floor(age)} ชม. ก่อน) ค่านี้เป็นพยากรณ์ของชั่วโมงนี้จากรอบนั้น`)
+        :T(`Updated ${hm(P.data.generated)}`,`อัปเดต ${hm(P.data.generated)} น.`); }
     // the sky of the redesign's Home (index_modern.html, phones): the PCD band of the value shown, none without one
     { const bk=v==null?'none':pcdBand(v).key; home.dataset.band=bk; B.dataset.hband=bk; }
     if(v==null){ $('hPm').textContent='–'; $('hBadge').textContent=''; $('hBadge').hidden=true; hero.style.removeProperty('--hc');
-      $('hAdv').textContent=!P.data?T('Loading the forecast…','กำลังโหลดข้อมูลพยากรณ์…'):q?T('No PM2.5 value for this place at this hour.','ไม่มีค่า PM2.5 ที่นี่ในชั่วโมงนี้'):T('Allow your location, or pick one of your places, to see PM2.5 here, the weather and the next 3 days.','อนุญาตให้ใช้ตำแหน่ง หรือเลือกจุดของคุณ เพื่อดูค่าฝุ่น สภาพอากาศ และแนวโน้ม 3 วันข้างหน้า');
+      $('hAdv').textContent=!P.data?(LOADFAIL?T('The forecast could not be loaded. Check your internet connection and try again; if it still fails, the hourly update may be late.','โหลดข้อมูลพยากรณ์ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง หากยังไม่ได้ ข้อมูลรายชั่วโมงอาจมาช้า'):T('Loading the forecast…','กำลังโหลดข้อมูลพยากรณ์…')):q?T('No PM2.5 value for this place at this hour.','ไม่มีค่า PM2.5 ที่นี่ในชั่วโมงนี้'):T('Allow your location, or pick one of your places, to see PM2.5 here, the weather and the next 3 days.','อนุญาตให้ใช้ตำแหน่ง หรือเลือกจุดของคุณ เพื่อดูค่าฝุ่น สภาพอากาศ และแนวโน้ม 3 วันข้างหน้า');
       $('hSrc').textContent=''; }
     else { const b=pcdBand(v); $('hPm').textContent=fmtN(v); const bd=$('hBadge'); bd.hidden=false; bd.textContent=T(b.en,b.th); bd.style.background=`var(--${b.key})`; bd.style.color=bandInk(b.key);
       hero.style.setProperty('--hc',`var(--${b.key})`); $('hAdv').textContent=T(...PCD_ADV[b.key]);

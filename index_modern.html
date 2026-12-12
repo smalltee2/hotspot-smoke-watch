@@ -4984,7 +4984,7 @@ window.SEAHAF_widgetGrid=async()=>{ await BOOT; if(!P.data||!P.data.grid) return
   let w=180,so=90,e=-180,n=-90; for(const q of A.idx){ w=Math.min(w,q.b[0]); so=Math.min(so,q.b[1]); e=Math.max(e,q.b[2]); n=Math.max(n,q.b[3]); }
   const I0=Math.floor(so/st), J0=Math.floor(w/st), lat0=I0*st, lon0=J0*st, nlat=Math.ceil((n-lat0)/st), nlon=Math.ceil((e-lon0)/st);
   const dist=[], di=new Map(), cells=[];
-  for(let i=0;i<nlat;i++) for(let j=0;j<nlon;j++){ const lat=(I0+i+0.5)*st, lon=(J0+j+0.5)*st, d=admAt(2,lat,lon);   // = widgetCell() of any point in the cell if(!d) continue;
+  for(let i=0;i<nlat;i++) for(let j=0;j<nlon;j++){ const lat=(I0+i+0.5)*st, lon=(J0+j+0.5)*st, d=admAt(2,lat,lon); if(!d) continue;   // lat, lon = widgetCell() of any point in the cell
     if(!di.has(d.c)){ di.set(d.c,dist.length); dist.push({c:d.c,th:d.th,en:d.en,pth:d.pth,pen:d.pen}); }
     const row=[i*nlon+j,di.get(d.c)];
     const fut=[]; for(let k=1;k<=WIDGET_AHEAD+PUSH.hours;k++) fut.push(totalAt(lat,lon,tNow+k*HR));   // each later hour once, for the highest of the next PUSH.hours of every slot

@@ -49,3 +49,16 @@ test('hours ahead: the answer is the hour now, the later hours go along; a late 
   const c = at(2); assert.equal(c.v, 30); assert.equal(c.nowcast, false); assert.equal(c.max, null); assert.equal(c.band.key, 'aq3');
   assert.equal(at(5).v, 30);   // beyond the last hour kept: the last one
 });
+
+// the page's grid code (index.html), with its line comments taken out: a comment once swallowed the "no district" skip on its line
+// and the grid failed on the first cell outside Thailand (12 Dec 2026); Home's widgetCell must round like the phone script
+test('page: SEAHAF_widgetGrid skips cells outside the districts, widgetCell rounds like the phone', async () => {
+  const fs = await import('node:fs'), html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const code = html.slice(html.indexOf('window.SEAHAF_widgetGrid='), html.indexOf('// the map is locked to the chosen area')).replace(/\/\/[^\n]*/g, '');
+  assert.match(code, /d=admAt\(2,lat,lon\);\s*if\(!d\) continue;/);
+  const st = +/const WIDGET_STEP=([\d.]+)/.exec(html)[1]; assert.equal(st, STEP);
+  const wc = /const widgetCell=(x=>[^;\n]+);/.exec(html)[1], phone = fs.readFileSync(new URL('../assets/sea-haf-widget.js', import.meta.url), 'utf8');
+  assert.match(phone, /const cellCentre = x => \(Math\.floor\(x \/ CELL \+ 1e-9\) \+ 0\.5\) \* CELL;/);
+  const f = new Function('WIDGET_STEP', `return ${wc}`)(st), cellCentre = x => (Math.floor(x / st + 1e-9) + 0.5) * st;
+  for (const x of [13.7563, 100.5018, 18.7883, 98.9853, 19.1, 99.725]) assert.equal(f(x), cellCentre(x));
+});

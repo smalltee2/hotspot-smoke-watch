@@ -47,6 +47,7 @@ pre{overflow:auto;max-height:220px;font-size:.75rem;background:var(--bg);border:
 <li>เมื่อแอปขออนุญาตใช้ตำแหน่ง ให้เลือก "ขณะใช้แอปหรือวิดเจ็ต"</li>
 </ol>
 <p class="note"><b>วิดเจ็ตไม่เปลี่ยนตามตำแหน่ง?</b> ถ้าบรรทัดล่างของวิดเจ็ตขึ้น "📍 ตำแหน่งเดิม" แปลว่า iOS ไม่ให้ตำแหน่งกับวิดเจ็ต ให้ไปที่ การตั้งค่า › ความเป็นส่วนตัวและความปลอดภัย › บริการหาตำแหน่ง › Scriptable แล้วเลือก "ขณะใช้แอปหรือวิดเจ็ต" (ไม่ใช่ "ขณะใช้แอป") จากนั้นเปิดสคริปต์ SEA-HAF ในแอป Scriptable หนึ่งครั้ง และดูว่าช่อง Parameter ของวิดเจ็ตไม่ได้ใส่พิกัดไว้ iOS เป็นผู้กำหนดเวลารีเฟรชวิดเจ็ต (มักทุก 15–60 นาที) จึงอาจตามตำแหน่งใหม่ช้ากว่านั้น</p>
+<p class="note"><b>เลขไม่ตรงกับหน้าเว็บ?</b> ทั้งสองอ่านค่าของช่อง 2.5 กม. เดียวกัน จึงตรงกันเมื่อได้ตำแหน่งเดียวกันและข้อมูลรอบเดียวกัน ถ้าไม่ตรง: (1) ใช้สคริปต์ล่าสุดจากหน้านี้ (บรรทัดที่ 6 ต้องเป็น <code>CELL = 0.025</code>) (2) เปิด "ตำแหน่งที่แม่นยำ" ของ Scriptable ใน การตั้งค่า › ความเป็นส่วนตัวและความปลอดภัย › บริการหาตำแหน่ง › Scriptable ถ้าปิดอยู่ iOS ให้ตำแหน่งคร่าว ๆ ซึ่งอาจตกช่องข้างเคียง (3) ดูเวลาบรรทัดล่างของวิดเจ็ตเทียบกับเวลาอัปเดตบนหน้าเว็บ ถ้าคนละรอบ เลขจะต่างกันจนกว่าวิดเจ็ตจะรีเฟรช และ (4) ถ้าขึ้น "ตำแหน่งเดิม" วิดเจ็ตใช้ตำแหน่งที่จำไว้ ไม่ใช่ตำแหน่งตอนนี้</p>
 <p class="note">ตัวเลือก: ช่อง Parameter ของวิดเจ็ตใส่ <code>18.79,98.98</code> เพื่อดูค่าของที่ใดที่หนึ่งแทนตำแหน่งปัจจุบัน หรือใส่ <code>en</code> เพื่อแสดงภาษาอังกฤษ บนหน้าจอล็อกก็เพิ่มได้ (iOS 16 ขึ้นไป) แตะวิดเจ็ตเพื่อเปิดหน้า SEA-HAF</p></div>
 
 <h2>Android</h2>
@@ -69,6 +70,7 @@ pre{overflow:auto;max-height:220px;font-size:.75rem;background:var(--bg);border:
 <li>Allow location "While Using the App or Widgets".</li>
 </ol>
 <p class="note"><b>The widget does not follow you?</b> If its bottom line says "📍 last place", iOS gave the widget no position: in Settings › Privacy &amp; Security › Location Services › Scriptable choose "While Using the App or Widgets" (not "While Using the App"), open the SEA-HAF script once in Scriptable, and check that the widget's Parameter holds no coordinates. iOS decides when a widget refreshes (often every 15–60 min), so a new place can take that long to show.</p>
+<p class="note"><b>The number differs from the page?</b> Both read the same 2.5-km cell, so they agree for the same position and the same data run. If not: (1) use the newest script from this page (line 6 must say <code>CELL = 0.025</code>); (2) turn on "Precise Location" for Scriptable in Settings › Privacy &amp; Security › Location Services › Scriptable: without it iOS gives a rough position that can fall in the next cell; (3) compare the time on the widget's bottom line with the page's update time: a different run gives a different number until the widget refreshes; (4) "last place" means the widget used the position it remembered, not where you are now.</p>
 <p class="note">Your location is rounded to a 2.5-km cell on the phone before it is sent, and is used only to look up the value; it is not stored. Android has no widget yet: add the page to the home screen from Chrome's menu and turn on the 🔔 alerts.</p>
 </section>
 </main>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tempC, depK, soundings, withHeights, diagnose, row, HEAD } from './sounding.mjs';
+import { tempC, depK, soundings, levelsA, withHeights, diagnose, row, HEAD } from './sounding.mjs';
 
 // Chiang Mai, 11 Dec 2026, as Ogimet gives it (the 23 UTC launch and its 00 UTC report are the same sounding)
 const ANSWER = `<pre>
@@ -48,4 +48,37 @@ test('one sounding per slot, with position, levels and the morning inversion', (
   const r = row(x, null).split(',');
   assert.equal(r.length, HEAD.split(',').length);
   assert.equal(r[16], '');                                                         // no ECMWF BLH without met.json
+});
+
+// Prachuap Khiri Khan, 11 Dec 2026: part B jumps from 1001 to 666 hPa; part A has 1000, 925, 850 and 700 hPa
+const GAPPY = `<pre>
+# 48500, Prachuap Khirikhan (Thailand)
+# Latitude 11-50-06N. Longitude 099-48-37E. Altitude 4 m.
+202612110000 TTAA 61001 48500 99011 26437 00000 00107 27456 05505 92795 23457
+                  11006 85529 18850 11014 70173 10249 05006 50591 02376 00508
+                  40764 14177 34019 30976 29363 26518 25103 38764 24525 20252
+                  51359 24032 15432 66758 24025 10668 79950 06005 88106 79950
+                  24008 77999 31313 48402 82315=
+202612110000 TTBB 6100/ 48500 00011 26437 11001 27656 22666 06839 33665 06840
+                  44660 08656 55648 08457 66637 07659 77549 00358 88486 03584
+                  21212 00011 00000 31313 48402 82315=
+</pre>`;
+
+test('part A: surface and standard levels, wind groups skipped', () => {
+  const a = levelsA('61001 48500 99011 26437 00000 00107 27456 05505 92795 23457 11006 85529 18850 11014 88106 79950'.split(' '));
+  assert.deepEqual(a.map(l => l.p), [1011, 1000, 925, 850]);
+  assert.deepEqual(a[2], { p: 925, T: 23.4, Td: 16.4 });
+  // a 1000-hPa level below the ground of a high station (surface 979 hPa) is dropped; Id 7: no wind groups above 700 hPa
+  const b = levelsA('61007 48327 99979 19857 00000 00/// ///// ///// 92490 20256 21004 50587 05175 40763 14177'.split(' '));
+  assert.deepEqual(b.map(l => l.p), [979, 925, 500, 400]);
+});
+
+test('part A fills only the wide gaps of part B', () => {
+  const [x] = soundings(GAPPY);
+  const ps = x.lv.map(l => l.p);
+  assert.ok([1000, 925, 850, 700].every(p => ps.includes(p)));                       // inside the 1001 -> 666 hPa gap
+  assert.ok(!ps.includes(500));                                                     // 549 -> 486 hPa is no gap: not added
+  assert.deepEqual(ps, ps.slice().sort((a, b) => b - a));
+  const d = diagnose(withHeights(x.lv)); assert.equal(d.inv_top, 88);
+  assert.equal(soundings(ANSWER)[0].lv.length, 16);                                  // no part A: as before
 });

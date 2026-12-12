@@ -167,6 +167,9 @@ See `README.md` for the method and data sources.
   Nothing is published and no correction uses them. After about 2 weeks of mapx logs, compare with map-*.csv at the reference monitors
   (RMSE, high hours caught, false-alarm share); using them goes to the owner. Sources that do not allow API access (DustBoy, AirBKK,
   Clarity, CNEMC, ...) are not fetched from the map service; DustBoy needs its own key.
+- Sensors left out by hand (`CFG.excludeStations`, owner 12 Dec 2026): `scripts/exclsensors.mjs` logs their raw hourly OpenAQ values beside the
+  reference monitors within 30 km (`excl-*.csv`, CAMS run) and reports the last 14 days once a day in the run log. Logging only;
+  putting a sensor back is the owner's call.
 - Observed visibility and fog (owner, 11 Dec 2026): `scripts/synop.mjs` reads the 3-hourly SYNOP reports of the weather stations (WMO block 48)
   from Ogimet (one request an hour, no key; positions in `data/static/synop-stations.json`), writes `data/visibility.json` (published; the home
   view and the point sheet show the nearest station within 50 km with its name (Thai names of the Thai stations in the station file), distance and time; the weather card of the point sheet says fog when a station within 30 km reported fog in the last 3 h) and logs `synop-*.csv` on the history branch. These are

@@ -53,7 +53,7 @@ pre{overflow:auto;max-height:220px;font-size:.75rem;background:var(--bg);border:
 <p>ยังไม่มีวิดเจ็ตสำหรับ Android ตอนนี้เพิ่มหน้า SEA-HAF ไว้บนหน้าจอโฮมได้ (Chrome › เมนู ⋮ › เพิ่มลงในหน้าจอหลัก) และเปิดการแจ้งเตือนฝุ่นจากปุ่ม 🔔 บนหน้าแรก</p>
 
 <h2>ความเป็นส่วนตัว</h2>
-<p class="note">ตำแหน่งของคุณถูกปัดเป็นช่องขนาดประมาณ 5 กม. บนเครื่องก่อนส่ง และระบบใช้เพื่อหาค่าเท่านั้น ไม่บันทึกไว้ สคริปต์อ่านอย่างเดียว ไม่ส่งข้อมูลอื่นออกจากเครื่อง ดูโค้ดทั้งหมดได้ด้านล่าง</p>
+<p class="note">ตำแหน่งของคุณถูกปัดเป็นช่องขนาดประมาณ 2.5 กม. บนเครื่องก่อนส่ง และระบบใช้เพื่อหาค่าเท่านั้น ไม่บันทึกไว้ สคริปต์อ่านอย่างเดียว ไม่ส่งข้อมูลอื่นออกจากเครื่อง ดูโค้ดทั้งหมดได้ด้านล่าง</p>
 <details><summary>ดูสคริปต์</summary><pre id="code">กำลังโหลด…</pre><p class="note"><a href="assets/sea-haf-widget.js" download>ดาวน์โหลดไฟล์ sea-haf-widget.js</a></p></details>
 
 <hr style="border:0;border-top:1px solid var(--line);margin:28px 0">
@@ -69,7 +69,7 @@ pre{overflow:auto;max-height:220px;font-size:.75rem;background:var(--bg);border:
 <li>Allow location "While Using the App or Widgets".</li>
 </ol>
 <p class="note"><b>The widget does not follow you?</b> If its bottom line says "📍 last place", iOS gave the widget no position: in Settings › Privacy &amp; Security › Location Services › Scriptable choose "While Using the App or Widgets" (not "While Using the App"), open the SEA-HAF script once in Scriptable, and check that the widget's Parameter holds no coordinates. iOS decides when a widget refreshes (often every 15–60 min), so a new place can take that long to show.</p>
-<p class="note">Your location is rounded to a 5-km cell on the phone before it is sent, and is used only to look up the value; it is not stored. Android has no widget yet: add the page to the home screen from Chrome's menu and turn on the 🔔 alerts.</p>
+<p class="note">Your location is rounded to a 2.5-km cell on the phone before it is sent, and is used only to look up the value; it is not stored. Android has no widget yet: add the page to the home screen from Chrome's menu and turn on the 🔔 alerts.</p>
 </section>
 </main>
 <script>

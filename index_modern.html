@@ -4974,7 +4974,7 @@ function heroVals(lat,lon,t0){ const ser=Array.from({length:24},(_,k)=>totalAt(l
 // Values ×10 as integers, -1 = no value; d = index into dist (-1 = outside the Thai districts, no cell kept).
 // WIDGET_AHEAD: the same five numbers for the next hours too, as the page would show them at that hour with this run's data, so the
 // widget shows the current hour's value when the next run or the phone's next fetch is late (owner, 12 Dec 2026: widget behind the page)
-const WIDGET_STEP=0.05, WIDGET_AHEAD=3;
+const WIDGET_STEP=0.025, WIDGET_AHEAD=3;   // the map's own 0.025° grid (owner, 12 Dec 2026: 0.05° put the widget up to 3 µg/m³ and a district away from the page in Bangkok)
 window.SEAHAF_widgetGrid=async()=>{ await BOOT; if(!P.data||!P.data.grid) return null; const A=await loadAdm(2); if(!A) return null;
   const tNow=Math.floor(Date.now()/HR)*HR, st=WIDGET_STEP, q10=v=>v==null?-1:Math.round(v*10);
   let w=180,so=90,e=-180,n=-90; for(const q of A.idx){ w=Math.min(w,q.b[0]); so=Math.min(so,q.b[1]); e=Math.max(e,q.b[2]); n=Math.max(n,q.b[3]); }
@@ -4983,7 +4983,8 @@ window.SEAHAF_widgetGrid=async()=>{ await BOOT; if(!P.data||!P.data.grid) return
   for(let i=0;i<nlat;i++) for(let j=0;j<nlon;j++){ const lat=lat0+(i+0.5)*st, lon=lon0+(j+0.5)*st, d=admAt(2,lat,lon); if(!d) continue;
     if(!di.has(d.c)){ di.set(d.c,dist.length); dist.push({c:d.c,th:d.th,en:d.en,pth:d.pth,pen:d.pen}); }
     const row=[i*nlon+j,di.get(d.c)];
-    for(let a=0;a<=WIDGET_AHEAD;a++){ const t=tNow+a*HR, h=heroVals(lat,lon,t); let mx=null; for(let k=1;k<=PUSH.hours;k++){ const x=totalAt(lat,lon,t+k*HR); if(x!=null&&(mx==null||x>mx)) mx=x; }
+    const fut=[]; for(let k=1;k<=WIDGET_AHEAD+PUSH.hours;k++) fut.push(totalAt(lat,lon,tNow+k*HR));   // each later hour once, for the highest of the next PUSH.hours of every slot
+    for(let a=0;a<=WIDGET_AHEAD;a++){ const t=tNow+a*HR, h=heroVals(lat,lon,t); let mx=null; for(let k=a;k<a+PUSH.hours;k++){ const x=fut[k]; if(x!=null&&(mx==null||x>mx)) mx=x; }
       row.push(q10(h.v),h.vNC!=null?1:0,q10(h.v1),q10(h.v24),q10(mx)); }
     cells.push(row); }
   return {t:tNow,generated:P.data.generated,step:st,lat0:+lat0.toFixed(4),lon0:+lon0.toFixed(4),nlat,nlon,hours:PUSH.hours,ahead:WIDGET_AHEAD,

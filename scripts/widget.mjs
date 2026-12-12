@@ -1,6 +1,6 @@
 // The phone home-screen widget's data (owner, 12 Dec 2026). Once an hour, after the site is built and before it is deployed:
 //   node scripts/widget.mjs _site
-// opens the built page in headless Chrome (the same way as scripts/push.mjs) and asks it for the Home number at every 0.05° cell of
+// opens the built page in headless Chrome (the same way as scripts/push.mjs) and asks it for the Home number at every 0.025° cell of
 // the Thai districts (window.SEAHAF_widgetGrid: the NowCast of the last 12 hourly map values, else the 1-h value, the 24-h mean and
 // the highest hour of the next 6 h), so the widget says what the page says, without a second copy of the map's corrections. Writes
 // _site/data/widget/<ti>_<tj>.json (1° tiles, cloudflare/pages/functions/_widget.js), read by /api/now. Never fails the run.
@@ -11,7 +11,7 @@ import { toTiles } from '../cloudflare/pages/functions/_widget.js';
 
 async function main() {
   const site = process.argv.slice(2).find(a => !a.startsWith('--')) || '_site', t0 = Date.now();
-  const g = await pageEval(site, 'SEAHAF_widgetGrid', [], { timeoutMs: 200e3 });
+  const g = await pageEval(site, 'SEAHAF_widgetGrid', [], { timeoutMs: 300e3 });
   if (!g?.cells?.length) throw new Error('the page gave no grid');
   const tiles = toTiles(g), dir = path.join(site, 'data', 'widget');
   await fs.rm(dir, { recursive: true, force: true }); await fs.mkdir(dir, { recursive: true });

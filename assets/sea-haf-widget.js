@@ -2,8 +2,8 @@
 // PM2.5 where you are, as the SEA-HAF page shows it: the NowCast of the last 12 hours (US EPA) on the Thai PCD bands,
 // with the 24-h mean and the highest hour of the next 6 h. Thailand only. Updated by the site once an hour.
 // Widget parameter (optional): "en" for English; "lat,lon" for a fixed place instead of your location (e.g. "18.79,98.98");
-// both: "18.79,98.98,en". Your location is rounded to a 5-km cell on the phone before it is sent, and is not stored.
-const API = 'https://sea-haf.pages.dev/api/now', SITE = 'https://sea-haf.pages.dev/', CELL = 0.05, INK = Color.white();
+// both: "18.79,98.98,en". Your location is rounded to a 2.5-km cell on the phone before it is sent, and is not stored.
+const API = 'https://sea-haf.pages.dev/api/now', SITE = 'https://sea-haf.pages.dev/', CELL = 0.025, INK = Color.white();
 // the background: the sky gradient of the page's phone Home view for the band (index_modern.html --sky1 to --sky2; dark mode a deeper
 // one), white text on it at 4.9:1 or more everywhere, no transparency, so it stays readable
 const SKY = { none: ['#1e3a5f', '#334155', '#0f172a'], aq1: ['#0369a1', '#0277b6', '#0c4a6e'], aq2: ['#047857', '#0f766e', '#064e3b'],

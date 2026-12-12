@@ -155,7 +155,8 @@ See `README.md` for the method and data sources.
   Chrome for the Home number at every 0.025° cell of the Thai districts (`window.SEAHAF_widgetGrid`, using `heroVals`, the one copy the
   Home view uses too; this hour and the next 3) and writes `_site/data/widget/` tiles; `/api/now` (`functions/api/now.js`, `_widget.js`) answers with one cell;
   the iPhone widget is a Scriptable script (`assets/sea-haf-widget.js`, steps on `widget.html`). Don't compute the widget's value
-  anywhere but the page; the location is rounded to the cell on the phone and not stored.
+  anywhere but the page; the location is rounded to the cell on the phone and not stored. The Home view reads its PM2.5 (number, strip,
+  chart, day cards) and the district of "my location" at the same cell centre (`widgetCell`), so Home and the widget show the same number.
 - Feedback form and announcements (owner, 9 Dec 2026): `cloudflare/pages/functions/api/contact.js` stores a viewer's message in D1
   (table `contact`) and e-mails it to the owner through Resend (Pages secrets `RESEND_API_KEY`, `FEEDBACK_TO`, set by
   `cloudflare-setup.yml` from the GitHub secrets of the same names); the owner's address stays out of the page and the repository.

@@ -4975,12 +4975,16 @@ function heroVals(lat,lon,t0){ const ser=Array.from({length:24},(_,k)=>totalAt(l
 // WIDGET_AHEAD: the same five numbers for the next hours too, as the page would show them at that hour with this run's data, so the
 // widget shows the current hour's value when the next run or the phone's next fetch is late (owner, 12 Dec 2026: widget behind the page)
 const WIDGET_STEP=0.025, WIDGET_AHEAD=3;   // the map's own 0.025° grid (owner, 12 Dec 2026: 0.05° put the widget up to 3 µg/m³ and a district away from the page in Bangkok)
+// the centre of the WIDGET_STEP cell of a place: the Home view reads its number, strip, chart and district there, as the widget does
+// (owner, 12 Dec 2026: the widget and the page must show exactly the same number; at the exact position they differed by up to
+// 1.5 µg/m³ near a monitor). The same arithmetic as the grid below and the phone script (cellCentre), so the floats are identical.
+const widgetCell=x=>(Math.floor(x/WIDGET_STEP+1e-9)+0.5)*WIDGET_STEP;
 window.SEAHAF_widgetGrid=async()=>{ await BOOT; if(!P.data||!P.data.grid) return null; const A=await loadAdm(2); if(!A) return null;
   const tNow=Math.floor(Date.now()/HR)*HR, st=WIDGET_STEP, q10=v=>v==null?-1:Math.round(v*10);
   let w=180,so=90,e=-180,n=-90; for(const q of A.idx){ w=Math.min(w,q.b[0]); so=Math.min(so,q.b[1]); e=Math.max(e,q.b[2]); n=Math.max(n,q.b[3]); }
-  const lat0=Math.floor(so/st)*st, lon0=Math.floor(w/st)*st, nlat=Math.ceil((n-lat0)/st), nlon=Math.ceil((e-lon0)/st);
+  const I0=Math.floor(so/st), J0=Math.floor(w/st), lat0=I0*st, lon0=J0*st, nlat=Math.ceil((n-lat0)/st), nlon=Math.ceil((e-lon0)/st);
   const dist=[], di=new Map(), cells=[];
-  for(let i=0;i<nlat;i++) for(let j=0;j<nlon;j++){ const lat=lat0+(i+0.5)*st, lon=lon0+(j+0.5)*st, d=admAt(2,lat,lon); if(!d) continue;
+  for(let i=0;i<nlat;i++) for(let j=0;j<nlon;j++){ const lat=(I0+i+0.5)*st, lon=(J0+j+0.5)*st, d=admAt(2,lat,lon);   // = widgetCell() of any point in the cell if(!d) continue;
     if(!di.has(d.c)){ di.set(d.c,dist.length); dist.push({c:d.c,th:d.th,en:d.en,pth:d.pth,pen:d.pen}); }
     const row=[i*nlon+j,di.get(d.c)];
     const fut=[]; for(let k=1;k<=WIDGET_AHEAD+PUSH.hours;k++) fut.push(totalAt(lat,lon,tNow+k*HR));   // each later hour once, for the highest of the next PUSH.hours of every slot
@@ -7946,6 +7950,10 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
       <path d="${area}" fill="url(#hcG)"/><path class="hc-l" d="${line}"/><circle class="hc-now" cx="${x(pts[0][0]).toFixed(1)}" cy="${y(pts[0][1]).toFixed(1)}" r="4"/></svg>`;
     return {svg,pts}; }
   function renderHome(){ if(!on()||H.view!=='home') return; renderPlaces(); const q=place(), t0=hourNow();
+    // the PM2.5 of Home (the number, the strip, the chart and the day cards) and the district of "my location" are read at the centre
+    // of the place's widget cell (widgetCell), so Home and the home-screen widget agree exactly (owner, 12 Dec 2026); the weather, the
+    // heat index, visibility and the distance to the monitor stay at the place itself
+    const qc=q&&{...q,lat:widgetCell(q.lat),lon:widgetCell(q.lon)}; if(q&&q.kind==='here') q.name=placeLine(qc.lat,qc.lon)||q.name;
     $('hLocate').hidden=!!q; $('hBell').hidden=!q;
     $('hKind').textContent=q?(q.kind==='here'?'📍 '+T('My location','ตำแหน่งของฉัน'):'★ '+T('My place','จุดของฉัน'))+` · ${q.lat.toFixed(2)}°N ${q.lon.toFixed(2)}°E`:'';
     $('hPlaceName').textContent=q?q.name:T('PM2.5 where you are','ฝุ่นตรงที่คุณอยู่');
@@ -7954,7 +7962,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     // 12 h (US EPA AirNow's real-time PM2.5, made to be read on the 24-h bands; nowcast() as at the monitors), on the Thai PCD bands;
     // the 1-h value and the 24-h mean (as Air4Thai's headline) beside it. Without a NowCast (fewer than 2 of the last 3 hours) the 1-h
     // value. The hourly strip and the day cards stay 1-h values (trend); the warnings and the phone alerts are not changed.
-    const {v,vNC,v1,v24}=q&&P.data?heroVals(q.lat,q.lon,t0):{v:null,vNC:null,v1:null,v24:null}, hero=$('hHero');
+    const {v,vNC,v1,v24}=q&&P.data?heroVals(qc.lat,qc.lon,t0):{v:null,vNC:null,v1:null,v24:null}, hero=$('hHero');
     // what the number is, small under its unit (owner, 12 Dec 2026: beside the number, not in the way); the 1-h value and the 24-h mean below
     if($('hPmMeth')) $('hPmMeth').textContent=v==null?'':vNC!=null?T('NowCast 12 h','NowCast 12 ชม.'):T('1-h value','ค่า 1 ชม.');
     if($('hPmSub')){ const sb=$('hPmSub'), bits=[]; if(v!=null){
@@ -7993,7 +8001,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
         $('hWxSrc').textContent=T(`Visibility: observed at the weather station ${visName(n.s)}, ${n.d.toFixed(0)} km away, at ${hm(n.s.t)}`,`ทัศนวิสัย: ตรวจวัดที่สถานีอุตุนิยมวิทยา${visName(n.s)} ห่าง ${n.d.toFixed(0)} กม. เวลา ${hm(n.s.t)} น.`)+(k?' · '+T(...k):''); } }
     // next 72 h and the highest hour of each Thai day
     if(!q||!P.data){ $('hChart').innerHTML=''; $('hDays').innerHTML=''; if($('hHours')) $('hHours').hidden=true; return; }
-    const c=chart(q,t0); $('hChart').innerHTML=c.svg;
+    const c=chart(qc,t0); $('hChart').innerHTML=c.svg;
     // the next 24 h every 3 h (the redesign's Home): the same hourly values as the chart, a dot on 0 – max(75, highest) in its PCD band's colour
     // whole µg/m³, but never rounded across a band edge (37.5 stays yellow, 75 orange)
     const hourTxt=v=>{ const r=Math.round(v); return v<=37.5&&r>37.5?'37.5':v<=75&&r>75?'75':String(r); };

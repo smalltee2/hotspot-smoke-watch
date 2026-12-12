@@ -3,8 +3,16 @@
 // with the 24-h mean and the highest hour of the next 6 h. Thailand only. Updated by the site once an hour.
 // Widget parameter (optional): "en" for English; "lat,lon" for a fixed place instead of your location (e.g. "18.79,98.98");
 // both: "18.79,98.98,en". Your location is rounded to a 5-km cell on the phone before it is sent, and is not stored.
-// dark text on the band colours (6.1:1 or more), no transparency, so it stays readable
-const API = 'https://sea-haf.pages.dev/api/now', SITE = 'https://sea-haf.pages.dev/', CELL = 0.05, INK = new Color('#0b1220');
+const API = 'https://sea-haf.pages.dev/api/now', SITE = 'https://sea-haf.pages.dev/', CELL = 0.05, INK = Color.white();
+// the background: the sky gradient of the page's phone Home view for the band (index_modern.html --sky1 to --sky2; dark mode a deeper
+// one), white text on it at 4.9:1 or more everywhere, no transparency, so it stays readable
+const SKY = { none: ['#1e3a5f', '#334155', '#0f172a'], aq1: ['#0369a1', '#0277b6', '#0c4a6e'], aq2: ['#047857', '#0f766e', '#064e3b'],
+  aq3: ['#92400e', '#b45309', '#78350f'], aq4: ['#9a3412', '#c2410c', '#7c2d12'], aq5: ['#7f1d1d', '#b91c1c', '#450a0a'] };
+function sky(key) {
+  const [a, b, c] = SKY[key] || SKY.none, g = new LinearGradient();
+  g.colors = [Color.dynamic(new Color(a), new Color(c)), Color.dynamic(new Color(b), new Color(a))]; g.locations = [0, 1];
+  g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1); return g;
+}
 const par = String(args.widgetParameter || '').split(',').map(s => s.trim()).filter(Boolean);
 const EN = par.includes('en'), nums = par.map(Number).filter(Number.isFinite), T = (en, th) => EN ? en : th;
 const fm = FileManager.local(), cache = fm.joinPath(fm.documentsDirectory(), 'sea-haf-widget.json');
@@ -65,7 +73,7 @@ function build(res) {
     if (fam === 'accessoryRectangular') { const c = w.addText(EN ? d.band.en : d.band.th); c.font = Font.systemFont(11); c.centerAlignText(); }
     return w;
   }
-  w.backgroundColor = d ? new Color(d.band.color) : new Color('#e9ecef'); w.setPadding(12, 12, 10, 12);
+  w.backgroundGradient = sky(d ? d.band.key : 'none'); w.setPadding(12, 12, 10, 12);
   const txt = (s, font) => { const t = w.addText(s); t.font = font; t.textColor = INK; t.lineLimit = 1; t.minimumScaleFactor = 0.6; return t; };
   if (!d) { txt('SEA-HAF PM2.5', Font.semiboldSystemFont(12)); w.addSpacer(6); txt(res.err, Font.systemFont(13)); return w; }
   const name = d.place ? (EN ? `${d.place.en}, ${d.place.pen}` : `${/^TH10/.test(d.place.c) ? 'เขต' : 'อ.'}${d.place.th} ${d.place.pth === 'กรุงเทพมหานคร' ? '' : 'จ.' + d.place.pth}`.trim()) : '';

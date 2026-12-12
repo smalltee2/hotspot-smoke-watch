@@ -1,0 +1,4 @@
+time_utc,station_id,name,lat,lon,value,n_ref,ref_median,ref_nearest_km,ref_nearest_value,reason
+2026-12-12T10:00Z,1236013,Soemngamwitthayakhom School 2; Some-Ngam; Lampang,18.279805533636747,99.48051196520771,,2,28,2.7,29,AirGradient; Some-Ngam; Lampang: daily median 105-143 ug/m3 since 30 Nov (52-64 on 14-18 Nov) against 19-24 at the 4 reference monitors within 40 km; peaks 599 and 893
+2026-12-12T10:00Z,3510962,Viengthong - Bolikhamxai,18.512354,104.442835,0,0,,84.3,7,AirGradient; Viengthong; Bolikhamxai (Laos): daily median 0-2 ug/m3 every day 25 Nov - 8 Dec; dry season; Kalman bias -1.9 (forecast 0.2-0.7)
+2026-12-12T10:00Z,6301503,Baan Doi Chang Health Promoting Hospital - MORU Network,19.81932760680476,99.55978054677793,14.4,1,29,29.3,29,AirGradient; Ban Doi Chang; Chiang Rai: daily median 0.3-1.1 ug/m3 on 6-8 Dec (2-4 on 2-3 Dec) against 15-23 at the reference monitor within 40 km

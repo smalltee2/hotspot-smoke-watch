@@ -73,7 +73,11 @@ function face(key, color) {
 
 function build(res) {
   const w = new ListWidget(), fam = config.widgetFamily || 'small', d = res.d;
-  w.url = SITE; w.refreshAfterDate = new Date(Date.now() + 15 * 60e3);   // a wish: iOS decides when the widget runs again
+  // when to run again (a wish: iOS decides, and gives a widget only some dozens of runs a day): every 15 min for a new place, but aimed
+  // at the moment the site's next hourly data is out (about 72 min after this data's time: runs of 16-22 UTC 12 Dec 2026 were on the
+  // site 8-23 min after the hour's start), and every 5 min while that data is overdue, so the widget is behind the page for less time
+  const now = Date.now(), due = d && d.generated ? d.generated + 72 * 60e3 : 0;
+  w.url = SITE; w.refreshAfterDate = new Date(due && due <= now ? now + 5 * 60e3 : due && due - now < 15 * 60e3 ? due : now + 15 * 60e3);
   if (fam.startsWith('accessory')) {   // lock screen: plain text, the system colours it
     if (!d) { w.addText('PM2.5 –'); return w; }
     if (fam === 'accessoryInline') { w.addText(`PM2.5 ${one(d.v)} · ${EN ? d.band.en : d.band.th}`); return w; }

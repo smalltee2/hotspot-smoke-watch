@@ -327,7 +327,7 @@ jobs:
           # the service worker of the PM2.5 alerts (shows the Web Push notifications; caches nothing), at the site root for its scope
           cp sw.js _site/sw.js
           # logo, browser icon, and the phone home-screen icons with their manifest (assets/README.md)
-          mkdir -p _site/assets && cp assets/*.svg assets/*.png assets/site.webmanifest _site/assets/
+          mkdir -p _site/assets && cp assets/*.svg assets/*.png assets/site.webmanifest assets/sea-haf-widget.js _site/assets/ && cp widget.html _site/widget.html
           # Ask SEA-HAF: the learned question classifier and the feedback form settings (chat/, read by the page)
           mkdir -p _site/chat && cp chat/model.json chat/config.json _site/chat/
           # the user guide (guide.html, linked from the ? button and the About tab) with its pictures and the PDF edition
@@ -365,6 +365,16 @@ jobs:
           [ -d data/static/prclim ] && cp -r data/static/prclim _site/data/static/ || true
           [ -d data/pm-days ] && cp -r data/pm-days _site/data/ || true   # the save-image calendar's day maps (scripts/pmmean.mjs)
           ls -la _site _site/data
+
+      # The phone home-screen widget's data (scripts/widget.mjs, owner 12 Dec 2026): the built page in headless Chrome gives the Home
+      # number at every 0.05° cell of the Thai districts; written to _site/data/widget/*.json before the deploy, read by /api/now.
+      # Never stops the run (without the files /api/now answers 503 and the widget keeps showing its last answer, marked offline).
+      - name: Widget data
+        id: widget
+        if: always() && steps.build.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 4
+        run: node scripts/widget.mjs _site
 
       # The site on Cloudflare Pages (https://sea-haf.pages.dev): direct upload with wrangler of _site, plus the Pages
       # Functions in cloudflare/pages/functions (chat feedback, push subscriptions). Skipped until the

@@ -194,7 +194,10 @@ async function fetchLiveA4T(cells, now = Date.now()) {
   return out;
 }
 
-export async function pageValues(siteOrUrl, cells, { timeoutMs = 180e3 } = {}) {
+export const pageValues = (siteOrUrl, cells, opts) => pageEval(siteOrUrl, 'SEAHAF_pushCheck', [cells], opts);
+/** call window[fn](...args) on the page (the built site served on localhost, or a URL) in headless Chrome, once it is there;
+ *  also used by scripts/widget.mjs (window.SEAHAF_widgetGrid) */
+export async function pageEval(siteOrUrl, fn, args = [], { timeoutMs = 180e3 } = {}) {
   const bin = await chromeBin(); if (!bin) throw new Error('no Chrome found');
   const isUrl = /^https?:\/\//i.test(siteOrUrl);
   const srv = isUrl ? null : await serve(siteOrUrl);
@@ -213,8 +216,8 @@ export async function pageValues(siteOrUrl, cells, { timeoutMs = 180e3 } = {}) {
     const evalJS = async (expression, ms) => { let tm; const d = await Promise.race([call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }),
       new Promise(ok => { tm = setTimeout(() => ok({ timeout: true }), ms); })]).finally(() => clearTimeout(tm));
       if (d.timeout) throw new Error('the page did not answer in time'); if (d.result?.exceptionDetails) throw new Error('page: ' + (d.result.exceptionDetails.exception?.description || d.result.exceptionDetails.text)); return d.result?.result?.value; };
-    while ((await evalJS('typeof window.SEAHAF_pushCheck', 5e3).catch(() => 'undefined')) !== 'function') { if (Date.now() - t0 > 60e3) throw new Error('the page did not load'); await sleep(500); }
-    const v = await evalJS(`window.SEAHAF_pushCheck(${JSON.stringify(cells)})`, Math.max(10e3, timeoutMs - (Date.now() - t0)));
+    while ((await evalJS(`typeof window.${fn}`, 5e3).catch(() => 'undefined')) !== 'function') { if (Date.now() - t0 > 60e3) throw new Error('the page did not load'); await sleep(500); }
+    const v = await evalJS(`window.${fn}(${args.map(a => JSON.stringify(a)).join(',')})`, Math.max(10e3, timeoutMs - (Date.now() - t0)));
     ws.close(); return v;
   } finally { ch.kill('SIGKILL'); if (srv) srv.close(); await fs.rm(prof, { recursive: true, force: true }).catch(() => {}); }
 }

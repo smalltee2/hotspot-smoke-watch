@@ -1951,6 +1951,7 @@ header.hdr-tighter .brand h1{display:none}
   .hd i{font-style:normal;font-size:var(--fs-xs);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .h-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .h-act{display:flex;align-items:center;gap:9px;padding:10px;border-radius:16px;border:1px solid var(--line);background:var(--panel);color:var(--fg);text-align:left;cursor:pointer;min-width:0}
+  .h-act-wide{grid-column:1/-1;text-decoration:none}
   .h-act>span:last-child{display:flex;flex-direction:column;min-width:0}
   .h-act b{font:700 var(--fs-sm)/1.25 var(--font-body)}
   .h-act small{font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2259,6 +2260,7 @@ header.hdr-tighter .brand h1{display:none}
       <div class="h-acts">
         <button type="button" class="h-act" id="hGoMap"><span class="h-ai" aria-hidden="true">🗺️</span><span><b data-th="เปิดแผนที่ฝุ่น">Open the PM2.5 map</b><small data-th="ฝุ่น ลม ไฟ ทั้งประเทศ">Dust, wind and fires</small></span></button>
         <button type="button" class="h-act" id="hGoAsk"><span class="h-ai" aria-hidden="true">💬</span><span><b data-th="ถาม SEA-HAF">Ask SEA-HAF</b><small data-th="พรุ่งนี้ต้องใส่หน้ากากไหม">Mask tomorrow?</small></span></button>
+        <a class="h-act h-act-wide" id="hGoWidget" href="widget.html"><span class="h-ai" aria-hidden="true">📱</span><span><b data-th="วิดเจ็ตบนหน้าจอโฮม (iPhone)">Home-screen widget (iPhone)</b><small data-th="ดูค่าฝุ่นได้โดยไม่ต้องเปิดเว็บ">PM2.5 without opening the page</small></span></a>
       </div>
     </section>
 
@@ -4960,6 +4962,28 @@ function pushFollow(lat,lon){ if(!pushOn()) return; const [la,lo]=pushCell(lat,l
 window.SEAHAF_pushCheck=async(cells)=>{ await BOOT; if(!P.data||!P.data.grid) return null; const tNow=Math.floor(Date.now()/HR)*HR, r1=v=>v==null?null:Math.round(v*10)/10;
   return cells.map(([lat,lon])=>{ let mx=null,tMx=null; for(let h=1;h<=PUSH.hours;h++){ const t=tNow+h*HR, v=totalAt(lat,lon,t); if(v!=null&&(mx==null||v>mx)){mx=v;tMx=t;} }
     return {now:r1(totalAt(lat,lon,tNow)),tNow,max:r1(mx),t:tMx}; }); };   // now: this hour; max, t: the highest of the next PUSH.hours hours
+// the number of the Home view at a place (owner, 12 Dec 2026): the NowCast of the last 12 hourly map values (US EPA), else the 1-h
+// value when fewer than 2 of the newest 3 hours have a value; with the 1-h value and the 24-h mean (at least 18 of 24 hours) beside
+// it. One copy, used by the Home view and by the home-screen widget's grid (SEAHAF_widgetGrid), so the widget says what the page says.
+function heroVals(lat,lon,t0){ const ser=Array.from({length:24},(_,k)=>totalAt(lat,lon,t0-k*HR)), v1=ser[0], vNC=nowcast(ser);
+  const ok24=ser.filter(x=>x!=null), v24=ok24.length>=18?ok24.reduce((a,b)=>a+b,0)/ok24.length:null;
+  return {v:vNC!=null?vNC:v1,vNC,v1,v24}; }
+// for scripts/widget.mjs (headless Chrome on the built site, once an hour; owner, 12 Dec 2026): the Home number at the centre of every
+// WIDGET_STEP cell (0.05°, about 5 km, the cell of the phone alerts) inside a Thai district, with the highest 1-h value of the next
+// PUSH.hours hours and the district. The phone widget (/api/now, assets/sea-haf-widget.js) reads the cell of the viewer's location.
+// Values ×10 as integers, -1 = no value; d = index into dist (-1 = outside the Thai districts, no cell kept).
+const WIDGET_STEP=0.05;
+window.SEAHAF_widgetGrid=async()=>{ await BOOT; if(!P.data||!P.data.grid) return null; const A=await loadAdm(2); if(!A) return null;
+  const tNow=Math.floor(Date.now()/HR)*HR, st=WIDGET_STEP, q10=v=>v==null?-1:Math.round(v*10);
+  let w=180,so=90,e=-180,n=-90; for(const q of A.idx){ w=Math.min(w,q.b[0]); so=Math.min(so,q.b[1]); e=Math.max(e,q.b[2]); n=Math.max(n,q.b[3]); }
+  const lat0=Math.floor(so/st)*st, lon0=Math.floor(w/st)*st, nlat=Math.ceil((n-lat0)/st), nlon=Math.ceil((e-lon0)/st);
+  const dist=[], di=new Map(), cells=[];
+  for(let i=0;i<nlat;i++) for(let j=0;j<nlon;j++){ const lat=lat0+(i+0.5)*st, lon=lon0+(j+0.5)*st, d=admAt(2,lat,lon); if(!d) continue;
+    if(!di.has(d.c)){ di.set(d.c,dist.length); dist.push({c:d.c,th:d.th,en:d.en,pth:d.pth,pen:d.pen}); }
+    const h=heroVals(lat,lon,tNow); let mx=null; for(let k=1;k<=PUSH.hours;k++){ const x=totalAt(lat,lon,tNow+k*HR); if(x!=null&&(mx==null||x>mx)) mx=x; }
+    cells.push([i*nlon+j,di.get(d.c),q10(h.v),h.vNC!=null?1:0,q10(h.v1),q10(h.v24),q10(mx)]); }
+  return {t:tNow,generated:P.data.generated,step:st,lat0:+lat0.toFixed(4),lon0:+lon0.toFixed(4),nlat,nlon,hours:PUSH.hours,
+    cols:['cell','dist','v','nowcast','v1','v24','max'],dist,cells}; };
 // the map is locked to the chosen area, so a place outside it could not be shown (owner, 27 Nov 2026: the locate button left the
 // map where it was). Going to a place outside the area widens the area first: to Thailand when the place is in Thailand, else
 // to the whole map; a toast says so. Returns false when the place is outside the page's map altogether.
@@ -7925,9 +7949,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     // 12 h (US EPA AirNow's real-time PM2.5, made to be read on the 24-h bands; nowcast() as at the monitors), on the Thai PCD bands;
     // the 1-h value and the 24-h mean (as Air4Thai's headline) beside it. Without a NowCast (fewer than 2 of the last 3 hours) the 1-h
     // value. The hourly strip and the day cards stay 1-h values (trend); the warnings and the phone alerts are not changed.
-    const ser=q&&P.data?Array.from({length:24},(_,k)=>totalAt(q.lat,q.lon,t0-k*HR)):null, v1=ser?ser[0]:null, vNC=ser?nowcast(ser):null;
-    const ok24=ser?ser.filter(x=>x!=null):[], v24=ok24.length>=18?ok24.reduce((a,b)=>a+b,0)/ok24.length:null;
-    const v=vNC!=null?vNC:v1, hero=$('hHero');
+    const {v,vNC,v1,v24}=q&&P.data?heroVals(q.lat,q.lon,t0):{v:null,vNC:null,v1:null,v24:null}, hero=$('hHero');
     // what the number is, small under its unit (owner, 12 Dec 2026: beside the number, not in the way); the 1-h value and the 24-h mean below
     if($('hPmMeth')) $('hPmMeth').textContent=v==null?'':vNC!=null?T('NowCast 12 h','NowCast 12 ชม.'):T('1-h value','ค่า 1 ชม.');
     if($('hPmSub')){ const sb=$('hPmSub'), bits=[]; if(v!=null){

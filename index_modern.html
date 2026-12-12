@@ -1903,6 +1903,7 @@ header.hdr-tighter .brand h1{display:none}
   .h-adv{margin:8px 0 0;padding:8px 10px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:var(--fs-sm);line-height:1.45;color:var(--fg)}
   .h-adv:empty{display:none}
   /* the state of the data: the time of the run shown; more than 3 h old, a clear note; a failed load, a retry button */
+  .h-sub{margin:0;font-size:var(--fs-sm);color:var(--muted);font-variant-numeric:tabular-nums}.h-sub[hidden]{display:none}
   .h-time{margin:6px 0 0;font-size:var(--fs-xs);color:var(--muted)}.h-time[hidden],.h-retry[hidden]{display:none}
   .h-time.stale{padding:6px 10px;border-radius:10px;border:1px solid var(--aq4);background:color-mix(in srgb,var(--aq4) 14%,var(--panel));color:var(--fg);font-weight:600;font-size:var(--fs-sm)}
   .h-retry{margin:10px auto 0;min-height:44px}
@@ -1995,6 +1996,7 @@ header.hdr-tighter .brand h1{display:none}
   html[data-mode=public] body.papp[data-view=home] .h-val small{color:#fff;font-size:var(--fs-base)}
   html[data-mode=public] body.papp[data-view=home] .h-pmic{width:3.4rem;height:3.4rem;padding:3px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 2px 12px rgba(0,0,0,.18)}
   html[data-mode=public] body.papp[data-view=home] .h-badge{background:rgba(0,0,0,.24)!important;color:#fff!important;max-width:none;padding:5px 15px}
+  html[data-mode=public] body.papp[data-view=home] .h-sub{color:#fff;font-weight:600}
   html[data-mode=public] body.papp[data-view=home] .h-time{order:3;color:#fff;margin:12px 0 0;max-width:36em}
   html[data-mode=public] body.papp[data-view=home] .h-time.stale{background:rgba(0,0,0,.3);border-color:#fff}
   html[data-mode=public] body.papp[data-view=home] .h-retry{order:5;background:#fff;border-color:#fff;color:#0f172a}
@@ -2217,6 +2219,7 @@ header.hdr-tighter .brand h1{display:none}
         <div class="h-main">
           <div class="h-val"><span class="h-pmic" id="hPmIc" aria-hidden="true"></span><b id="hPm">–</b><small>µg/m³</small></div>
           <span class="h-badge" id="hBadge"></span>
+          <p class="h-sub" id="hPmSub" hidden></p>
         </div>
         <p class="h-time" id="hTime" hidden></p>
         <p class="h-adv" id="hAdv"></p>
@@ -2224,7 +2227,7 @@ header.hdr-tighter .brand h1{display:none}
         <button type="button" class="btn primary h-locate" id="hLocate" hidden><span aria-hidden="true">📍</span> <span data-th="ดูค่าฝุ่นที่ตำแหน่งของฉัน">Show PM2.5 at my location</span></button>
       </div>
       <div class="h-card h-hours" id="hHours" hidden>
-        <div class="h-hhead"><h3 data-th="รายชั่วโมง (เกณฑ์สีส้ม &gt; 37.5)">Hourly (orange above 37.5)</h3><span data-th="24 ชม. ข้างหน้า">Next 24 h</span></div>
+        <div class="h-hhead"><h3 data-th="ค่า 1 ชม. ดูแนวโน้ม (ส้ม &gt; 37.5)">1-h values, trend (orange above 37.5)</h3><span data-th="24 ชม. ข้างหน้า">Next 24 h</span></div>
         <div class="h-hrow" id="hHourRow" role="list" aria-label="PM2.5 µg/m³"></div>
       </div>
       <div class="h-wx" id="hWx" role="list">
@@ -7914,7 +7917,16 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     $('hKind').textContent=q?(q.kind==='here'?'📍 '+T('My location','ตำแหน่งของฉัน'):'★ '+T('My place','จุดของฉัน'))+` · ${q.lat.toFixed(2)}°N ${q.lon.toFixed(2)}°E`:'';
     $('hPlaceName').textContent=q?q.name:T('PM2.5 where you are','ฝุ่นตรงที่คุณอยู่');
     const on_=pushOn(); $('hBellTxt').textContent=on_?T('Alerts on','เปิดแจ้งเตือนอยู่'):T('Alerts','แจ้งเตือน'); $('hBell').classList.toggle('on',on_); $('hBell').setAttribute('aria-pressed',String(on_));
-    const v=q&&P.data?totalAt(q.lat,q.lon,t0):null, hero=$('hHero');
+    // the number shown (owner, 12 Dec 2026, Thai bands with the US practice): the NowCast of this place's hourly map values of the last
+    // 12 h (US EPA AirNow's real-time PM2.5, made to be read on the 24-h bands; nowcast() as at the monitors), on the Thai PCD bands;
+    // the 1-h value and the 24-h mean (as Air4Thai's headline) beside it. Without a NowCast (fewer than 2 of the last 3 hours) the 1-h
+    // value. The hourly strip and the day cards stay 1-h values (trend); the warnings and the phone alerts are not changed.
+    const ser=q&&P.data?Array.from({length:24},(_,k)=>totalAt(q.lat,q.lon,t0-k*HR)):null, v1=ser?ser[0]:null, vNC=ser?nowcast(ser):null;
+    const ok24=ser?ser.filter(x=>x!=null):[], v24=ok24.length>=18?ok24.reduce((a,b)=>a+b,0)/ok24.length:null;
+    const v=vNC!=null?vNC:v1, hero=$('hHero');
+    if($('hPmSub')){ const sb=$('hPmSub'), bits=[]; if(v!=null){ bits.push(vNC!=null?T('NowCast 12 h','NowCast 12 ชม.'):T('1-h value','ค่า 1 ชม.'));
+      if(vNC!=null&&v1!=null) bits.push(T(`1 h ${fmtN(v1)}`,`ค่า 1 ชม. ${fmtN(v1)}`)); if(v24!=null) bits.push(T(`24-h mean ${fmtN(v24)}`,`เฉลี่ย 24 ชม. ${fmtN(v24)}`)); }
+      sb.hidden=!bits.length; sb.textContent=bits.join(' · '); }
     // what state the data is in: failed (with a retry), the time of the run shown, and a clear note when it is more than 3 h old
     if($('hRetry')){ $('hRetry').hidden=!(LOADFAIL&&!P.data); hero.classList.toggle('h-fail',LOADFAIL&&!P.data); }
     if($('hTime')){ const tm=$('hTime'), age=P.data?(Date.now()-P.data.generated)/HR:null; tm.hidden=age==null; tm.classList.toggle('stale',age>3);
@@ -7930,7 +7942,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
       hero.style.setProperty('--hc',`var(--${b.key})`); $('hAdv').textContent=T(...PCD_ADV[b.key]);
       // where the number comes from: the map this hour, and the nearest reference monitor within 25 km
       let near=null,dk=26; for(const s of P.data.stations||[]){ if(!s.monitor) continue; const d=haversineKm(q.lat,q.lon,s.lat,s.lon); if(d<dk){dk=d;near=s;} }
-      $('hSrc').textContent=T('SEA-HAF map, this hour','แผนที่ SEA-HAF ชั่วโมงนี้')+(near?' · '+T(`monitor ${stName(near)} ${dk.toFixed(1)} km`,`สถานี ${stName(near)} ${dk.toFixed(1)} กม.`):'')+
+      $('hSrc').textContent=(vNC!=null?T('SEA-HAF map: NowCast of the last 12 hourly values (US EPA method), on the Thai PCD bands','แผนที่ SEA-HAF: ค่า NowCast จากค่ารายชั่วโมง 12 ชม. ล่าสุด (วิธีของ US EPA) เทียบเกณฑ์ คพ.'):T('SEA-HAF map, this hour','แผนที่ SEA-HAF ชั่วโมงนี้'))+(near?' · '+T(`monitor ${stName(near)} ${dk.toFixed(1)} km`,`สถานี ${stName(near)} ${dk.toFixed(1)} กม.`):'')+
         // within 20 km the phone alerts use the monitor's last measured hour: show it, so an alert and this card can be compared
         ((n=>n&&n.last!=null&&dk<=NC_NEAR_KM?' · '+T(`last hour ${fmtN(n.last)} µg/m³ (${hm(n.t)})`,`ชั่วโมงล่าสุด ${fmtN(n.last)} µg/m³ (${hm(n.t)} น.)`):'')(near&&stNowcast(near))); }
     // weather now

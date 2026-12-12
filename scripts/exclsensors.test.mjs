@@ -45,6 +45,9 @@ test('reference monitors at a place and hour; the hour with the most references;
   const refs = [{ id: 'a', lat: 18.0, lon: 99.0, v: new Map([[10 * H, 10], [11 * H, 12]]) }, { id: 'b', lat: 18.1, lon: 99.0, v: new Map([[10 * H, 30]]) },
     { id: 'c', lat: 19.0, lon: 99.0, v: new Map([[10 * H, 50], [11 * H, 50]]) }];
   assert.equal(pickHour(refs, 12 * H), 10 * H);   // 12 h: none, 11 h: two, 10 h: three
+  const many = Array.from({ length: 10 }, (_, i) => ({ v: new Map([[10 * H, 1], [11 * H, 1], ...(i < 9 ? [[12 * H, 1]] : []), ...(i < 7 ? [[13 * H, 1]] : [])]) }));
+  assert.equal(pickHour(many, 13 * H), 12 * H);   // 13 h: 7 of 10 (too few), 12 h: 9 of 10: the newest hour within 90 % of the best
+  assert.equal(pickHour([], 13 * H), 13 * H);
   assert.deepEqual(refAt(18.0, 99.0, refs, 10 * H), { n: 2, median: 20, nearestKm: 0, nearestV: 10 });
   assert.deepEqual(refAt(null, null, refs, 10 * H), { n: 0, median: null, nearestKm: null, nearestV: null });
   const rows = exclRows(10 * H, { s1: 'reads 0, dead', s2: 'gone' }, { s1: { name: 'Doi, Chang', lat: 18.05, lon: 99.0 } }, new Map([['s1', 0.4]]), refs);

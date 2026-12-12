@@ -50,11 +50,13 @@ export async function sensorHours(sensor, t0, t1, { get, oaq, headers }) {
   return out;
 }
 
-/** the hour to log: of the last few hour ends, the one with the most reference values (Air4Thai publishes ~70 min after the hour) */
-export function pickHour(refSeries, h0, back = 3) {
-  let best = h0, nb = -1;
-  for (let k = 0; k <= back; k++) { const t = h0 - k * HOUR; let n = 0; for (const r of refSeries) if (r.v.has(t)) n++; if (n > nb) { nb = n; best = t; } }
-  return best;
+/** the hour to log: the newest of the last few hour ends with at least `frac` of the best count of reference values. Air4Thai publishes
+ *  ~70 min after the hour and not all stations at once: at :28 on 12 Dec 2026 the newest hour had 74 of 97 stations, so "the most
+ *  values" alone picked an hour 3 h back; 90 % of the best keeps the hour nearly complete and at most about 2 h old. */
+export function pickHour(refSeries, h0, back = 3, frac = 0.9) {
+  const n = []; for (let k = 0; k <= back; k++) { const t = h0 - k * HOUR; let c = 0; for (const r of refSeries) if (r.v.has(t)) c++; n.push(c); }
+  const best = Math.max(...n), k = n.findIndex(c => c >= frac * best && c > 0);
+  return h0 - (k < 0 ? 0 : k) * HOUR;
 }
 
 /** the reference monitors at one place and hour: refSeries = [{id, lat, lon, v: Map t -> value}] */

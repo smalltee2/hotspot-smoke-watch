@@ -38,6 +38,7 @@ import { scoreAifs } from './aifs_score.mjs';
 import { assimilateFires, assimSummary } from './assim.mjs';
 import { LOWCOST, scaleLowcost, updateDaily, lowcostQC } from './lowcost.mjs';
 import { EXTRA, fetchExtra, updateExtra, extra24 } from './extrasensors.mjs';
+import { EXCL, EXCL_HEADER, refreshMeta, sensorHours, pickHour, exclRows, parseExcl, summarize, fmtSummary } from './exclsensors.mjs';
 import { loadDataset, dailyLearn, mlCorrection, mlActive, FEAT_COLS, storeDay, loadSeasonRows, MLCFG, setHindcastModel } from './ml.mjs';
 import { updateIqair, forPage as iqairForPage } from './iqair.mjs';
 import { updatePmMean } from './pmmean.mjs';
@@ -1670,6 +1671,32 @@ async function main() {
     if (rkX?.cvRows) await appendCSV(path.join(hdir, `mapx-${stamp}.csv`), 'run_utc,analysis_utc,version,station_id,monitor,obs24,cams24,map_loo,obs24_raw',
       rkX.cvRows.map(row => [iso.slice(0, 13) + ':00Z', new Date(rkX.t).toISOString().slice(0, 13) + ':00Z', 'mapx', ...row]));
   }
+  // sensors left out by hand (CFG.excludeStations), silent log (owner, 12 Dec 2026; scripts/exclsensors.mjs): they leave the station
+  // list when it is built, so nothing downstream ever sees them and their logs stopped; this asks OpenAQ for their own raw hourly
+  // values apart (nothing of the run's measurements changes) and logs them beside the hourly reference monitors within 30 km, in the
+  // run that writes the hour's logs, CAMS run only (the SILAM / GEOS-FP runs see the same measurements). A sensor the source no longer
+  // returns still gets its row, with an empty value. Report only: putting a sensor back stays the owner's decision.
+  if (!SIL) try { const ids = Object.keys(CFG.excludeStations), ex = (state.excl ||= { meta: {} });
+    if (newRun && ids.length) {
+      const o = { get, oaq: OAQ, headers: oaqHeaders(), now, pm25Id: PM25_ID, log };
+      await refreshMeta(ex.meta, ids, o);
+      const refs = stations.filter(s => s.monitor && !isAvg24(s) && !s.feed24 && state.obsHist[s.id]?.length).map(s => ({ id: s.id, lat: s.lat, lon: s.lon, v: new Map(state.obsHist[s.id]) }));
+      const T = pickHour(refs, Math.floor(now / HOUR) * HOUR), vals = new Map();
+      for (const id of ids) { const sn = ex.meta[id]?.sensor; if (!sn) continue;
+        try { const v = (await sensorHours(sn, T - 3 * HOUR, T + 2 * HOUR, o)).get(T); if (v != null) vals.set(id, v); } catch (e) { log(`excluded sensor ${id}: hourly values not read (${e.message})`); } }
+      const xr = exclRows(T, CFG.excludeStations, ex.meta, vals, refs);
+      await appendCSV(path.join(DATA, 'history', new Date(T).toISOString().slice(0, 7), `excl-${new Date(T).toISOString().slice(0, 10).replace(/-/g, '')}.csv`), EXCL_HEADER, xr);
+      log(`excluded sensors (log only): ${xr.length} rows for ${new Date(T).toISOString().slice(0, 13)}Z, ${vals.size} with a value (${xr.map(r => `${r[1]} ${r[5] === '' ? '–' : r[5]} vs ${r[7] === '' ? '–' : r[7]} (${r[6]} ref)`).join(', ')})`);
+    }
+    // once a Thai day, from 02:00 Thai time (yesterday's last hour is logged by then): the last EXCL.days whole days
+    const yday = thaiDate(now - 24 * HOUR);
+    if (ids.length && ex.sumDay !== yday && new Date(now + 7 * HOUR).getUTCHours() >= 2) {
+      const rows = [];
+      for (let k = -1; k <= EXCL.days + 1; k++) { const d = new Date(Date.parse(yday + 'T00:00:00Z') - k * 864e5).toISOString().slice(0, 10);
+        rows.push(...parseExcl(await fs.readFile(path.join(DATA, 'history', d.slice(0, 7), `excl-${d.replace(/-/g, '')}.csv`), 'utf8').catch(() => ''))); }
+      log(fmtSummary(summarize(rows, ids, yday))); ex.sumDay = yday;
+    }
+  } catch (e) { log(`excluded sensors (log only) failed: ${e.message}`); }
   // forecast log: without and with the fire assimilation (corrA, blend24A), so verify.mjs scores both on the same rows
   const fRows = [], stIndex = new Map(stations.map((s, i) => [s.id, i]));
   const m24 = (arr, j) => { if (!arr) return ''; let su = 0, n = 0; for (let q = j - 23; q <= j; q++) { const v = q >= 0 ? arr[q] : null; if (v != null) { su += v; n++; } } return n >= 18 ? r1(su / n) : ''; };

@@ -30,6 +30,30 @@ async function load() {
   const c = readCache(); return c && c.d ? { d: c.d, old: true } : { err: T('Could not load', 'โหลดข้อมูลไม่ได้') };
 }
 
+// the face of the band, as on the page (index.html pmIcon: smile, straight, frown, mask), on a white disc as on the phone's Home view;
+// drawn on a 64-unit grid
+function face(key, color) {
+  const k = ['aq1', 'aq2', 'aq3', 'aq4', 'aq5'].indexOf(key), c = new DrawContext(), S = 2, P = (x, y) => new Point(x * S, y * S);
+  c.size = new Size(64 * S, 64 * S); c.opaque = false; c.respectScreenScale = true;
+  const R = (x, y, w, h) => new Rect(x * S, y * S, w * S, h * S), ink = new Color('#000000', 0.72);
+  c.setFillColor(new Color('#ffffff', 0.92)); c.fillEllipse(R(1, 1, 62, 62));
+  c.setFillColor(new Color(color)); c.fillEllipse(R(6, 6, 52, 52));
+  c.setStrokeColor(new Color('#000000', 0.18)); c.setLineWidth(1.5 * S); c.strokeEllipse(R(6, 6, 52, 52));
+  c.setFillColor(ink); c.fillEllipse(R(20.5, 23, 6, 6)); c.fillEllipse(R(37.5, 23, 6, 6));
+  const stroke = (path, col, w) => { c.addPath(path); c.setStrokeColor(col); c.setLineWidth(w * S); c.strokePath(); };
+  const p = new Path();
+  if (k <= 1) { p.move(P(22, 38)); p.addQuadCurve(P(42, 38), P(32, 47)); stroke(p, ink, 3.2); }
+  else if (k === 2) { p.move(P(23, 40)); p.addLine(P(41, 40)); stroke(p, ink, 3.2); }
+  else if (k === 3) { p.move(P(22, 43)); p.addQuadCurve(P(42, 43), P(32, 35)); stroke(p, ink, 3.2); }
+  else {   // a mask with its straps
+    const st = new Path(); st.move(P(7, 27)); st.addLine(P(14, 35)); st.move(P(57, 27)); st.addLine(P(50, 35)); stroke(st, new Color('#000000', 0.45), 1.6);
+    const m = new Path(); m.move(P(13, 34)); m.addQuadCurve(P(51, 34), P(32, 29)); m.addLine(P(48, 47)); m.addQuadCurve(P(16, 47), P(32, 55)); m.closeSubpath();
+    c.addPath(m); c.setFillColor(new Color('#f4f6f8')); c.fillPath(); stroke(m, new Color('#000000', 0.4), 1.6);
+    const f = new Path(); f.move(P(18, 39)); f.addQuadCurve(P(46, 39), P(32, 36)); f.move(P(19, 44)); f.addQuadCurve(P(45, 44), P(32, 41)); stroke(f, new Color('#aeb7bb'), 1.6);
+  }
+  return c.getImage();
+}
+
 function build(res) {
   const w = new ListWidget(), fam = config.widgetFamily || 'small', d = res.d;
   w.url = SITE; w.refreshAfterDate = new Date(Date.now() + 30 * 60e3);
@@ -47,10 +71,13 @@ function build(res) {
   const name = d.place ? (EN ? `${d.place.en}, ${d.place.pen}` : `${/^TH10/.test(d.place.c) ? 'เขต' : 'อ.'}${d.place.th} ${d.place.pth === 'กรุงเทพมหานคร' ? '' : 'จ.' + d.place.pth}`.trim()) : '';
   txt(name || 'SEA-HAF', Font.semiboldSystemFont(12));
   w.addSpacer(2);
-  const row = w.addStack(); row.bottomAlignContent();
-  const n = row.addText(one(d.v)); n.font = Font.boldRoundedSystemFont(fam === 'small' ? 40 : 46); n.textColor = INK; n.minimumScaleFactor = 0.5; n.lineLimit = 1;
-  row.addSpacer(4); const u = row.addText('µg/m³'); u.font = Font.semiboldSystemFont(11); u.textColor = INK;
-  txt(d.nowcast ? T('NowCast 12 h', 'NowCast 12 ชม.') : T('1-h value', 'ค่า 1 ชม.'), Font.mediumSystemFont(10));
+  const row = w.addStack(); row.centerAlignContent();
+  const ic = row.addImage(face(d.band.key, d.band.color)), isz = fam === 'small' ? 30 : 36; ic.imageSize = new Size(isz, isz);
+  row.addSpacer(fam === 'small' ? 4 : 8);
+  const n = row.addText(one(d.v)); n.font = Font.boldRoundedSystemFont(fam === 'small' ? 36 : 40); n.textColor = INK; n.minimumScaleFactor = 0.5; n.lineLimit = 1;
+  const meth = d.nowcast ? T('NowCast 12 h', 'NowCast 12 ชม.') : T('1-h value', 'ค่า 1 ชม.');
+  if (fam === 'small') txt(`µg/m³ · ${meth}`, Font.mediumSystemFont(10));   // no room for the unit beside the face and the number
+  else { row.addSpacer(3); const u = row.addText('µg/m³'); u.font = Font.semiboldSystemFont(11); u.textColor = INK; txt(meth, Font.mediumSystemFont(10)); }
   w.addSpacer(3);
   txt(EN ? d.band.en : d.band.th, Font.boldSystemFont(fam === 'small' ? 12 : 14));
   if (fam !== 'small') {

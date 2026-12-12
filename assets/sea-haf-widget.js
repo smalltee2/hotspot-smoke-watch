@@ -100,10 +100,12 @@ function build(res) {
     txt(T(`24-h mean ${one(d.v24)} · highest next ${d.hours} h ${one(d.max)}`, `เฉลี่ย 24 ชม. ${one(d.v24)} · สูงสุด ${d.hours} ชม. ข้างหน้า ${one(d.max)}`), Font.systemFont(12));
   }
   w.addSpacer();
-  const late = d.ageH != null && d.ageH > 3;
+  // the age of the data now, on the phone: ageH in the answer is the age when it was fetched, and an answer kept through hours
+  // offline (or while the site had no data) would never show as old
+  const ageH = d.generated ? (Date.now() - d.generated) / 36e5 : d.ageH, late = ageH != null && ageH > 3;
   // the place is the last one known when iOS gave the widget no position: say so (and since when) in place of the time line
   if (res.stale) txt(T(`📍 last place${res.since ? ' · ' + hm(res.since) : ''}`, `📍 ตำแหน่งเดิม${res.since ? ' · ' + hm(res.since) + ' น.' : ''}`), Font.systemFont(10));
-  else txt((res.old ? T('Offline · ', 'ออฟไลน์ · ') : '') + (late ? T(`⚠ data ${Math.floor(d.ageH)} h old`, `⚠ ข้อมูลช้า ${Math.floor(d.ageH)} ชม.`) : T(`SEA-HAF · ${hm(d.generated)}`, `SEA-HAF · ${hm(d.generated)} น.`)), Font.systemFont(10));
+  else txt((res.old ? T('Offline · ', 'ออฟไลน์ · ') : '') + (late ? T(`⚠ data ${Math.floor(ageH)} h old`, `⚠ ข้อมูลช้า ${Math.floor(ageH)} ชม.`) : T(`SEA-HAF · ${hm(d.generated)}`, `SEA-HAF · ${hm(d.generated)} น.`)), Font.systemFont(10));
   return w;
 }
 

@@ -20,3 +20,4 @@ data/aifs-ens.json
 data/aifs-t2corr.json
 data/aifs-score.json
 data/wx-ml-aifs.json
+__pycache__/

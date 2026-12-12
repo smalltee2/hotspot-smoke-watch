@@ -75,13 +75,15 @@ export function decide(sub, v, now = Date.now()) {
 export function mergeLiveObs(v, obs, now = Date.now()) {
   if (!v || !obs || !Number.isFinite(obs.v) || !Number.isFinite(obs.t)) return v;
   if (now - obs.t > PUSH.obsMaxAgeH * 3600e3 || obs.t > now + 3600e3) return v;
-  return { ...v, now: Math.round(obs.v * 10) / 10, tNow: obs.t, obs: true, stName: obs.name || '' };
+  return { ...v, now: Math.round(obs.v * 10) / 10, tNow: obs.t, tPage: v.tNow, obs: true, stName: obs.name || '' };   // tPage: the page's hour, from which "in about N h" is counted
 }
 const hmTH = t => new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' });
 /** the text of an alert of kind 'now' or 'ahead', in the viewer's language; place: the name of a saved place (else: where you are) */
 export function message(kind, v, lang, place = null) {
   const x = kind === 'now' ? v.now : v.max, val = Math.round(x), red = x > 75, hm = hmTH(kind === 'now' ? v.tNow : v.t);
-  const inH = kind === 'ahead' ? Math.max(1, Math.round((v.t - (v.tNow ?? Date.now())) / 3600e3)) : 0;
+  // hours ahead from the page's own hour: with a live station value tNow is that measurement's hour, up to PUSH.obsMaxAgeH old,
+  // and "in about N h" counted from it said up to 3 h too many (12 Dec 2026)
+  const inH = kind === 'ahead' ? Math.max(1, Math.round((v.t - (v.tPage ?? v.tNow ?? Date.now())) / 3600e3)) : 0;
   const band = lang === 'en' ? (red ? 'red: affects health' : 'orange: starting to affect health') : (red ? 'สีแดง มีผลกระทบต่อสุขภาพ' : 'สีส้ม เริ่มมีผลกระทบต่อสุขภาพ');
   // a live station value (--live-obs): name it as the station's 1-h value and say why the map can still read lower (it shows the
   // 12-h NowCast near a monitor, which lags when the air turns bad fast; owner, 6 Dec 2026)

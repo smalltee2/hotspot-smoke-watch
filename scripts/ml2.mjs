@@ -110,6 +110,10 @@ export function predict2(st, f, obs, id, tIssue, tValid) {
  *  RMSE 10.55 vs 11.02). */
 export const ETS_B = 1000, ETS_MIN_DAYS = 7;
 const thaiDay = t => Math.floor((t + 7 * HOUR) / 864e5);
+// the bootstrap's random numbers: the linear congruential generator x -> (1103515245 x + 12345) mod 2^31, in exact 32-bit integer
+// arithmetic (Math.imul). Written as seed * 1103515245 in floating point (until 12 Dec 2026) the product passed 2^53 and lost its
+// low bits: the sequence repeated after 10 466 draws, fewer than the 14 000 that 1000 resamples of 14 days take.
+export const lcg = seed => () => (seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) / 2147483648;
 export const ets = (n, h, fa, m) => { const hr = (h + fa) * (h + m) / Math.max(1, n); return (h - hr) / Math.max(1e-9, h + fa + m - hr); };
 export function highScore(pairs, thr = ML2.thr) {
   const c = { n: 0, high: 0, hit1: 0, fc1: 0, hit2: 0, fc2: 0, se1: 0, se2: 0 }, byDay = new Map();   // per day: [n, hit1, fc1, hit2, fc2, high]
@@ -119,7 +123,7 @@ export function highScore(pairs, thr = ML2.thr) {
   const E = q => [ets(q[0], q[1], q[2] - q[1], q[5] - q[1]), ets(q[0], q[3], q[4] - q[3], q[5] - q[3])];
   const [ets1, ets2] = E([c.n, c.hit1, c.fc1, c.hit2, c.fc2, c.high]), bias = k => c['fc' + k] / Math.max(1, c.high);
   let etsLo = null; const days = [...byDay.values()];
-  if (days.length >= ETS_MIN_DAYS) { let seed = 20261212; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, v = [];
+  if (days.length >= ETS_MIN_DAYS) { const rnd = lcg(20261212), v = [];
     for (let i = 0; i < ETS_B; i++) { const q = [0, 0, 0, 0, 0, 0]; for (let j = 0; j < days.length; j++) { const d = days[Math.floor(rnd() * days.length)]; for (let x = 0; x < 6; x++) q[x] += d[x]; } const [e1, e2] = E(q); v.push(e2 - e1); }
     v.sort((x, y) => x - y); etsLo = +v[Math.floor(0.025 * ETS_B)].toFixed(4); }
   const lb = k => Math.abs(Math.log(Math.max(1e-6, bias(k))));

@@ -46,6 +46,9 @@ test('messages in Thai and English', () => {
   assert.match(a.body, /พยากรณ์เวลา 16:00 น\. \(อีกราว 3 ชม\.\): 52 µg\/m³ \(สีส้ม/); assert.match(a.title, /จะสูงขึ้น/);
   assert.match(n.body, /ขณะนี้ \(13:00 น\.\): 41 µg\/m³/); assert.match(n.title, /สูงแล้ว/);
   assert.match(e.body, /Forecast for 16:00, in about 3 h: 80 µg\/m³ \(red/);
+  // with a live station value 2 h old, the hours ahead are still counted from the page's hour
+  const m = mergeLiveObs({ ...v, now: 20 }, { v: 30, t: tNow - 2 * 3600e3, name: 'X' }, tNow + 60e3);
+  assert.equal(m.tNow, tNow - 2 * 3600e3); assert.match(message('ahead', m, 'en').body, /Forecast for 16:00, in about 3 h/);
 });
 
 test('the Pages Function copy (Web Crypto) gives the same RFC 8291 message and a valid VAPID token', async () => {

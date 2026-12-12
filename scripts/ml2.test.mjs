@@ -1,7 +1,7 @@
 // Unit tests of the candidate PM2.5 correction: node --test scripts/ml2.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { histFeatures, highScore, rows2From, NAMES2, HIST_NAMES, ML2, setClimatology, climFeatures } from './ml2.mjs';
+import { histFeatures, highScore, rows2From, NAMES2, HIST_NAMES, ML2, setClimatology, climFeatures, lcg, ETS_B } from './ml2.mjs';
 import { NAMES } from './ml.mjs';
 
 const H = 3600e3, ln1 = v => Math.log(v + 1), near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
@@ -71,4 +71,10 @@ test('climatology inputs: month × hour of the valid time in Thai time, × 10 in
   assert.ok(climFeatures('other', t).every(Number.isNaN));
   const f = histFeatures(new Map(), 'a4t:36t', t - 6 * 3600e3, t); near(f[5], ln1(65.5)); near(f[6], ln1(120));
   assert.equal(setClimatology(null), 0); assert.ok(climFeatures('a4t:36t', t).every(Number.isNaN));
+});
+
+test('the bootstrap generator is the exact integer recurrence and does not repeat within the draws a check takes', () => {
+  const rnd = lcg(20261212); let x = 20261212n; const seen = new Set();
+  for (let i = 0; i < ETS_B * 16; i++) { const v = rnd(); x = (x * 1103515245n + 12345n) % 2147483648n;
+    if (i < 200) assert.equal(v, Number(x) / 2147483648); assert.ok(v >= 0 && v < 1); assert.ok(!seen.has(v), `repeats after ${i} draws`); seen.add(v); }
 });

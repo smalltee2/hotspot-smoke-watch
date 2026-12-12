@@ -11,8 +11,9 @@
 //     stations publish that hour too late, and some values are preliminary. Rebuilt on the hours each run really had (28 Nov 2026,
 //     14 days to 27 Nov, leads 1–6 h): caught 1270 → 1638 of 5154, but false alarms 48.8 → 50.6 % and RMSE 7.99 → 8.11, so that
 //     version failed the check below; version B (PMNOW) replaced it.
-// Published only while its daily check over the last 14 days passes (pmNowCheck): it must catch at least as many hours
-// above 37.5 µg/m³ as the forecast without it, with no larger share of false alarms and no larger RMSE; else it is logged only.
+// Published only while its daily check over the last 14 days passes (pmNowCheck): it must be better than the forecast without it
+// by highScore in scripts/ml2.mjs (ETS above 37.5 µg/m³ higher beyond chance, RMSE no larger, bias no further from 1; owner,
+// 12 Dec 2026); else it is logged only.
 import fs from 'node:fs/promises';
 import { highScore, listFiles, parseCSV, fileDay, ML2 } from './ml2.mjs';
 
@@ -76,9 +77,9 @@ export async function pmNowCheck(histDir, dayEnd, obs, days = PMNOW.checkDays, s
   for (const x of rows) {
     const nw = skip.has(x.id) ? null : newestAt(x.id, x.tI), ok = nw && x.tI - nw[1] <= par.maxAgeH * HOUR, f = ok ? prev1.get(`${x.id}|${nw[1]}`) : null;
     const e = !ok || f == null ? null : Math.max(-par.maxErr, Math.min(par.maxErr, ln1(nw[2]) - ln1(f)));
-    pairs.push([x.o, x.pre, e == null ? x.pre : Math.round(Math.max(0, (x.pre + 1) * Math.exp(Math.exp(-x.L / par.tauH) * e) - 1) * 10) / 10]); tMin = Math.min(tMin, x.tV); }
+    pairs.push([x.o, x.pre, e == null ? x.pre : Math.round(Math.max(0, (x.pre + 1) * Math.exp(Math.exp(-x.L / par.tauH) * e) - 1) * 10) / 10, x.tV]); tMin = Math.min(tMin, x.tV); }
   const k = highScore(pairs, ML2.thr), spanD = isFinite(tMin) ? (dayEnd - tMin) / 864e5 : 0;
   // decided only with (nearly) the full 14 days of rows and enough of them (leads 1, 3 and 6 are logged: about 300 rows an hour)
   const decided = spanD >= days - 1 && k.n >= 20000 && k.high >= 50;
-  return { days, spanD: +spanD.toFixed(1), rebuilt: rows.length, ...k, decided, ok: decided && k.hit2 >= k.hit1 && k.fa2 <= k.fa1 && k.rmse2 <= k.rmse1 };
+  return { days, spanD: +spanD.toFixed(1), rebuilt: rows.length, ...k, decided, ok: decided && k.better };
 }

@@ -41,16 +41,24 @@ test('training rows: leads <= 24 h, target obs − F on the concentration scale,
   const rows = rows2From([{ ...base, tValid: T0 + 3 * H, lead: 3, F: 20, obs: 31 }, { ...base, tValid: T0 + 48 * H, lead: 48, F: 20, obs: 31 }, { ...base, tValid: T0 + H, lead: 1, F: 20, obs: 400 }, { ...base, tValid: T0 + H, lead: 1, F: NaN, obs: 3 }], obs);
   assert.equal(rows.length, 2); assert.equal(rows[0].y, 11); assert.equal(rows[1].y, ML2.clip); assert.equal(rows[0].x.length, NAMES2.length); assert.equal(rows[0].hloc, 7);
 });
-test('check: v2 is published only when it is at least as good on hits, false-alarm share and RMSE, with enough rows', () => {
-  const many = (o, a, b, n) => Array.from({ length: n }, () => [o, a, b]);
+test('check: v2 is published only when its ETS is higher beyond chance (day bootstrap), RMSE no larger, bias no further from 1', () => {
+  // pairs spread over 14 Thai days (the 4th element is the valid time)
+  const many = (o, a, b, n) => Array.from({ length: n }, (_, i) => [o, a, b, T0 + (i % 14) * 864e5]);
   // 200 high hours: live catches 50, v2 100; false alarms 30 each; the rest low and equal
   const P = [...many(50, 40, 45, 50), ...many(50, 30, 45, 50), ...many(50, 30, 30, 100), ...many(20, 40, 40, 30), ...many(10, 11, 10, 25000)];
-  let k = highScore(P); assert.equal(k.high, 200); assert.equal(k.hit1, 50); assert.equal(k.hit2, 100); assert.ok(k.fa2 < k.fa1); assert.ok(k.rmse2 <= k.rmse1); assert.equal(k.decided, true); assert.equal(k.ok, true);
-  assert.equal(highScore(P.map(([o, a, b]) => [o, b, a])).ok, false);
-  k = highScore([[37.5, 37.5, 37.5], [37.6, 37.6, 37.5]]); assert.equal(k.high, 1); assert.equal(k.hit1, 1); assert.equal(k.hit2, 0);   // 37.5 is yellow, orange starts at 37.6            // the other way round: fewer hits
-  assert.equal(highScore([...P, ...many(10, 10, 60, 300)]).ok, false);           // many more false alarms
+  let k = highScore(P); assert.equal(k.high, 200); assert.equal(k.hit1, 50); assert.equal(k.hit2, 100); assert.ok(k.ets2 > k.ets1 && k.etsLo > 0); assert.ok(k.rmse2 <= k.rmse1);
+  assert.equal(k.nDays, 14); assert.equal(k.decided, true); assert.equal(k.ok, true);
+  assert.equal(highScore(P.map(([o, a, b, t]) => [o, b, a, t])).ok, false);                       // the other way round
+  k = highScore([[37.5, 37.5, 37.5], [37.6, 37.6, 37.5]]); assert.equal(k.high, 1); assert.equal(k.hit1, 1); assert.equal(k.hit2, 0);   // 37.5 is yellow, orange starts at 37.6
+  assert.equal(highScore([...P, ...many(10, 10, 60, 300)]).ok, false);           // many more false alarms: lower ETS
   assert.equal(highScore([...P, ...many(10, 10, 36, 4000)]).ok, false);          // same hits and false alarms, larger error
   k = highScore(P.slice(0, 500)); assert.equal(k.decided, false); assert.equal(k.ok, false);   // too few rows: not decided, live correction kept
+  k = highScore(P.map(([o, a, b, t]) => [o, a, b, T0 + ((t - T0) / 864e5 % 5) * 864e5])); assert.equal(k.nDays, 5); assert.equal(k.etsLo, null); assert.equal(k.ok, false);   // under 7 days: no interval
+  assert.equal(highScore(P.map(([o, a, b]) => [o, a, b])).ok, false);            // no times: no interval, not published
+  // over-forecasting: v2 catches all 200 with 300 false alarms (bias 2.5) against live 100 with 80 (bias 0.9): higher ETS and RMSE,
+  // but the frequency bias is further from 1, so not published
+  const Q = [...many(50, 45, 45, 100), ...many(50, 30, 45, 100), ...many(20, 40, 20, 80), ...many(20, 20, 40, 300), ...many(10, 20, 10, 3000), ...many(10, 10, 10, 22000)];
+  k = highScore(Q); assert.ok(k.ets2 > k.ets1 && k.etsLo > 0 && k.rmse2 <= k.rmse1, JSON.stringify(k)); assert.ok(k.bias2 > 2 && k.bias1 < 1); assert.equal(k.ok, false);
 });
 
 test('climatology inputs: month × hour of the valid time in Thai time, × 10 integers, missing cells and stations give NaN', () => {

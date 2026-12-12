@@ -1315,7 +1315,7 @@ async function main() {
         state.ml2 ||= { nFeat: NAMES2.length, since: now };
         const rec2 = ENG2.dailyLearn(state.ml2, rows2From(rows, obsH), { now, dayStart, dayEnd, label: 'PM2.5 v2', log });
         const k = state.ml2.check = await pmHighCheck(path.join(DATA, 'history'), dayEnd, obsH, ML2.checkDays, state.ml2.since || 0);
-        const m = `PM2.5 correction v2 check (${k.days} d, ${k.n} station-hours at hourly reference monitors, ${k.high} above ${ML2.thr}): caught ${k.hit2} v2 vs ${k.hit1} live, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'too few rows yet, live correction kept' : k.ok ? 'v2 published' : 'live correction kept'}`;
+        const m = `PM2.5 correction v2 check (${k.days} d, ${k.n} station-hours at hourly reference monitors, ${k.high} above ${ML2.thr}): caught ${k.hit2} v2 vs ${k.hit1} live, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1}, ETS ${k.ets2} vs ${k.ets1} (95 % low ${k.etsLo ?? '-'}), bias ${k.bias2} vs ${k.bias1} -> ${!k.decided ? 'too few rows yet, live correction kept' : k.ok ? 'v2 published' : 'live correction kept'}`;
         log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=PM2.5 correction v2::${m}`);
         mlRec.v2 = { ...rec2, check: k }; await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `ml-${yday.replace(/-/g, '')}.json`), mlRec);
       } catch (e) { log(`PM2.5 correction v2 daily learning failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=PM2.5 correction v2::${e.message}`); }
@@ -1324,7 +1324,7 @@ async function main() {
         state.pmNow ||= { since: now };
         const obsN = await loadObsHourly(path.join(DATA, 'history'), dayEnd - (PMNOW.checkDays + 2) * 864e5);
         const k = state.pmNow.check = await pmNowCheck(path.join(DATA, 'history'), dayEnd, obsN, PMNOW.checkDays);
-        const m = `PM2.5 nowcast check (${k.days} d, ${k.n} station-hours at leads 1–${PMNOW.maxLeadH} h, ${k.high} above 37.5): all rebuilt on the hours each run really had, with the current definition; caught ${k.hit2} with vs ${k.hit1} without, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'not enough days of rows yet, logged only' : k.ok ? 'published' : 'logged only'}`;
+        const m = `PM2.5 nowcast check (${k.days} d, ${k.n} station-hours at leads 1–${PMNOW.maxLeadH} h, ${k.high} above 37.5): all rebuilt on the hours each run really had, with the current definition; caught ${k.hit2} with vs ${k.hit1} without, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1}, ETS ${k.ets2} vs ${k.ets1} (95 % low ${k.etsLo ?? '-'}), bias ${k.bias2} vs ${k.bias1} -> ${!k.decided ? 'not enough days of rows yet, logged only' : k.ok ? 'published' : 'logged only'}`;
         log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=PM2.5 nowcast::${m}`);
         if (mlRec) { mlRec.nowcast = k; await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `ml-${yday.replace(/-/g, '')}.json`), mlRec); }
       } catch (e) { log(`PM2.5 nowcast check failed: ${e.message}`); }
@@ -1335,7 +1335,7 @@ async function main() {
         const fitRows = await diurnalRows(path.join(DATA, 'history'), dayEnd - (DIURNAL.winDays + 3) * 864e5, dayEnd, obsD);
         state.diurnal = { fit: diurnalFit(fitRows, dayEnd), fitted: now, nFit: fitRows.length, check: await diurnalCheck(path.join(DATA, 'history'), dayEnd, obsD) };
         const k = state.diurnal.check, ev = [19, 20, 21, 22].map(h => state.diurnal.fit.G[h]);
-        const m = `PM2.5 diurnal shape check (${k.days} d, ${k.n} station-hours at leads 1–${DIURNAL.maxLeadH} h, ${k.high} above ${DIURNAL.thr}): caught ${k.hit2} with vs ${k.hit1} without, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1} -> ${!k.decided ? 'not enough rows yet, logged only' : k.ok ? 'published' : 'logged only'}; fit on ${fitRows.length} rows, shape at 19–22 h ${ev.map(v => (v >= 0 ? '+' : '') + v.toFixed(3)).join(' ')}`;
+        const m = `PM2.5 diurnal shape check (${k.days} d, ${k.n} station-hours at leads 1–${DIURNAL.maxLeadH} h, ${k.high} above ${DIURNAL.thr}): caught ${k.hit2} with vs ${k.hit1} without, false alarms ${Math.round(k.fa2 * 100)} % vs ${Math.round(k.fa1 * 100)} %, RMSE ${k.rmse2} vs ${k.rmse1}, ETS ${k.ets2} vs ${k.ets1} (95 % low ${k.etsLo ?? '-'}), bias ${k.bias2} vs ${k.bias1} -> ${!k.decided ? 'not enough rows yet, logged only' : k.ok ? 'published' : 'logged only'}; fit on ${fitRows.length} rows, shape at 19–22 h ${ev.map(v => (v >= 0 ? '+' : '') + v.toFixed(3)).join(' ')}`;
         log(m); if (process.env.GITHUB_ACTIONS) console.log(`::notice title=PM2.5 diurnal shape::${m}`);
         if (mlRec) { mlRec.diurnal = k; await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `ml-${yday.replace(/-/g, '')}.json`), mlRec); }
       } catch (e) { log(`PM2.5 diurnal shape check failed: ${e.message}`); }

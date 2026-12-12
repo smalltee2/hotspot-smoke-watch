@@ -95,19 +95,44 @@ export function predict2(st, f, obs, id, tIssue, tValid) {
 }
 
 /** Scores of two forecasts against the same measurements, for the check and its tests. */
-export function highScore(pairs, thr = ML2.thr) {   // pairs: [[obs, live, v2], …]
-  const c = { n: 0, high: 0, hit1: 0, fc1: 0, hit2: 0, fc2: 0, se1: 0, se2: 0 };
-  for (const [o, a, b] of pairs) { const hi = o > thr; c.n++; c.high += hi; if (a > thr) { c.fc1++; c.hit1 += hi; } if (b > thr) { c.fc2++; c.hit2 += hi; } c.se1 += (a - o) ** 2; c.se2 += (b - o) ** 2; }
+/** Scores of two series on the same station-hours; pairs: [[obs, live, candidate, valid time ms], …].
+ *  The candidate is better (owner, 12 Dec 2026, replacing "no fewer hits, no larger false-alarm share, no larger RMSE") when
+ *   - its equitable threat score (ETS, Gilbert skill score: hits above 37.5 µg/m³ less those expected by chance, against hits,
+ *     misses and false alarms) is higher, and the lower end of the 95 % interval of the difference, by a bootstrap of whole Thai
+ *     days (B = 1000, fixed seed), is above 0; at least 7 days are needed for it,
+ *   - its RMSE is no larger, and
+ *   - its frequency bias (hours forecast above 37.5 / hours measured above) is no further from 1 (|ln bias| no larger), so that
+ *     forecasting high more often than it happens cannot buy a better score.
+ *  Why: both corrections forecast high hours far less often than they happen (bias 0.5–0.75 in Dec 2026), and a series that
+ *  comes closer to the real frequency catches many more high hours but lets the false-alarm share drift up a little; requiring
+ *  both hits and false-alarm share no worse rejected a candidate that was better out of sample (backtest 1–12 Dec 2026: ETS
+ *  0.353 vs 0.291, caught 12751 vs 10274 of 23825 high hours, false-alarm share 30.8 % vs 30.2 % (difference not significant),
+ *  RMSE 10.55 vs 11.02). */
+export const ETS_B = 1000, ETS_MIN_DAYS = 7;
+const thaiDay = t => Math.floor((t + 7 * HOUR) / 864e5);
+export const ets = (n, h, fa, m) => { const hr = (h + fa) * (h + m) / Math.max(1, n); return (h - hr) / Math.max(1e-9, h + fa + m - hr); };
+export function highScore(pairs, thr = ML2.thr) {
+  const c = { n: 0, high: 0, hit1: 0, fc1: 0, hit2: 0, fc2: 0, se1: 0, se2: 0 }, byDay = new Map();   // per day: [n, hit1, fc1, hit2, fc2, high]
+  for (const [o, a, b, t] of pairs) { const hi = o > thr; c.n++; c.high += hi; if (a > thr) { c.fc1++; c.hit1 += hi; } if (b > thr) { c.fc2++; c.hit2 += hi; } c.se1 += (a - o) ** 2; c.se2 += (b - o) ** 2;
+    if (t != null && isFinite(t)) { const d = thaiDay(t); let q = byDay.get(d); if (!q) byDay.set(d, q = [0, 0, 0, 0, 0, 0]); q[0]++; q[5] += hi; if (a > thr) { q[2]++; q[1] += hi; } if (b > thr) { q[4]++; q[3] += hi; } } }
   const fa = k => (c['fc' + k] - c['hit' + k]) / Math.max(1, c['fc' + k]), rm = k => Math.sqrt(c['se' + k] / Math.max(1, c.n));
+  const E = q => [ets(q[0], q[1], q[2] - q[1], q[5] - q[1]), ets(q[0], q[3], q[4] - q[3], q[5] - q[3])];
+  const [ets1, ets2] = E([c.n, c.hit1, c.fc1, c.hit2, c.fc2, c.high]), bias = k => c['fc' + k] / Math.max(1, c.high);
+  let etsLo = null; const days = [...byDay.values()];
+  if (days.length >= ETS_MIN_DAYS) { let seed = 20261212; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, v = [];
+    for (let i = 0; i < ETS_B; i++) { const q = [0, 0, 0, 0, 0, 0]; for (let j = 0; j < days.length; j++) { const d = days[Math.floor(rnd() * days.length)]; for (let x = 0; x < 6; x++) q[x] += d[x]; } const [e1, e2] = E(q); v.push(e2 - e1); }
+    v.sort((x, y) => x - y); etsLo = +v[Math.floor(0.025 * ETS_B)].toFixed(4); }
+  const lb = k => Math.abs(Math.log(Math.max(1e-6, bias(k))));
+  const better = ets2 > ets1 && etsLo != null && etsLo > 0 && rm(2) <= rm(1) && lb(2) <= lb(1);
   const decided = c.n >= ML2.minRows && c.high >= ML2.minHigh;
-  return { n: c.n, high: c.high, hit1: c.hit1, hit2: c.hit2, fa1: +fa(1).toFixed(3), fa2: +fa(2).toFixed(3), rmse1: +rm(1).toFixed(3), rmse2: +rm(2).toFixed(3), decided,
-    ok: decided && c.hit2 >= c.hit1 && fa(2) <= fa(1) && rm(2) <= rm(1) };
+  return { n: c.n, high: c.high, hit1: c.hit1, hit2: c.hit2, fa1: +fa(1).toFixed(3), fa2: +fa(2).toFixed(3), rmse1: +rm(1).toFixed(3), rmse2: +rm(2).toFixed(3),
+    ets1: +ets1.toFixed(4), ets2: +ets2.toFixed(4), etsLo, bias1: +bias(1).toFixed(3), bias2: +bias(2).toFixed(3), nDays: days.length, better, decided, ok: decided && better };
 }
 
 /** The daily check: over the last `days` verified days of the forecast log, at hourly reference monitors and leads <= 24 h,
  *  v2 (column correctedML2) against the live correction (correctedML1; correctedML or correctedA in rows without it) on the same
- *  rows. v2 is published only while it catches at least as many hours above 37.5 µg/m³, with no larger share of false alarms and no
- *  larger RMSE; otherwise the live correction stays (or returns) by itself. */
+ *  rows. v2 is published only while it is better by highScore (ETS, RMSE, frequency bias); otherwise the live correction stays (or
+ *  returns) by itself. */
 export async function pmHighCheck(histDir, dayEnd, obs, days = ML2.checkDays, since = 0) {   // since: rows issued before it (older v2 inputs) are not counted
   const from = Math.max(dayEnd - days * 864e5, since), files = (await listFiles(histDir)).filter(f => /fcst-\d{8}T\d{2}\.csv$/.test(f) && fileDay(f) >= from - 3 * 864e5 && fileDay(f) < dayEnd).sort(), pairs = [];
   for (const f of files) { const txt = await fs.readFile(f, 'utf8'); if (!txt.slice(0, 600).includes('correctedML2')) continue;
@@ -115,6 +140,6 @@ export async function pmHighCheck(histDir, dayEnd, obs, days = ML2.checkDays, si
       if (r.obs_basis !== 'h' || r.monitor === '0' || !(+r.lead_h <= ML2.maxLeadH) || r.correctedML2 === '' || r.correctedML2 === undefined) continue;
       const tV = Date.parse(r.valid_utc); if (!(tV >= from && tV < dayEnd)) continue; if (since && Date.parse(r.issued_utc) < since) continue;
       const o = obs.get(`${r.station_id}|${tV}`), a = [r.correctedML1, r.correctedML, r.correctedA].find(v => v !== undefined && v !== ''); if (o == null || a === undefined) continue;
-      pairs.push([o, +a, +r.correctedML2]); } }
+      pairs.push([o, +a, +r.correctedML2, tV]); } }
   return { days, ...highScore(pairs) };
 }

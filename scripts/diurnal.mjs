@@ -17,8 +17,8 @@
 // Daily check (diurnalCheck): a walk-forward replay over the last checkDays days of logs, each issue with the fit its run really
 // had (refitted once a day at the daily learning, from 04:00 Thai time, on the hours before that Thai midnight; 2 Dec 2026: the
 // replay had given the issues of 00–03 h Thai time the fit of the coming refit, a day newer than a run has). Published only while
-// it catches at least as many hours above 37.5 µg/m³ with no larger false-alarm share and no larger RMSE than the forecast without
-// it. The forecast without the step is logged (correctedPreDS), so the fit and the check always start from it, never from its own output.
+// it is better than the forecast without it by highScore in scripts/ml2.mjs (ETS above 37.5 µg/m³ higher beyond chance, RMSE no
+// larger, bias no further from 1; owner, 12 Dec 2026). The forecast without the step is logged (correctedPreDS), so the fit and the check always start from it, never from its own output.
 import fs from 'node:fs/promises';
 import { highScore, listFiles, parseCSV, fileDay } from './ml2.mjs';
 
@@ -73,8 +73,8 @@ export async function diurnalCheck(histDir, dayEnd, obs, par = DIURNAL) {
   for (const r of rows) { if (r.tI < from) continue;
     const D = from + Math.floor((r.tI - par.fitHourTH * HOUR - from) / 864e5) * 864e5;   // the Thai midnight before the refit this issue ran on
     if (!fits.has(D)) fits.set(D, fitAt(rows, D, par));
-    pairs.push([r.o, r.f, applyShape(fits.get(D), r.id, r.tV, r.f, par)]); tMin = Math.min(tMin, r.tI); }
+    pairs.push([r.o, r.f, applyShape(fits.get(D), r.id, r.tV, r.f, par), r.tV]); tMin = Math.min(tMin, r.tI); }
   const k = highScore(pairs, par.thr), spanD = isFinite(tMin) ? (dayEnd - tMin) / 864e5 : 0;
   const decided = spanD >= par.checkDays - 1 && k.n >= par.minRows && k.high >= par.minHigh;
-  return { days: par.checkDays, spanD: +spanD.toFixed(1), ...k, decided, ok: decided && k.hit2 >= k.hit1 && k.fa2 <= k.fa1 && k.rmse2 <= k.rmse1 };
+  return { days: par.checkDays, spanD: +spanD.toFixed(1), ...k, decided, ok: decided && k.better };
 }

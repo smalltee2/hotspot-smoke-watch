@@ -40,3 +40,12 @@ test('/api/now: 400 without a position, the value of the cell, 404 outside, 503 
   assert.equal((await ask('?lat=13.75&lon=100.5'))[0], 404);
   assert.equal((await ask('?lat=13.75&lon=100.5', new Map()))[0], 503);
 });
+
+test('hours ahead: the answer is the hour now, the later hours go along; a late answer moves on by itself', () => {
+  const g = { ...grid, ahead: 2, cells: [[0, 0, 440, 1, 478, 338, 492, 380, 1, 360, 340, 470, 300, 0, 290, 341, -1]] };
+  const t = toTiles(g).values().next().value, at = h => pick(t, 19.101, 99.701, g.t + h * 36e5 + 60e3);
+  const a = at(0); assert.equal(a.v, 44); assert.equal(a.hour, g.t); assert.equal(a.ahead.length, 2); assert.equal(a.ahead[0].v, 38);
+  const b = at(1); assert.equal(b.v, 38); assert.equal(b.hour, g.t + 36e5); assert.equal(b.band.key, 'aq4'); assert.equal(b.ahead.length, 1);
+  const c = at(2); assert.equal(c.v, 30); assert.equal(c.nowcast, false); assert.equal(c.max, null); assert.equal(c.band.key, 'aq3');
+  assert.equal(at(5).v, 30);   // beyond the last hour kept: the last one
+});

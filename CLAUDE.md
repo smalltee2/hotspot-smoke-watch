@@ -150,7 +150,7 @@ See `README.md` for the method and data sources.
   My places (up to 10) get the same alerts with their names (table `push_place`, a 0.05° cell and the name; owner, 3 Dec 2026).
 - Home-screen widget (owner, 12 Dec 2026): `scripts/widget.mjs` (step "Widget data", before the deploy) asks the built page in headless
   Chrome for the Home number at every 0.05° cell of the Thai districts (`window.SEAHAF_widgetGrid`, using `heroVals`, the one copy the
-  Home view uses too) and writes `_site/data/widget/` tiles; `/api/now` (`functions/api/now.js`, `_widget.js`) answers with one cell;
+  Home view uses too; this hour and the next 3) and writes `_site/data/widget/` tiles; `/api/now` (`functions/api/now.js`, `_widget.js`) answers with one cell;
   the iPhone widget is a Scriptable script (`assets/sea-haf-widget.js`, steps on `widget.html`). Don't compute the widget's value
   anywhere but the page; the location is rounded to the cell on the phone and not stored.
 - Feedback form and announcements (owner, 9 Dec 2026): `cloudflare/pages/functions/api/contact.js` stores a viewer's message in D1

@@ -3,7 +3,7 @@
 // A cell is 0.05° (about 5 km, the cell of the phone alerts); a tile is 1° (20 × 20 cells), data/widget/<ti>_<tj>.json, so the
 // Function reads one small file per request. Only cells inside a Thai district are kept.
 export const STEP = 0.05, PER = 20, NEAR = 2;   // NEAR: cells looked at around a cell without a value (about 10 km)
-export const COLS = ['dist', 'v', 'nowcast', 'v1', 'v24', 'max'];
+export const COLS = ['dist', 'v', 'nowcast', 'v1', 'v24', 'max'], PER_HOUR = 5;   // after dist: these five for this hour, then for each hour ahead
 // the Thai PCD bands of the page (index.html PCD, from 1 Jun 2023; 37.5 itself is still yellow) and the page's dark-theme colours (the brighter set: dark text #0b1220 on them is 6.1–10.5:1)
 export const BANDS = [
   { max: 15, key: 'aq1', th: 'ดีมาก', en: 'Very good', color: '#4aa8ee' },
@@ -25,7 +25,7 @@ export function toTiles(g) {
   for (const [c, d, ...vals] of g.cells) {
     const gi = i0 + Math.floor(c / g.nlon), gj = j0 + c % g.nlon, [ti, tj] = tileOf(gi, gj), name = tileName(ti, tj);
     let t = out.get(name);
-    if (!t) out.set(name, t = { t: g.t, generated: g.generated, step: STEP, hours: g.hours, cols: COLS, dist: [], c: {}, _d: new Map() });
+    if (!t) out.set(name, t = { t: g.t, generated: g.generated, step: STEP, hours: g.hours, ahead: g.ahead || 0, cols: COLS, dist: [], c: {}, _d: new Map() });
     if (!t._d.has(d)) { t._d.set(d, t.dist.length); t.dist.push(g.dist[d]); }
     t.c[`${gi},${gj}`] = [t._d.get(d), ...vals];
   }
@@ -45,10 +45,17 @@ export function pick(tile, lat, lon, now = Date.now()) {
     if (best) { row = best; k = r; }
   }
   if (!row) return null;
-  const [d, v, nc, v1, v24, mx] = row, f = x => x < 0 ? null : x / 10, val = f(v), b = val == null ? null : band(val);
+  // the hours in the row: this run's hour, then the hours ahead; the answer is the hour now (the latest not after now), the later ones
+  // go along as "ahead" so the widget can move on by itself when its next fetch is late
+  const f = x => x < 0 ? null : x / 10, slots = [];
+  for (let a = 0; 1 + (a + 1) * PER_HOUR <= row.length; a++) {
+    const [v, nc, v1, v24, mx] = row.slice(1 + a * PER_HOUR, 1 + (a + 1) * PER_HOUR), val = f(v), b = val == null ? null : band(val);
+    slots.push({ hour: tile.t + a * 36e5, v: val, nowcast: nc === 1, v1: f(v1), v24: f(v24), max: f(mx), band: b && { key: b.key, th: b.th, en: b.en, color: b.color } });
+  }
+  let s = 0; while (s + 1 < slots.length && slots[s + 1].hour <= now && slots[s + 1].v != null) s++;
+  if (slots[s].v == null) return null;
   return {
-    place: tile.dist[d] || null, v: val, nowcast: nc === 1, v1: f(v1), v24: f(v24), max: f(mx), hours: tile.hours,
-    band: b && { key: b.key, th: b.th, en: b.en, color: b.color }, hour: tile.t, generated: tile.generated,
-    ageH: tile.generated ? Math.round((now - tile.generated) / 36e5 * 10) / 10 : null, nearCells: k,
+    place: tile.dist[row[0]] || null, ...slots[s], hours: tile.hours, ahead: slots.slice(s + 1).filter(x => x.v != null),
+    generated: tile.generated, ageH: tile.generated ? Math.round((now - tile.generated) / 36e5 * 10) / 10 : null, nearCells: k,
   };
 }

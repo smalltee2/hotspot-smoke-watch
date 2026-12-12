@@ -92,9 +92,12 @@ See `README.md` for the method and data sources.
   workflow's Actions-cache path list: it changes the cache key and the next run starts without its state.
 - PM2.5 correction v2 (`scripts/ml2.mjs`) is a candidate run beside the live correction (`scripts/ml.mjs`): station-history inputs
   and a µg/m³ target, logged as `correctedML2` (the live one as `correctedML1`; `correctedML` is whichever is published).
-  `pmHighCheck` publishes v2 only while it catches at least as many hours above 37.5 µg/m³, with no larger false-alarm share and
-  no larger RMSE, over 14 days. Don't switch it on by hand or loosen the check to make it pass; judge PM2.5 changes by high hours
-  caught and false alarms as well as RMSE (`analysis/highpm_replay.py` reruns the diagnosis on any copy of the logs).
+  `pmHighCheck` publishes v2 only while it is better over 14 days by `highScore` (owner, 12 Dec 2026, also for the nowcast and the
+  diurnal shape): higher ETS for hours above 37.5 µg/m³ with the 95 % lower bound of the difference above 0 (bootstrap of whole
+  Thai days), no larger RMSE, and a frequency bias no further from 1. It replaced "no fewer hits, no larger false-alarm share, no
+  larger RMSE" after a backtest (1–12 Dec 2026, out of sample: more high hours caught, the same false-alarm share, lower RMSE).
+  Don't switch it on by hand or loosen the check to make it pass; judge PM2.5 changes by high hours caught and false alarms as
+  well as RMSE (`analysis/highpm_replay.py` reruns the diagnosis on any copy of the logs).
 - Station climatology (`scripts/climatology.mjs`, `.github/workflows/climatology.yml`, built once by hand) writes `data/static/pm-clim.json`,
   read by v2 as inputs. Changing v2's input list (`HIST_NAMES` in `scripts/ml2.mjs`) restarts its learning (`state.ml2.nFeat`) and
   its check counts only rows logged since (`state.ml2.since`): that is intended, don't carry old experts over.

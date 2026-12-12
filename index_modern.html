@@ -1992,8 +1992,10 @@ header.hdr-tighter .brand h1{display:none}
   html[data-mode=public] body.papp[data-view=home] .h-kind{color:#fff;font-size:var(--fs-xs);letter-spacing:.01em}
   html[data-mode=public] body.papp[data-view=home] .h-where h2{color:#fff;font-size:1.25rem;margin-top:3px}
   html[data-mode=public] body.papp[data-view=home] .h-main{order:2;flex-direction:column;align-items:center;gap:10px;margin:10px 0 0}
-  html[data-mode=public] body.papp[data-view=home] .h-val{align-items:baseline;gap:6px}
-  html[data-mode=public] body.papp[data-view=home] .h-val b{font:900 3.75rem/1 var(--font-data);font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.18)}
+  html[data-mode=public] body.papp[data-view=home] .h-val{align-items:center;gap:8px}
+  /* the number spans the unit and the method label beside it (owner, 12 Dec 2026): line box ~ digit height, unit on top, label at the digits' foot */
+  html[data-mode=public] body.papp[data-view=home] .h-unit{align-self:stretch;justify-content:space-between;padding:.2rem 0 .1rem}
+  html[data-mode=public] body.papp[data-view=home] .h-val b{font:900 min(4.6rem,17.5vw)/.8 var(--font-data);font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.18)}
   html[data-mode=public] body.papp[data-view=home] .h-val small{color:#fff;font-size:var(--fs-base)}
   html[data-mode=public] body.papp[data-view=home] .h-pmic{width:3.4rem;height:3.4rem;padding:3px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 2px 12px rgba(0,0,0,.18)}
   html[data-mode=public] body.papp[data-view=home] .h-badge{background:rgba(0,0,0,.24)!important;color:#fff!important;max-width:none;padding:5px 15px}

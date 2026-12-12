@@ -23,7 +23,9 @@ const LOC_WAIT = 10;
 async function where() {
   if (nums.length >= 2) return { lat: nums[0], lon: nums[1], fixed: true };
   try {
-    Location.setAccuracyToThreeKilometers();
+    // 100 m: a 3-km fix (as before 13 Dec 2026) is coarser than the 2.5-km cell and put the widget in the cell next to the page's
+    // (owner, 13 Dec 2026: Phayao 36.0 vs 35.6); the position is still rounded to the cell below before it leaves the phone
+    Location.setAccuracyToHundredMeters();
     const l = await Promise.race([Location.current(), new Promise(ok => Timer.schedule(LOC_WAIT * 1000, false, () => ok(null)))]);
     if (l && Number.isFinite(l.latitude)) return { lat: l.latitude, lon: l.longitude, t: Date.now() };
   } catch (e) { /* not allowed or no fix */ }

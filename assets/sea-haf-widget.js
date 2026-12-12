@@ -17,10 +17,17 @@ const par = String(args.widgetParameter || '').split(',').map(s => s.trim()).fil
 const EN = par.includes('en'), nums = par.map(Number).filter(Number.isFinite), T = (en, th) => EN ? en : th;
 const fm = FileManager.local(), cache = fm.joinPath(fm.documentsDirectory(), 'sea-haf-widget.json');
 
+// the phone's position now; when iOS gives none to the widget (location allowed only "While Using the App", or no fix within
+// LOC_WAIT s), the last position known is used and the widget says so, instead of showing an old place as if it were here
+const LOC_WAIT = 10;
 async function where() {
-  if (nums.length >= 2) return { lat: nums[0], lon: nums[1] };
-  try { Location.setAccuracyToThreeKilometers(); const l = await Location.current(); return { lat: l.latitude, lon: l.longitude }; }
-  catch (e) { const c = readCache(); return c && c.at ? c.at : null; }
+  if (nums.length >= 2) return { lat: nums[0], lon: nums[1], fixed: true };
+  try {
+    Location.setAccuracyToThreeKilometers();
+    const l = await Promise.race([Location.current(), new Promise(ok => Timer.schedule(LOC_WAIT * 1000, false, () => ok(null)))]);
+    if (l && Number.isFinite(l.latitude)) return { lat: l.latitude, lon: l.longitude, t: Date.now() };
+  } catch (e) { /* not allowed or no fix */ }
+  const c = readCache(); return c && c.at ? { ...c.at, stale: true } : null;
 }
 const readCache = () => { try { return fm.fileExists(cache) ? JSON.parse(fm.readString(cache)) : null; } catch (e) { return null; } };
 const cellCentre = x => (Math.floor(x / CELL + 1e-9) + 0.5) * CELL;
@@ -28,14 +35,14 @@ const hm = t => { const d = new DateFormatter(); d.dateFormat = 'HH:mm'; return 
 const one = v => v == null ? '–' : v.toFixed(1);
 
 async function load() {
-  const at = await where(); if (!at) return { err: T('Location not available', 'ไม่ทราบตำแหน่ง') };
+  const at = await where(); if (!at) return { err: T('Location not available: allow Scriptable "While Using the App or Widgets"', 'ไม่ทราบตำแหน่ง: ให้ Scriptable ใช้ตำแหน่ง "ขณะใช้แอปหรือวิดเจ็ต"') };
   const q = { lat: cellCentre(at.lat).toFixed(3), lon: cellCentre(at.lon).toFixed(3) };
   try {
     const r = new Request(`${API}?lat=${q.lat}&lon=${q.lon}`); r.timeoutInterval = 20; const j = await r.loadJSON();
     if (r.response.statusCode === 404) return { err: T('No value here (Thailand only)', 'ไม่มีค่าที่นี่ (เฉพาะประเทศไทย)') };
-    if (j && j.v != null) { fm.writeString(cache, JSON.stringify({ at, d: j })); return { d: j }; }
+    if (j && j.v != null) { const c = readCache(); fm.writeString(cache, JSON.stringify({ at: at.stale || at.fixed ? c && c.at : at, d: j })); return { d: j, stale: at.stale, since: at.t }; }
   } catch (e) { /* offline: the last answer below */ }
-  const c = readCache(); return c && c.d ? { d: c.d, old: true } : { err: T('Could not load', 'โหลดข้อมูลไม่ได้') };
+  const c = readCache(); return c && c.d ? { d: c.d, old: true, stale: at.stale, since: at.t } : { err: T('Could not load', 'โหลดข้อมูลไม่ได้') };
 }
 
 // the face of the band, as on the page (index.html pmIcon: smile, straight, frown, mask), on a white disc as on the phone's Home view;
@@ -94,7 +101,9 @@ function build(res) {
   }
   w.addSpacer();
   const late = d.ageH != null && d.ageH > 3;
-  txt((res.old ? T('Offline · ', 'ออฟไลน์ · ') : '') + (late ? T(`⚠ data ${Math.floor(d.ageH)} h old`, `⚠ ข้อมูลช้า ${Math.floor(d.ageH)} ชม.`) : T(`SEA-HAF · ${hm(d.generated)}`, `SEA-HAF · ${hm(d.generated)} น.`)), Font.systemFont(10));
+  // the place is the last one known when iOS gave the widget no position: say so (and since when) in place of the time line
+  if (res.stale) txt(T(`📍 last place${res.since ? ' · ' + hm(res.since) : ''}`, `📍 ตำแหน่งเดิม${res.since ? ' · ' + hm(res.since) + ' น.' : ''}`), Font.systemFont(10));
+  else txt((res.old ? T('Offline · ', 'ออฟไลน์ · ') : '') + (late ? T(`⚠ data ${Math.floor(d.ageH)} h old`, `⚠ ข้อมูลช้า ${Math.floor(d.ageH)} ชม.`) : T(`SEA-HAF · ${hm(d.generated)}`, `SEA-HAF · ${hm(d.generated)} น.`)), Font.systemFont(10));
   return w;
 }
 

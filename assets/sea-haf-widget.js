@@ -68,26 +68,26 @@ function build(res) {
   if (fam.startsWith('accessory')) {   // lock screen: plain text, the system colours it
     if (!d) { w.addText('PM2.5 –'); return w; }
     if (fam === 'accessoryInline') { w.addText(`PM2.5 ${one(d.v)} · ${EN ? d.band.en : d.band.th}`); return w; }
-    const a = w.addText('PM2.5'); a.font = Font.semiboldSystemFont(10); a.centerAlignText();
-    const b = w.addText(one(d.v)); b.font = Font.boldRoundedSystemFont(fam === 'accessoryCircular' ? 18 : 22); b.centerAlignText(); b.minimumScaleFactor = 0.6;
+    const a = w.addText('PM2.5'); a.font = Font.mediumSystemFont(10); a.centerAlignText();
+    const b = w.addText(one(d.v)); b.font = Font.mediumSystemFont(fam === 'accessoryCircular' ? 18 : 22); b.centerAlignText(); b.minimumScaleFactor = 0.6;
     if (fam === 'accessoryRectangular') { const c = w.addText(EN ? d.band.en : d.band.th); c.font = Font.systemFont(11); c.centerAlignText(); }
     return w;
   }
   w.backgroundGradient = sky(d ? d.band.key : 'none'); w.setPadding(12, 12, 10, 12);
   const txt = (s, font) => { const t = w.addText(s); t.font = font; t.textColor = INK; t.lineLimit = 1; t.minimumScaleFactor = 0.6; return t; };
-  if (!d) { txt('SEA-HAF PM2.5', Font.semiboldSystemFont(12)); w.addSpacer(6); txt(res.err, Font.systemFont(13)); return w; }
+  if (!d) { txt('SEA-HAF PM2.5', Font.mediumSystemFont(12)); w.addSpacer(6); txt(res.err, Font.systemFont(13)); return w; }
   const name = d.place ? (EN ? `${d.place.en}, ${d.place.pen}` : `${/^TH10/.test(d.place.c) ? 'เขต' : 'อ.'}${d.place.th} ${d.place.pth === 'กรุงเทพมหานคร' ? '' : 'จ.' + d.place.pth}`.trim()) : '';
-  txt(name || 'SEA-HAF', Font.semiboldSystemFont(12));
+  txt(name || 'SEA-HAF', Font.mediumSystemFont(13));
   w.addSpacer(2);
   const row = w.addStack(); row.centerAlignContent();
   const ic = row.addImage(face(d.band.key, d.band.color)), isz = fam === 'small' ? 30 : 36; ic.imageSize = new Size(isz, isz);
   row.addSpacer(fam === 'small' ? 4 : 8);
-  const n = row.addText(one(d.v)); n.font = Font.boldRoundedSystemFont(fam === 'small' ? 36 : 40); n.textColor = INK; n.minimumScaleFactor = 0.5; n.lineLimit = 1;
+  const n = row.addText(one(d.v)); n.font = Font.lightSystemFont(fam === 'small' ? 38 : 44); n.textColor = INK; n.minimumScaleFactor = 0.5; n.lineLimit = 1;   // light, as the system's own widgets (Weather) set their large number
   const meth = d.nowcast ? T('NowCast 12 h', 'NowCast 12 ชม.') : T('1-h value', 'ค่า 1 ชม.');
-  if (fam === 'small') txt(`µg/m³ · ${meth}`, Font.mediumSystemFont(10));   // no room for the unit beside the face and the number
-  else { row.addSpacer(3); const u = row.addText('µg/m³'); u.font = Font.semiboldSystemFont(11); u.textColor = INK; txt(meth, Font.mediumSystemFont(10)); }
+  if (fam === 'small') txt(`µg/m³ · ${meth}`, Font.systemFont(10));   // no room for the unit beside the face and the number
+  else { row.addSpacer(3); const u = row.addText('µg/m³'); u.font = Font.systemFont(11); u.textColor = INK; txt(meth, Font.systemFont(10)); }
   w.addSpacer(3);
-  txt(EN ? d.band.en : d.band.th, Font.boldSystemFont(fam === 'small' ? 12 : 14));
+  txt(EN ? d.band.en : d.band.th, Font.mediumSystemFont(fam === 'small' ? 12 : 14));
   if (fam !== 'small') {
     w.addSpacer(3);
     txt(T(`24-h mean ${one(d.v24)} · highest next ${d.hours} h ${one(d.max)}`, `เฉลี่ย 24 ชม. ${one(d.v24)} · สูงสุด ${d.hours} ชม. ข้างหน้า ${one(d.max)}`), Font.systemFont(12));

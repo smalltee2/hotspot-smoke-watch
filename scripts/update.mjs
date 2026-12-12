@@ -1687,7 +1687,7 @@ async function main() {
       const xr = exclRows(T, CFG.excludeStations, ex.meta, vals, refs);
       await appendCSV(path.join(DATA, 'history', new Date(T).toISOString().slice(0, 7), `excl-${new Date(T).toISOString().slice(0, 10).replace(/-/g, '')}.csv`), EXCL_HEADER, xr);
       log(`excluded sensors (log only): ${xr.length} rows for ${new Date(T).toISOString().slice(0, 13)}Z, ${vals.size} with a value (${xr.map(r => `${r[1]} ${r[5] === '' ? '–' : r[5]} vs ${r[7] === '' ? '–' : r[7]} (${r[6]} ref)`).join(', ')})`);
-    } else if (ids.length) log(`excluded sensors (log only): 0 rows (${newRun ? 'logs of this hour already written' : `run before minute ${LOG_MINUTE}`})`);   // every CAMS run says so (the health check reads this line)
+    } else if (ids.length) log(`excluded sensors (log only): 0 rows (${logSlot ? 'logs of this hour already written' : `run before minute ${LOG_MINUTE}`})`);   // every CAMS run says so (the health check reads this line)
     // once a Thai day, from 02:00 Thai time (yesterday's last hour is logged by then): the last EXCL.days whole days
     const yday = thaiDate(now - 24 * HOUR);
     if (ids.length && ex.sumDay !== yday && new Date(now + 7 * HOUR).getUTCHours() >= 2) {

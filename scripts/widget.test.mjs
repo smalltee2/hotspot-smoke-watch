@@ -1,0 +1,42 @@
+// the widget's tiles and the cell lookup of /api/now (cloudflare/pages/functions/_widget.js)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { toTiles, pick, cellOf, tileOf, tileName, band, STEP } from '../cloudflare/pages/functions/_widget.js';
+import { onRequestGet } from '../cloudflare/pages/functions/api/now.js';
+
+// a 3 × 4 grid of 0.05° cells from 19.10 N, 99.70 E (one 1° tile), as SEAHAF_widgetGrid gives it; cell 5 (row 1, column 1) has no value
+const grid = { t: 1797030000000, generated: 1797028800000, step: 0.05, lat0: 19.1, lon0: 99.7, nlat: 3, nlon: 4, hours: 6,
+  dist: [{ c: 'TH5601', th: 'เมืองพะเยา', en: 'Mueang Phayao', pth: 'พะเยา', pen: 'Phayao' }, { c: 'TH5602', th: 'จุน', en: 'Chun', pth: 'พะเยา', pen: 'Phayao' }],
+  cells: [[0, 0, 440, 1, 478, 338, 492], [1, 0, 375, 1, 380, 300, 400], [5, 1, -1, 0, -1, -1, -1], [6, 1, 150, 0, 150, 120, 160]] };
+
+test('tiles hold each cell under its global index, with the districts of the tile', () => {
+  const tiles = toTiles(grid), [gi, gj] = cellOf(19.125, 99.725), name = tileName(...tileOf(gi, gj));
+  assert.equal(tiles.size, 1); const t = tiles.get(name);
+  assert.equal(Object.keys(t.c).length, 4); assert.equal(t.dist.length, 2);
+  assert.deepEqual(t.c[`${Math.round(19.1 / STEP)},${Math.round(99.7 / STEP)}`], [0, 440, 1, 478, 338, 492]);
+});
+
+test('pick: the cell itself, the nearest cell with a value when it has none, nothing far away', () => {
+  const t = toTiles(grid).values().next().value;
+  const a = pick(t, 19.101, 99.701, grid.generated + 1800e3);
+  assert.equal(a.v, 44); assert.equal(a.nowcast, true); assert.equal(a.v1, 47.8); assert.equal(a.v24, 33.8); assert.equal(a.max, 49.2);
+  assert.equal(a.place.th, 'เมืองพะเยา'); assert.equal(a.band.key, 'aq4'); assert.equal(a.ageH, 0.5); assert.equal(a.nearCells, 0);
+  const b = pick(t, 19.176, 99.776); assert.equal(b.nearCells, 1); assert.ok(b.v != null);   // cell 5 has no value: a neighbour
+  assert.equal(pick(t, 19.5, 99.5), null); assert.equal(pick(null, 19.1, 99.9), null);
+});
+
+test('PCD bands as on the page: 37.5 is still moderate, 37.6 is not', () => {
+  assert.equal(band(15).key, 'aq1'); assert.equal(band(37.5).key, 'aq3'); assert.equal(band(37.6).key, 'aq4'); assert.equal(band(75.1).key, 'aq5');
+});
+
+test('/api/now: 400 without a position, the value of the cell, 404 outside, 503 without the files', async () => {
+  const tiles = toTiles(grid), files = new Map([...tiles].map(([n, t]) => [`/data/widget/${n}`, JSON.stringify(t)]));
+  files.set('/data/widget/index.json', JSON.stringify({ tiles: [...tiles.keys()] }));
+  // a missing file comes back as the page, status 200 (Pages' fallback without a 404.html)
+  const env = fs => ({ ASSETS: { fetch: async u => fs.has(new URL(u).pathname) ? new Response(fs.get(new URL(u).pathname)) : new Response('<!doctype html>', { status: 200 }) } });
+  const ask = async (q, fs = files) => { const r = await onRequestGet({ request: new Request(`https://x.test/api/now${q}`), env: env(fs) }); return [r.status, await r.json()]; };
+  assert.equal((await ask(''))[0], 400); assert.equal((await ask('?lat=abc&lon=1'))[0], 400);
+  const [s, j] = await ask('?lat=19.12&lon=99.76'); assert.equal(s, 200); assert.equal(j.v, 37.5); assert.equal(j.band.key, 'aq3');
+  assert.equal((await ask('?lat=13.75&lon=100.5'))[0], 404);
+  assert.equal((await ask('?lat=13.75&lon=100.5', new Map()))[0], 503);
+});

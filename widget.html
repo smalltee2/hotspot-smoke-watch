@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>วิดเจ็ต SEA-HAF · PM2.5 widget</title>
+<meta name="description" content="วิดเจ็ตค่าฝุ่น PM2.5 บนหน้าจอโฮมของ iPhone จาก SEA-HAF · A PM2.5 home-screen widget for iPhone">
+<link rel="icon" href="assets/icon-192.png">
+<style>
+:root{--bg:#f6f8fa;--panel:#fff;--fg:#0b1220;--muted:#475467;--line:#d0d5dd;--acc:#1d4ed8;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1220;--panel:#141c2b;--fg:#e8edf4;--muted:#a9b4c4;--line:#2b3648;--acc:#8ab4ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI","Noto Sans Thai",sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;margin:.2em 0 .4em}h2{font-size:1.15rem;margin:1.6em 0 .5em}
+p,li{color:var(--fg)}.note{color:var(--muted);font-size:.9rem}
+a{color:var(--acc)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}
+ol{padding-left:1.3em}li{margin:.35em 0}
+button{font:inherit;font-weight:700;padding:10px 16px;border-radius:12px;border:0;background:var(--acc);color:#fff;cursor:pointer;min-height:44px}
+@media (prefers-color-scheme:dark){button{color:#0b1220}}
+pre{overflow:auto;max-height:220px;font-size:.75rem;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+.demo{display:flex;gap:12px;flex-wrap:wrap}
+.w{width:150px;height:150px;border-radius:22px;padding:12px;color:#0b1220;display:flex;flex-direction:column;font-size:12px;line-height:1.25}
+.w b.n{font:800 40px/1 system-ui,-apple-system,sans-serif}.w .s{margin-top:auto;font-size:10px}
+.lang{display:block;text-align:right;font-size:.9rem;min-height:24px}
+</style>
+</head>
+<body>
+<main>
+<a class="lang" href="./">← SEA-HAF</a>
+<h1>วิดเจ็ตค่าฝุ่นบนหน้าจอโฮม</h1>
+<p>ดูค่า PM2.5 ตรงที่คุณอยู่บนหน้าจอโฮมหรือหน้าจอล็อกของ iPhone โดยไม่ต้องเปิดเว็บ ค่าเดียวกับหน้าแรกของ SEA-HAF คือค่า NowCast 12 ชม. (วิธีของ US EPA) เทียบเกณฑ์สีของ คพ. พร้อมค่าเฉลี่ย 24 ชม. และค่าสูงสุดใน 6 ชม. ข้างหน้า ข้อมูลอัปเดตทุกชั่วโมง ตอนนี้ใช้ได้เฉพาะในประเทศไทย</p>
+<div class="demo" aria-hidden="true">
+  <div class="w" style="background:#ff8a3a"><span>อ.เมืองพะเยา จ.พะเยา</span><b class="n">44.0</b><span>NowCast 12 ชม.</span><b>เริ่มมีผลกระทบต่อสุขภาพ</b><span class="s">SEA-HAF · 07:40 น.</span></div>
+  <div class="w" style="background:#51c26a"><span>อ.หาดใหญ่ จ.สงขลา</span><b class="n">8.5</b><span>NowCast 12 ชม.</span><b>ดีมาก</b><span class="s">SEA-HAF · 07:40 น.</span></div>
+</div>
+
+<h2>ติดตั้งบน iPhone (ใช้แอป Scriptable ฟรี)</h2>
+<div class="card"><ol>
+<li>ติดตั้งแอป <b>Scriptable</b> จาก App Store (ฟรี ผู้พัฒนา Simon B. Støvring)</li>
+<li>กดปุ่มนี้เพื่อคัดลอกสคริปต์ <button type="button" id="copy">คัดลอกสคริปต์</button> <span id="copied" class="note" role="status"></span></li>
+<li>เปิด Scriptable กด <b>+</b> มุมขวาบน วางสคริปต์ แล้วตั้งชื่อ (แตะชื่อด้านบน) ว่า <b>SEA-HAF</b> กด Done</li>
+<li>กดค้างที่หน้าจอโฮม กด <b>+</b> (หรือ "แก้ไข" › "เพิ่มวิดเจ็ต") เลือก <b>Scriptable</b> เลือกขนาดเล็กหรือกลาง แล้วกดเพิ่ม</li>
+<li>กดค้างที่วิดเจ็ต เลือก <b>แก้ไขวิดเจ็ต</b> ตรง Script เลือก <b>SEA-HAF</b></li>
+<li>เมื่อแอปขออนุญาตใช้ตำแหน่ง ให้เลือก "ขณะใช้แอปหรือวิดเจ็ต"</li>
+</ol>
+<p class="note">ตัวเลือก: ช่อง Parameter ของวิดเจ็ตใส่ <code>18.79,98.98</code> เพื่อดูค่าของที่ใดที่หนึ่งแทนตำแหน่งปัจจุบัน หรือใส่ <code>en</code> เพื่อแสดงภาษาอังกฤษ บนหน้าจอล็อกก็เพิ่มได้ (iOS 16 ขึ้นไป) แตะวิดเจ็ตเพื่อเปิดหน้า SEA-HAF</p></div>
+
+<h2>Android</h2>
+<p>ยังไม่มีวิดเจ็ตสำหรับ Android ตอนนี้เพิ่มหน้า SEA-HAF ไว้บนหน้าจอโฮมได้ (Chrome › เมนู ⋮ › เพิ่มลงในหน้าจอหลัก) และเปิดการแจ้งเตือนฝุ่นจากปุ่ม 🔔 บนหน้าแรก</p>
+
+<h2>ความเป็นส่วนตัว</h2>
+<p class="note">ตำแหน่งของคุณถูกปัดเป็นช่องขนาดประมาณ 5 กม. บนเครื่องก่อนส่ง และระบบใช้เพื่อหาค่าเท่านั้น ไม่บันทึกไว้ สคริปต์อ่านอย่างเดียว ไม่ส่งข้อมูลอื่นออกจากเครื่อง ดูโค้ดทั้งหมดได้ด้านล่าง</p>
+<details><summary>ดูสคริปต์</summary><pre id="code">กำลังโหลด…</pre><p class="note"><a href="assets/sea-haf-widget.js" download>ดาวน์โหลดไฟล์ sea-haf-widget.js</a></p></details>
+
+<hr style="border:0;border-top:1px solid var(--line);margin:28px 0">
+<section lang="en">
+<h2>Home-screen widget (English)</h2>
+<p>PM2.5 where you are, on the iPhone home or lock screen: the same number as the SEA-HAF home view (the 12-h NowCast, US EPA method, on the Thai PCD bands), with the 24-h mean and the highest hour of the next 6 h. Updated hourly; Thailand only.</p>
+<ol>
+<li>Install <b>Scriptable</b> (free) from the App Store.</li>
+<li>Copy the script with the button above (<b>คัดลอกสคริปต์</b> = copy the script).</li>
+<li>In Scriptable tap <b>+</b>, paste it and name it <b>SEA-HAF</b>.</li>
+<li>Long-press the home screen, tap <b>+</b>, choose <b>Scriptable</b>, a small or medium size, and add it.</li>
+<li>Long-press the widget, <b>Edit Widget</b>, Script: <b>SEA-HAF</b>. Parameter <code>en</code> for English, or <code>lat,lon</code> for a fixed place.</li>
+<li>Allow location "While Using the App or Widgets".</li>
+</ol>
+<p class="note">Your location is rounded to a 5-km cell on the phone before it is sent, and is used only to look up the value; it is not stored. Android has no widget yet: add the page to the home screen from Chrome's menu and turn on the 🔔 alerts.</p>
+</section>
+</main>
+<script>
+(async()=>{ const pre=document.getElementById('code'), st=document.getElementById('copied'); let code='';
+  try{ const r=await fetch('assets/sea-haf-widget.js',{cache:'no-store'}); code=r.ok?await r.text():''; }catch(e){}
+  pre.textContent=code||'โหลดสคริปต์ไม่ได้ · could not load the script';
+  document.getElementById('copy').onclick=async()=>{ if(!code) return; try{ await navigator.clipboard.writeText(code); st.textContent='คัดลอกแล้ว · copied'; }
+    catch(e){ const s=getSelection(), rg=document.createRange(); pre.parentElement.open=true; rg.selectNodeContents(pre); s.removeAllRanges(); s.addRange(rg); st.textContent='เลือกข้อความแล้ว กด "คัดลอก" · selected: tap Copy'; } };
+})();
+</script>
+</body>
+</html>

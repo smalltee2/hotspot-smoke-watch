@@ -761,6 +761,19 @@
    "stepId": "push"
   },
   {
+   "id": "widget",
+   "what": "the phone home-screen widget (iPhone, Scriptable): the Home number at every 0.05° cell of the Thai districts from the built page in headless Chrome, served by /api/now (owner, 12 Dec 2026)",
+   "code": [
+    "scripts/widget.mjs",
+    "cloudflare/pages/functions/api/now.js",
+    "cloudflare/pages/functions/_widget.js",
+    "assets/sea-haf-widget.js",
+    "widget.html"
+   ],
+   "step": "Widget data",
+   "stepId": "widget"
+  },
+  {
    "id": "push-fast",
    "what": "fast PM2.5 alerts between the hourly runs (push-fast.yml at :02, :17, :47: the live page, and the newest Air4Thai hour within 20 km)",
    "code": [

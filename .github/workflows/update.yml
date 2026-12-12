@@ -373,7 +373,7 @@ jobs:
         id: widget
         if: always() && steps.build.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 4
+        timeout-minutes: 6
         run: node scripts/widget.mjs _site
 
       # The site on Cloudflare Pages (https://sea-haf.pages.dev): direct upload with wrangler of _site, plus the Pages

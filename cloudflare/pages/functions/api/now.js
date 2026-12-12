@@ -1,6 +1,6 @@
 // GET /api/now?lat=..&lon=.. → the PM2.5 of the Home view at that place, for the phone home-screen widget (owner, 12 Dec 2026;
 // assets/sea-haf-widget.js). The values are the page's own (scripts/widget.mjs reads them from the page in headless Chrome once an
-// hour and writes data/widget/<tile>.json); this Function only picks the 0.05° cell. Thailand only (cells inside a Thai district).
+// hour and writes data/widget/<tile>.json); this Function only picks the 0.025° cell. Thailand only (cells inside a Thai district).
 // The position is used for the lookup and not stored or logged. Public, no key; cached 5 minutes per cell.
 import { cellOf, tileOf, tileName, pick } from '../_widget.js';
 const reply = (body, status = 200, cache = 'no-store') => new Response(JSON.stringify(body),

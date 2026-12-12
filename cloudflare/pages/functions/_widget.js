@@ -1,8 +1,9 @@
 // The phone home-screen widget's data (owner, 12 Dec 2026). Shared by scripts/widget.mjs (writes the tiles, once an hour, from the
 // page's own values in headless Chrome: window.SEAHAF_widgetGrid) and functions/api/now.js (answers the widget with one cell).
-// A cell is 0.05° (about 5 km, the cell of the phone alerts); a tile is 1° (20 × 20 cells), data/widget/<ti>_<tj>.json, so the
+// A cell is 0.025° (about 2.5 km, the map's own grid; owner, 12 Dec 2026: at 0.05° the widget was up to 3 µg/m³ and a district
+// away from the page in Bangkok); a tile is 1° (40 × 40 cells), data/widget/<ti>_<tj>.json, so the
 // Function reads one small file per request. Only cells inside a Thai district are kept.
-export const STEP = 0.05, PER = 20, NEAR = 2;   // NEAR: cells looked at around a cell without a value (about 10 km)
+export const STEP = 0.025, PER = 40, NEAR = 4;   // NEAR: cells looked at around a cell without a value (about 10 km)
 export const COLS = ['dist', 'v', 'nowcast', 'v1', 'v24', 'max'], PER_HOUR = 5;   // after dist: these five for this hour, then for each hour ahead
 // the Thai PCD bands of the page (index.html PCD, from 1 Jun 2023; 37.5 itself is still yellow) and the page's dark-theme colours (the brighter set: dark text #0b1220 on them is 6.1–10.5:1)
 export const BANDS = [

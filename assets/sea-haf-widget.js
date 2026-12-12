@@ -64,7 +64,7 @@ function face(key, color) {
 
 function build(res) {
   const w = new ListWidget(), fam = config.widgetFamily || 'small', d = res.d;
-  w.url = SITE; w.refreshAfterDate = new Date(Date.now() + 30 * 60e3);
+  w.url = SITE; w.refreshAfterDate = new Date(Date.now() + 15 * 60e3);   // a wish: iOS decides when the widget runs again
   if (fam.startsWith('accessory')) {   // lock screen: plain text, the system colours it
     if (!d) { w.addText('PM2.5 –'); return w; }
     if (fam === 'accessoryInline') { w.addText(`PM2.5 ${one(d.v)} · ${EN ? d.band.en : d.band.th}`); return w; }
@@ -98,6 +98,13 @@ function build(res) {
   return w;
 }
 
-const w = build(await load());
+// the hour now: the answer holds the following hours too (as the page would show them with the same run), so a late or failed fetch
+// still shows the current hour's value
+function nowSlot(res) {
+  const d = res.d; if (!d || !Array.isArray(d.ahead)) return res;
+  let cur = d; for (const a of d.ahead) if (a.hour <= Date.now() && a.v != null) cur = { ...d, ...a };
+  return { ...res, d: cur };
+}
+const w = build(nowSlot(await load()));
 if (config.runsInWidget) Script.setWidget(w); else if ((config.widgetFamily || '') === '') await w.presentMedium();
 Script.complete();

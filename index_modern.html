@@ -4970,9 +4970,11 @@ function heroVals(lat,lon,t0){ const ser=Array.from({length:24},(_,k)=>totalAt(l
   return {v:vNC!=null?vNC:v1,vNC,v1,v24}; }
 // for scripts/widget.mjs (headless Chrome on the built site, once an hour; owner, 12 Dec 2026): the Home number at the centre of every
 // WIDGET_STEP cell (0.05°, about 5 km, the cell of the phone alerts) inside a Thai district, with the highest 1-h value of the next
-// PUSH.hours hours and the district. The phone widget (/api/now, assets/sea-haf-widget.js) reads the cell of the viewer's location.
+// PUSH.hours hours and the district, for this hour and the next WIDGET_AHEAD hours. The phone widget (/api/now, assets/sea-haf-widget.js) reads the cell of the viewer's location.
 // Values ×10 as integers, -1 = no value; d = index into dist (-1 = outside the Thai districts, no cell kept).
-const WIDGET_STEP=0.05;
+// WIDGET_AHEAD: the same five numbers for the next hours too, as the page would show them at that hour with this run's data, so the
+// widget shows the current hour's value when the next run or the phone's next fetch is late (owner, 12 Dec 2026: widget behind the page)
+const WIDGET_STEP=0.05, WIDGET_AHEAD=3;
 window.SEAHAF_widgetGrid=async()=>{ await BOOT; if(!P.data||!P.data.grid) return null; const A=await loadAdm(2); if(!A) return null;
   const tNow=Math.floor(Date.now()/HR)*HR, st=WIDGET_STEP, q10=v=>v==null?-1:Math.round(v*10);
   let w=180,so=90,e=-180,n=-90; for(const q of A.idx){ w=Math.min(w,q.b[0]); so=Math.min(so,q.b[1]); e=Math.max(e,q.b[2]); n=Math.max(n,q.b[3]); }
@@ -4980,10 +4982,12 @@ window.SEAHAF_widgetGrid=async()=>{ await BOOT; if(!P.data||!P.data.grid) return
   const dist=[], di=new Map(), cells=[];
   for(let i=0;i<nlat;i++) for(let j=0;j<nlon;j++){ const lat=lat0+(i+0.5)*st, lon=lon0+(j+0.5)*st, d=admAt(2,lat,lon); if(!d) continue;
     if(!di.has(d.c)){ di.set(d.c,dist.length); dist.push({c:d.c,th:d.th,en:d.en,pth:d.pth,pen:d.pen}); }
-    const h=heroVals(lat,lon,tNow); let mx=null; for(let k=1;k<=PUSH.hours;k++){ const x=totalAt(lat,lon,tNow+k*HR); if(x!=null&&(mx==null||x>mx)) mx=x; }
-    cells.push([i*nlon+j,di.get(d.c),q10(h.v),h.vNC!=null?1:0,q10(h.v1),q10(h.v24),q10(mx)]); }
-  return {t:tNow,generated:P.data.generated,step:st,lat0:+lat0.toFixed(4),lon0:+lon0.toFixed(4),nlat,nlon,hours:PUSH.hours,
-    cols:['cell','dist','v','nowcast','v1','v24','max'],dist,cells}; };
+    const row=[i*nlon+j,di.get(d.c)];
+    for(let a=0;a<=WIDGET_AHEAD;a++){ const t=tNow+a*HR, h=heroVals(lat,lon,t); let mx=null; for(let k=1;k<=PUSH.hours;k++){ const x=totalAt(lat,lon,t+k*HR); if(x!=null&&(mx==null||x>mx)) mx=x; }
+      row.push(q10(h.v),h.vNC!=null?1:0,q10(h.v1),q10(h.v24),q10(mx)); }
+    cells.push(row); }
+  return {t:tNow,generated:P.data.generated,step:st,lat0:+lat0.toFixed(4),lon0:+lon0.toFixed(4),nlat,nlon,hours:PUSH.hours,ahead:WIDGET_AHEAD,
+    cols:['cell','dist','v','nowcast','v1','v24','max','…'],dist,cells}; };
 // the map is locked to the chosen area, so a place outside it could not be shown (owner, 27 Nov 2026: the locate button left the
 // map where it was). Going to a place outside the area widens the area first: to Thailand when the place is in Thailand, else
 // to the whole map; a toast says so. Returns false when the place is outside the page's map altogether.

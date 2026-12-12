@@ -1903,6 +1903,7 @@ header.hdr-tighter .brand h1{display:none}
   .h-adv{margin:8px 0 0;padding:8px 10px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:var(--fs-sm);line-height:1.45;color:var(--fg)}
   .h-adv:empty{display:none}
   /* the state of the data: the time of the run shown; more than 3 h old, a clear note; a failed load, a retry button */
+  .h-unit{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px}.h-meth{font-size:var(--fs-xs);font-weight:600;color:var(--muted);white-space:nowrap}.h-meth:empty{display:none}
   .h-sub{margin:0;font-size:var(--fs-sm);color:var(--muted);font-variant-numeric:tabular-nums}.h-sub[hidden]{display:none}
   .h-time{margin:6px 0 0;font-size:var(--fs-xs);color:var(--muted)}.h-time[hidden],.h-retry[hidden]{display:none}
   .h-time.stale{padding:6px 10px;border-radius:10px;border:1px solid var(--aq4);background:color-mix(in srgb,var(--aq4) 14%,var(--panel));color:var(--fg);font-weight:600;font-size:var(--fs-sm)}
@@ -1997,6 +1998,7 @@ header.hdr-tighter .brand h1{display:none}
   html[data-mode=public] body.papp[data-view=home] .h-pmic{width:3.4rem;height:3.4rem;padding:3px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 2px 12px rgba(0,0,0,.18)}
   html[data-mode=public] body.papp[data-view=home] .h-badge{background:rgba(0,0,0,.24)!important;color:#fff!important;max-width:none;padding:5px 15px}
   html[data-mode=public] body.papp[data-view=home] .h-sub{color:#fff;font-weight:600}
+  html[data-mode=public] body.papp[data-view=home] .h-meth{color:#fff;font-weight:600;letter-spacing:.01em}
   html[data-mode=public] body.papp[data-view=home] .h-time{order:3;color:#fff;margin:12px 0 0;max-width:36em}
   html[data-mode=public] body.papp[data-view=home] .h-time.stale{background:rgba(0,0,0,.3);border-color:#fff}
   html[data-mode=public] body.papp[data-view=home] .h-retry{order:5;background:#fff;border-color:#fff;color:#0f172a}
@@ -2217,7 +2219,7 @@ header.hdr-tighter .brand h1{display:none}
           <div class="h-where"><span class="h-kind" id="hKind"></span><h2 id="hPlaceName" data-th="ฝุ่นตรงที่คุณอยู่">PM2.5 where you are</h2></div>
         </div>
         <div class="h-main">
-          <div class="h-val"><span class="h-pmic" id="hPmIc" aria-hidden="true"></span><b id="hPm">–</b><small>µg/m³</small></div>
+          <div class="h-val"><span class="h-pmic" id="hPmIc" aria-hidden="true"></span><b id="hPm">–</b><span class="h-unit"><small>µg/m³</small><span class="h-meth" id="hPmMeth"></span></span></div>
           <span class="h-badge" id="hBadge"></span>
           <p class="h-sub" id="hPmSub" hidden></p>
         </div>
@@ -7924,7 +7926,9 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     const ser=q&&P.data?Array.from({length:24},(_,k)=>totalAt(q.lat,q.lon,t0-k*HR)):null, v1=ser?ser[0]:null, vNC=ser?nowcast(ser):null;
     const ok24=ser?ser.filter(x=>x!=null):[], v24=ok24.length>=18?ok24.reduce((a,b)=>a+b,0)/ok24.length:null;
     const v=vNC!=null?vNC:v1, hero=$('hHero');
-    if($('hPmSub')){ const sb=$('hPmSub'), bits=[]; if(v!=null){ bits.push(vNC!=null?T('NowCast 12 h','NowCast 12 ชม.'):T('1-h value','ค่า 1 ชม.'));
+    // what the number is, small under its unit (owner, 12 Dec 2026: beside the number, not in the way); the 1-h value and the 24-h mean below
+    if($('hPmMeth')) $('hPmMeth').textContent=v==null?'':vNC!=null?T('NowCast 12 h','NowCast 12 ชม.'):T('1-h value','ค่า 1 ชม.');
+    if($('hPmSub')){ const sb=$('hPmSub'), bits=[]; if(v!=null){
       if(vNC!=null&&v1!=null) bits.push(T(`1 h ${fmtN(v1)}`,`ค่า 1 ชม. ${fmtN(v1)}`)); if(v24!=null) bits.push(T(`24-h mean ${fmtN(v24)}`,`เฉลี่ย 24 ชม. ${fmtN(v24)}`)); }
       sb.hidden=!bits.length; sb.textContent=bits.join(' · '); }
     // what state the data is in: failed (with a retry), the time of the run shown, and a clear note when it is more than 3 h old

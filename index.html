@@ -6350,7 +6350,9 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     const ser=q&&P.data?Array.from({length:24},(_,k)=>totalAt(q.lat,q.lon,t0-k*HR)):null, v1=ser?ser[0]:null, vNC=ser?nowcast(ser):null;
     const ok24=ser?ser.filter(x=>x!=null):[], v24=ok24.length>=18?ok24.reduce((a,b)=>a+b,0)/ok24.length:null;
     const v=vNC!=null?vNC:v1, hero=$('hHero');
-    if($('hPmSub')){ const sb=$('hPmSub'), bits=[]; if(v!=null){ bits.push(vNC!=null?T('NowCast 12 h','NowCast 12 ชม.'):T('1-h value','ค่า 1 ชม.'));
+    // what the number is, small under its unit (owner, 12 Dec 2026: beside the number, not in the way); the 1-h value and the 24-h mean below
+    if($('hPmMeth')) $('hPmMeth').textContent=v==null?'':vNC!=null?T('NowCast 12 h','NowCast 12 ชม.'):T('1-h value','ค่า 1 ชม.');
+    if($('hPmSub')){ const sb=$('hPmSub'), bits=[]; if(v!=null){
       if(vNC!=null&&v1!=null) bits.push(T(`1 h ${fmtN(v1)}`,`ค่า 1 ชม. ${fmtN(v1)}`)); if(v24!=null) bits.push(T(`24-h mean ${fmtN(v24)}`,`เฉลี่ย 24 ชม. ${fmtN(v24)}`)); }
       sb.hidden=!bits.length; sb.textContent=bits.join(' · '); }
     // what state the data is in: failed (with a retry), the time of the run shown, and a clear note when it is more than 3 h old

@@ -4009,7 +4009,9 @@ const curRK=()=>P.data?(aOn()&&P.data.rkA?P.data.rkA:P.data.rk):null;
 let MLF=null;
 // the map correction at 0.025° (data/rk-bias.json, rk-bias-A.json: integers ×scale as differences along x); latest.json keeps a 0.1° copy
 const RKF={};
-async function loadRkFine(){ for(const rk of [P.data&&P.data.rk,P.data&&P.data.rkA]){ const m=rk&&rk.biasFine; if(!m) continue;
+// only the one in use (curRK: rkA on the public page) is fetched: the other 0.025° file, about 390 kB, was downloaded by every viewer and
+// never read (owner, 13 Dec 2026: first-load size). The developer page's assimilation switch calls runAuto, which comes back here.
+async function loadRkFine(){ for(const rk of [curRK()]){ const m=rk&&rk.biasFine; if(!m) continue;
     const key=m.file+'|'+P.data.generated; if(RKF[m.file]&&RKF[m.file].key===key){rk.biasF=RKF[m.file].G; continue;}
     try{const r=await fetch(m.file+'?g='+P.data.generated); if(!r.ok) continue; const F=await r.json(); const v=new Float32Array(F.nx*F.ny);
       for(let iy=0;iy<F.ny;iy++){let q=0; for(let ix=0;ix<F.nx;ix++){const k=iy*F.nx+ix; q+=F.values[k]; v[k]=q/F.scale;}}

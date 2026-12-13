@@ -6271,11 +6271,11 @@ function needAdm2(){ if(ADM[2]||needAdm2.req||!P.data?.grid) return; needAdm2.re
 // read as the next 24 h, though a running 24-h mean of the coming hours is mostly air already breathed). The rule is not changed:
 // the hours from now on at which the running 24-h mean (≥ 18 of 24 values; F = a station's own forecast 24-h means, when it has them)
 // is above 37.5 µg/m³ or the hour itself above 75. t0 / t1 = the first and last such hour, now = it holds from the first hour on,
-// open = it holds to the end of the forecast. null = no such hour.
-function warnSpan(H,ser,F,now){ if(!H||!ser) return null; let t0=null,t1=null,first=null,last=null;
+// open = it holds to the end of the forecast. null = no such hour. lo: the 24-h level (the watch passes WATCH_LO).
+function warnSpan(H,ser,F,now,lo=37.5){ if(!H||!ser) return null; let t0=null,t1=null,first=null,last=null;
   for(let i=0;i<H.length;i++){ const t=H[i]; if(t<now) continue; let a=0,n=0; for(let j=Math.max(0,i-23);j<=i;j++){ const x=ser[j]; if(x!=null){a+=x;n++;} }
     let m=n>=18?a/n:null; if(F&&t>now&&F[i]!=null&&(m==null||F[i]>m)) m=F[i]; if(m==null&&ser[i]==null) continue;
-    if(first==null) first=t; last=t; if((m!=null&&m>37.5)||(ser[i]!=null&&ser[i]>75)){ if(t0==null) t0=t; t1=t; } }
+    if(first==null) first=t; last=t; if((m!=null&&m>lo)||(ser[i]!=null&&ser[i]>75)){ if(t0==null) t0=t; t1=t; } }
   return t0==null?null:{t0,t1,now:t0===first,open:t1===last}; }
 const spanJoin=L=>{ L=L.filter(Boolean); return L.length?{t0:Math.min(...L.map(x=>x.t0)),t1:Math.max(...L.map(x=>x.t1)),now:L.some(x=>x.now),open:L.some(x=>x.open)}:null; };
 // a forecast hour said as a part of a Thai day ("this evening", "tomorrow morning"): the end of a warning is a forecast, not known to the hour
@@ -6374,11 +6374,11 @@ const WATCH_LO=32.5;
 function watchPlaces(){ if(!P.data?.hours) return [];
   const W=warnedPlaces(), warned=[...W.towns,...W.stations], near=(a,b)=>haversineKm(a.lat,a.lon,b.lat,b.lon)<=WARN_MERGE_KM, out=[], now=Date.now(), H=P.data.hours;
   for(const r of S.recep){ const st=r.stT||(S.sim?r.st:null); if(!st) continue; const v=st.mean24;
-    if(v>WATCH_LO&&v<=37.5&&!(st.peakF>75)&&!warned.some(w=>near(w,r))) out.push({town:r.name,n:townName(r),lat:r.lat,lon:r.lon,v,t:st.tMean}); }
+    if(v>WATCH_LO&&v<=37.5&&!(st.peakF>75)&&!warned.some(w=>near(w,r))) out.push({town:r.name,n:townName(r),lat:r.lat,lon:r.lon,v,t:st.tMean,span:r.stT&&r.tot?warnSpan(H,r.tot,null,now,WATCH_LO):null}); }
   for(const s of P.data.stations){ if(!s.monitor||!inRegion(s.lat,s.lon)) continue; const c=sCorr(s); if(!c) continue;
     const st=seriesStats(c,H,now); let m24=st.mean24, tM=st.tMean; const F=sFc24(s); if(F) H.forEach((t,i)=>{ if(t>now&&F[i]!=null&&F[i]>m24){ m24=F[i]; tM=t; } });
     const o24=s.obs24&&s.obs24.valid?s.obs24.v:null;
-    if(m24>WATCH_LO&&m24<=37.5&&!(st.peakF>75)&&!(o24!=null&&o24>37.5)&&!warned.some(w=>near(w,s))&&!out.some(w=>near(w,s))) out.push({sid:s.id,n:stName(s),lat:s.lat,lon:s.lon,v:m24,t:tM}); }
+    if(m24>WATCH_LO&&m24<=37.5&&!(st.peakF>75)&&!(o24!=null&&o24>37.5)&&!warned.some(w=>near(w,s))&&!out.some(w=>near(w,s))) out.push({sid:s.id,n:stName(s),lat:s.lat,lon:s.lon,v:m24,t:tM,span:warnSpan(H,c,F,now,WATCH_LO)}); }
   return out.sort((a,b)=>b.v-a.v); }
 function warnedPlaces(){ const towns=warnedTowns().map(r=>({r,lat:r.lat,lon:r.lon,name:townName(r),meas:false})), st=[];
   for(const w of warnedStations()){ const t=towns.find(x=>haversineKm(x.lat,x.lon,w.lat,w.lon)<=WARN_MERGE_KM); if(t){ if(w.meas) t.meas=true; } else st.push(w); }
@@ -6427,7 +6427,7 @@ function renderWarnPlaces(){ const box=$('warnPop'); if(!box||box.hidden) return
   const bind=()=>{ $('warnClose').onclick=()=>{ box.hidden=true; }; };
   const WP=P.data?watchPlaces():[], MAXW=10;
   const watchHtml=()=>WP.length?`<h4 class="watchh">${bellHtml('watch','')} ${T(`Watch: ${WP.length} place${WP.length===1?'':'s'} near the standard`,`เฝ้าระวัง ${WP.length} แห่ง ใกล้เกินมาตรฐาน`)}</h4><p class="note">${T(`Forecast highest 24-h mean ${WATCH_LO}–37.5 µg/m³ in the next 3 days, no warning yet. In past forecasts, about half of such places went on to measure above 37.5.`,`พยากรณ์ค่าเฉลี่ย 24 ชม. สูงสุดใน 3 วันข้างหน้า ${WATCH_LO}–37.5 µg/m³ ยังไม่ถึงเกณฑ์คำเตือน จากการตรวจสอบย้อนหลัง พื้นที่แบบนี้ราวครึ่งหนึ่งวัดได้เกิน 37.5 จริง`)}</p>`+
-    WP.slice(0,MAXW).map(q=>`<div class="plrow"><div class="pcol"><button type="button" class="pn" ${q.sid!=null?`data-sid="${esc(q.sid)}"`:`data-town="${esc(q.town)}"`}><b>${esc(q.n)}${bellHtml('watch','')}</b><span>${q.sid!=null?T('monitoring station','สถานีตรวจวัด'):T('town','เมือง')} · ${T('highest 24-h mean ahead','ค่าเฉลี่ย 24 ชม. สูงสุดข้างหน้า')} ${fmtN(q.v)} µg/m³${q.t?' · '+fmtT(q.t):''}</span></button></div></div>`).join('')+
+    WP.slice(0,MAXW).map(q=>`<div class="plrow"><div class="pcol"><button type="button" class="pn" ${q.sid!=null?`data-sid="${esc(q.sid)}"`:`data-town="${esc(q.town)}"`}><b>${esc(q.n)}${bellHtml('watch','')}</b><span>${(w=>w?`<b>${esc(w)}</b> · `:'')(warnWhen(q.span,false))}${q.sid!=null?T('monitoring station','สถานีตรวจวัด'):T('town','เมือง')} · ${T('PM2.5 24-h mean, highest','PM2.5 เฉลี่ย 24 ชม. สูงสุด')} ${fmtN(q.v)} µg/m³</span></button></div></div>`).join('')+
     (WP.length>MAXW?`<p class="note">${T(`${WP.length-MAXW} more not shown.`,`ยังมีอีก ${WP.length-MAXW} แห่ง`)}</p>`:''):'';
   const bindWatch=()=>{ box.querySelectorAll('.watchh ~ .plrow [data-town]').forEach(el=>el.onclick=()=>focusTown(el.dataset.town)); box.querySelectorAll('.watchh ~ .plrow [data-sid]').forEach(el=>el.onclick=()=>focusStation(el.dataset.sid)); };
   if(!WA.n){ box.innerHTML=hh(T('Warnings','คำเตือน'))+`<p class="note">${T('No warnings now.','ขณะนี้ไม่มีคำเตือน')}</p>`+watchHtml(); bind(); bindWatch(); return; }

@@ -1740,7 +1740,7 @@ header .status .h-belltxt{position:absolute;width:1px;height:1px;overflow:hidden
 .leaflet-tooltip.dlabel,.leaflet-tooltip.slabel{background:none !important;border:0 !important;box-shadow:none !important;color:var(--muted) !important;padding:0 !important;text-shadow:0 0 3px var(--land,#fff),0 0 3px var(--land,#fff),0 0 2px var(--land,#fff) !important}.leaflet-tooltip.dlabel{font:700 13px/1.15 var(--font-body,system-ui) !important;color:var(--fg) !important}.leaflet-tooltip.slabel{font:500 11.5px/1.15 var(--font-body,system-ui) !important;opacity:1 !important}.leaflet-tooltip.dlabel::before,.leaflet-tooltip.slabel::before{display:none}
 .savepop{max-height:calc(100dvh - 240px);overflow:auto;overscroll-behavior:contain}.savepop .saverange{display:grid;gap:6px;margin:4px 0 6px 22px}.savepop .saverange label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.8rem}.savepop .saverange input[type=date],.savepop .saverange select{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
 
-@media (max-width:1599px) and (min-width:861px){ .tagline{display:none} }   /* room for the quick strip */
+@media (max-width:2047px) and (min-width:861px){ .tagline{display:none} }   /* room for the quick strip */
 /* map pop-ups (owner, 28 Nov 2026): my location and the warnings open over the map from the header strip, slightly see-through,
    with a close button at the top right; they left the side panel */
 .mappop{position:absolute;z-index:1100;top:12px;left:58px;width:min(400px,calc(100% - 76px));max-height:calc(100% - 130px);overflow:auto;overscroll-behavior:contain;
@@ -2093,6 +2093,13 @@ header.hdr-tighter .brand h1{display:none}
 .ann-dd>button:hover,.ann-dd>a:hover,.ann-dd>button:focus-visible,.ann-dd>a:focus-visible{background:color-mix(in srgb,var(--fg) 10%,transparent);outline:none}
 .ann-dd #btnTour{display:block!important}
 @media (max-width:860px){.hdr-txt{display:none}}
+/* wide layout: the header never gets wider than the window (13 Dec 2026: with the warning count of districts and provinces in the
+   strip, the language button was pushed off a 1280-px window and the page scrolled sideways). The name and the buttons keep their
+   size, the buttons drop their text below 1600 px, the tagline shows from 2048 px, the strip uses its short labels below 1440 px, and what still does not fit
+   scrolls inside the strip as it does on phones. */
+@media (min-width:861px){ header>.brand,header>.status{flex:none} header>.qstrip{overflow-x:auto;scrollbar-width:none} header>.qstrip::-webkit-scrollbar{display:none} .qstrip .qs-it,.qstrip .btn-sum{flex:none;white-space:nowrap} }
+@media (min-width:861px) and (max-width:1599px){ .hdr-txt{display:none} }
+@media (min-width:861px) and (max-width:1439px){ .qstrip .qs-l{display:none} .qstrip .qs-s{display:inline} }
 /* header, right side (owner, 9 Dec 2026: fewer buttons): one status group (data state · updated · refresh), the announcements menu
    (announcements, tour, guide, developer page; placed under its button when opened), feedback, language */
 .st-grp{display:inline-flex;align-items:center;gap:6px;padding:2px 2px 2px 4px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--panel) 70%,transparent)}

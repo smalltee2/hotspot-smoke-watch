@@ -1902,6 +1902,9 @@ header.hdr-tighter .brand h1{display:none}
   .h-src{margin:6px 0 0;font-size:var(--fs-xs);color:var(--muted)}
   .h-adv{margin:8px 0 0;padding:8px 10px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:var(--fs-sm);line-height:1.45;color:var(--fg)}
   .h-adv:empty{display:none}
+  .h-warn{display:block;width:100%;margin:8px 0 0;padding:9px 12px;min-height:44px;border-radius:12px;border:1px solid #c2410c;background:#fff7ed;color:#7c2d12;font:inherit;font-size:var(--fs-sm);line-height:1.45;text-align:left;cursor:pointer}
+  .h-warn[hidden]{display:none}
+  .warntop:empty{display:none}.warntop{margin:0 0 14px}.warntop h3{margin-top:4px}
   /* the state of the data: the time of the run shown; more than 3 h old, a clear note; a failed load, a retry button */
   .h-unit{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px}.h-meth{font-size:var(--fs-xs);font-weight:600;color:var(--muted);white-space:nowrap}.h-meth:empty{display:none}
   .h-sub{margin:0;font-size:var(--fs-sm);color:var(--muted);font-variant-numeric:tabular-nums}.h-sub[hidden]{display:none}
@@ -2006,6 +2009,7 @@ header.hdr-tighter .brand h1{display:none}
   html[data-mode=public] body.papp[data-view=home] .h-time.stale{background:rgba(0,0,0,.3);border-color:#fff}
   html[data-mode=public] body.papp[data-view=home] .h-retry{order:5;background:#fff;border-color:#fff;color:#0f172a}
   html[data-mode=public] body.papp[data-view=home] :is(.h-info,.h-graph)>summary{color:#fff}
+  html[data-mode=public] body.papp[data-view=home] .h-warn{order:4;max-width:36em;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.75);color:#fff;text-align:center}
   html[data-mode=public] body.papp[data-view=home] .h-adv{order:4;max-width:36em;background:rgba(0,0,0,.2);border:0;color:#fff;text-align:center}
   html[data-mode=public] body.papp[data-view=home] header .status .h-bell.on{box-shadow:0 0 0 2px #fff}
   html[data-mode=public] body.papp[data-view=home] .h-locate{order:6;background:#fff;border-color:#fff;color:#0f172a}
@@ -2227,6 +2231,7 @@ header.hdr-tighter .brand h1{display:none}
           <p class="h-sub" id="hPmSub" hidden></p>
         </div>
         <p class="h-time" id="hTime" hidden></p>
+        <button type="button" class="h-warn" id="hWarn" hidden></button>
         <p class="h-adv" id="hAdv"></p>
         <button type="button" class="btn primary h-retry" id="hRetry" hidden data-th="ลองอีกครั้ง">Try again</button>
         <button type="button" class="btn primary h-locate" id="hLocate" hidden><span aria-hidden="true">📍</span> <span data-th="ดูค่าฝุ่นที่ตำแหน่งของฉัน">Show PM2.5 at my location</span></button>
@@ -2266,6 +2271,7 @@ header.hdr-tighter .brand h1{display:none}
 
     <section class="pane" id="pane-warn" role="tabpanel">
       <div id="banner"></div>
+      <div id="warnTop" class="warnplaces warntop"></div>
       <details id="accBox" class="accbox" hidden>
         <summary><span class="acct" data-th="แบบจำลองแม่นแค่ไหน">How right has the forecast been?</span><span id="accHead" class="acchead"></span></summary>
         <div class="accseg" role="group" aria-label="Area">
@@ -6266,7 +6272,7 @@ const bellTipOf=(lv,places)=>T(WLV[lv].en,WLV[lv].th)+(places?.length?': '+place
 document.addEventListener('click',e=>{ const b=e.target.closest?.('.wwhy-go'); if(!b||b.dataset.wlist) return; e.preventDefault(); e.stopPropagation();
   if(b.dataset.wsid!=null) focusStation(b.dataset.wsid); else focusTown(b.dataset.wtown); },true);
 // the district borders are needed for the count: fetched once, after the first data; the page is then drawn again
-function needAdm2(){ if(ADM[2]||needAdm2.req||!P.data?.grid) return; needAdm2.req=true; loadAdm(2).then(j=>{ if(j&&P.data?.grid){ renderSummary(); renderAreaTrend(); renderWarnings(); } }); }
+function needAdm2(){ if(ADM[2]||needAdm2.req||!P.data?.grid) return; needAdm2.req=true; loadAdm(2).then(j=>{ if(j&&P.data?.grid){ renderSummary(); renderAreaTrend(); renderWarnings(); window.PAPP?.renderHome?.(); } }); }
 // when a warning is in effect, as the US air quality alerts say it ("in effect until …"; owner, 13 Dec 2026: "highest 24-h mean ahead"
 // read as the next 24 h, though a running 24-h mean of the coming hours is mostly air already breathed). The rule is not changed:
 // the hours from now on at which the running 24-h mean (≥ 18 of 24 values; F = a station's own forecast 24-h means, when it has them)
@@ -6284,8 +6290,9 @@ function dayPart(t){ const d=x=>Math.floor((x+7*HR)/864e5), k=d(t)-d(Date.now())
   const dn=k===1?'tomorrow':wd(true), en=k<=0?['early today','this morning','this afternoon','this evening'][p]:p?dn+[' morning',' afternoon',' evening'][p-1]:'before dawn '+(k===1?dn:'on '+dn);
   const th=['ก่อนรุ่งเช้า','เช้า','บ่าย','ค่ำ'][p]+(k<=0?'วันนี้':k===1?'พรุ่งนี้':k===2?'มะรืน':wd(false));
   return T(en,th); }
-// "expected in effect until …", from a span; meas = a station has already measured above the standard
-function warnWhen(sp,meas){ const m=meas?T('Measured above the standard','วัดได้เกินมาตรฐานแล้ว'):''; if(!sp) return m;
+// "expected in effect until …", from a span; meas = a station has already measured above the standard; bare = without saying so
+// (the lists say it in the tag beside the row)
+function warnWhen(sp,meas,bare){ const m=meas&&!bare?T('Measured above the standard','วัดได้เกินมาตรฐานแล้ว'):''; if(!sp) return m;
   const a=dayPart(sp.t0), b=dayPart(sp.t1);
   const w=sp.open?(sp.now||meas?T(`expected in effect at least until ${b}`,`คาดว่ามีผลอย่างน้อยถึง${b}`):T(`expected in effect from ${a}, at least until ${b}`,`คาดว่ามีผลตั้งแต่${a} อย่างน้อยถึง${b}`))
     :sp.now||meas?T(`expected in effect until ${b}`,`คาดว่ามีผลถึง${b}`):a===b?T(`expected in effect ${a}`,`คาดว่ามีผลช่วง${a}`):T(`expected in effect from ${a} until ${b}`,`คาดว่ามีผลตั้งแต่${a} ถึง${b}`);
@@ -6427,7 +6434,7 @@ function renderWarnPlaces(){ const box=$('warnPop'); if(!box||box.hidden) return
   const bind=()=>{ $('warnClose').onclick=()=>{ box.hidden=true; }; };
   const WP=P.data?watchPlaces():[], MAXW=10;
   const watchHtml=()=>WP.length?`<h4 class="watchh">${bellHtml('watch','')} ${T(`Watch: ${WP.length} place${WP.length===1?'':'s'} near the standard`,`เฝ้าระวัง ${WP.length} แห่ง ใกล้เกินมาตรฐาน`)}</h4><p class="note">${T(`Forecast highest 24-h mean ${WATCH_LO}–37.5 µg/m³ in the next 3 days, no warning yet. In past forecasts, about half of such places went on to measure above 37.5.`,`พยากรณ์ค่าเฉลี่ย 24 ชม. สูงสุดใน 3 วันข้างหน้า ${WATCH_LO}–37.5 µg/m³ ยังไม่ถึงเกณฑ์คำเตือน จากการตรวจสอบย้อนหลัง พื้นที่แบบนี้ราวครึ่งหนึ่งวัดได้เกิน 37.5 จริง`)}</p>`+
-    WP.slice(0,MAXW).map(q=>`<div class="plrow"><div class="pcol"><button type="button" class="pn" ${q.sid!=null?`data-sid="${esc(q.sid)}"`:`data-town="${esc(q.town)}"`}><b>${esc(q.n)}${bellHtml('watch','')}</b><span>${(w=>w?`<b>${esc(w)}</b> · `:'')(warnWhen(q.span,false))}${q.sid!=null?T('monitoring station','สถานีตรวจวัด'):T('town','เมือง')} · ${T('PM2.5 24-h mean, highest','PM2.5 เฉลี่ย 24 ชม. สูงสุด')} ${fmtN(q.v)} µg/m³</span></button></div></div>`).join('')+
+    WP.slice(0,MAXW).map(q=>`<div class="plrow"><div class="pcol"><button type="button" class="pn" ${q.sid!=null?`data-sid="${esc(q.sid)}"`:`data-town="${esc(q.town)}"`}><b>${esc(q.n)}${bellHtml('watch','')}</b><span>${(w=>w?`<b>${esc(w)}</b>`:'')(warnWhen(q.span,false))}${q.sid!=null?T('monitoring station','สถานีตรวจวัด'):T('town','เมือง')} · ${T('PM2.5 24-h mean, highest','PM2.5 เฉลี่ย 24 ชม. สูงสุด')} ${fmtN(q.v)} µg/m³</span></button></div></div>`).join('')+
     (WP.length>MAXW?`<p class="note">${T(`${WP.length-MAXW} more not shown.`,`ยังมีอีก ${WP.length-MAXW} แห่ง`)}</p>`:''):'';
   const bindWatch=()=>{ box.querySelectorAll('.watchh ~ .plrow [data-town]').forEach(el=>el.onclick=()=>focusTown(el.dataset.town)); box.querySelectorAll('.watchh ~ .plrow [data-sid]').forEach(el=>el.onclick=()=>focusStation(el.dataset.sid)); };
   if(!WA.n){ box.innerHTML=hh(T('Warnings','คำเตือน'))+`<p class="note">${T('No warnings now.','ขณะนี้ไม่มีคำเตือน')}</p>`+watchHtml(); bind(); bindWatch(); return; }
@@ -6440,7 +6447,7 @@ function renderWarnPlaces(){ const box=$('warnPop'); if(!box||box.hidden) return
   const sub=ds.length?[['meas',cnt('meas')],['whole',cnt('whole')],['part',cnt('part')]].filter(x=>x[1]).map(([lv,k])=>`${bellHtml(lv,'')} ${T(WLV[lv].en,WLV[lv].th)} ${k}`).join(' · ')
     :T(`${W.towns.length} town${W.towns.length===1?'':'s'}, ${W.stations.length} monitoring station${W.stations.length===1?'':'s'}`,`เมือง ${W.towns.length} แห่ง สถานีตรวจวัด ${W.stations.length} แห่ง`);
   const provOf=e=>LANG==='th'?(admBkk(e.p)?'กรุงเทพฯ':'จ.'+e.p.pth):e.p.pen;
-  const whenB=(sp,meas)=>{ const w=warnWhen(sp,meas); return w?`<b>${esc(w)}</b> · `:''; };
+  const whenB=(sp,meas)=>{ const w=warnWhen(sp,meas,true); return w?`<b>${esc(w)}</b>`:''; };
   const dsub=e=>whenB(e.span,e.meas)+(e.whole?`${T('PM2.5 24-h mean, highest, district','PM2.5 เฉลี่ย 24 ชม. สูงสุด ทั้ง'+(admBkk(e.p)?'เขต':'อำเภอ'))} ${fmtN(e.whole.v)} µg/m³`:T('the district as a whole stays below the standard','ภาพรวมทั้ง'+(admBkk(e.p)?'เขต':'อำเภอ')+'ยังไม่เกินเกณฑ์'));
   const placeRow=q=>row(q.sid!=null?`data-sid="${esc(q.sid)}"`:`data-town="${esc(q.town)}"`,q.n,`${whenB(q.span,q.meas)}${q.sid!=null?T('monitoring station','สถานีตรวจวัด'):T('town','เมือง')} · ${q.meas&&q.sid!=null?(q.tm!=null?T('measured','วัดได้')+' '+obsWhen(null,q.tm,true,true):T('24-h mean now','เฉลี่ย 24 ชม. ตอนนี้')):T('PM2.5 24-h mean, highest','PM2.5 เฉลี่ย 24 ชม. สูงสุด')} ${fmtN(q.v)} µg/m³`,q.meas?`<b class="heldtxt">${mTag}</b>`:fTag,q.meas?'meas':'whole');
   box.innerHTML=hh(`${head}<button type="button" class="wpinfo" aria-expanded="${showRule}" aria-label="${T('How warnings are counted','เกณฑ์การนับคำเตือน')}" title="${T('How warnings are counted','เกณฑ์การนับคำเตือน')}">i</button>`)+`<p class="note wpsub">${sub}</p>`+
@@ -6561,8 +6568,21 @@ async function placeSearch(raw){ const box=$('placeRes'), seq=++placeSeq; if(!bo
     addMyPoint(r.lat,r.lon,r.name); toast(T(`Added: ${r.name}`,`เพิ่มแล้ว: ${r.name}`)); el.disabled=true; }); }
 $('placeQ')?.addEventListener('input',e=>{ clearTimeout(placeTm); const v=e.target.value; placeTm=setTimeout(()=>placeSearch(v),250); });
 $('placeQ')?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); clearTimeout(placeTm); placeSearch(e.target.value); } });
+// the Warnings pane starts with the warnings themselves (owner, 13 Dec 2026: on a phone the tab "Warnings (201)" opened on the
+// accuracy box and the area trend): the count by level, the five most severe districts with when each is in effect, and the way
+// to the whole list by district
+function renderWarnTop(){ const box=$('warnTop'); if(!box) return; if(!P.data?.grid||!(S.recep.some(r=>r.stT)||S.sim)){ box.innerHTML=''; return; }
+  const WA=warnedAreas(); if(!WA.ready){ box.innerHTML=''; return; } const C=warnCounts(null), N=5;
+  if(!C.n){ box.innerHTML=`<h3>${T('Air quality warnings','คำเตือนคุณภาพอากาศ')}</h3><p class="note">${T('No warnings now.','ขณะนี้ไม่มีคำเตือน')}</p>`; return; }
+  const lv=['meas','whole','part'].filter(k=>C.cnt[k]).map(k=>`${bellHtml(k,'')} ${T(WLV[k].en,WLV[k].th)} ${C.cnt[k]}`).join(' · ');
+  box.innerHTML=`<h3>${T('Air quality warnings','คำเตือนคุณภาพอากาศ')}: ${warnHead(C)}</h3>${lv?`<p class="note wpsub">${lv}</p>`:''}`+
+    C.ds.slice(0,N).map(e=>{ const w=warnWhen(e.span,e.meas,true);
+      return `<div class="plrow"><div class="pcol"><button type="button" class="pn" data-wtop="${esc(e.p.c)}"><b>${esc(admName(e.p,2)+' '+warnProv(e))}${bellHtml(e.lv,'')}</b><span>${w?`<b>${esc(w)}</b>`:''}${T('PM2.5 24-h mean, highest','PM2.5 เฉลี่ย 24 ชม. สูงสุด')} ${fmtN(e.v)} µg/m³</span></button></div><span class="note">${e.lv==='meas'?`<b class="heldtxt">${T(WLV.meas.en,WLV.meas.th)}</b>`:T(WLV[e.lv].en,WLV[e.lv].th)}</span></div>`; }).join('')+
+    (C.ds.length>N?`<p class="note"><button type="button" class="wwhy-go" data-wlist="1" id="warnTopAll">${T(`All ${C.ds.length} districts`,`ดูทั้ง ${C.ds.length} อำเภอ`)}</button></p>`:'');
+  box.querySelectorAll('[data-wtop]').forEach(el=>el.onclick=()=>focusDist(el.dataset.wtop));
+  if($('warnTopAll')) $('warnTopAll').onclick=e=>{ e.stopPropagation(); setWarnView('dist'); $('wv-dist')?.scrollIntoView({block:'start'}); }; }
 function renderWarnings(){
-  renderMyPts();
+  renderMyPts(); renderWarnTop();
   ensureT2(renderWarnings); ensureRainObs(renderWarnings); ensureRainFac(renderWarnings);
   if(!S.sim&&!S.hots.length&&!P.data){$('warnList').innerHTML=`<p class="note">${PUBLIC?(LOADFAIL?failTxt():T('Loading the latest data…','กำลังโหลดข้อมูลล่าสุด…')):T('No run yet. Press <b>Load live data</b>, or <b>Run demo</b> in Settings.','ยังไม่มีผล กด <b>โหลดข้อมูลล่าสุด</b> หรือ <b>ทดลองด้วยข้อมูลจำลอง</b> ในแท็บตั้งค่า')}</p>`;$('nearList').textContent='–';return;}
   const total=S.recep.some(r=>r.stT);   // live data: rank by total PM2.5; demo / no map data: fire smoke only (as before)
@@ -7993,6 +8013,10 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     if($('hPmSub')){ const sb=$('hPmSub'), bits=[]; if(v!=null){
       if(vNC!=null&&v1!=null) bits.push(T(`1 h ${fmtN(v1)}`,`ค่า 1 ชม. ${fmtN(v1)}`)); if(v24!=null) bits.push(T(`24-h mean ${fmtN(v24)}`,`เฉลี่ย 24 ชม. ${fmtN(v24)}`)); }
       sb.hidden=!bits.length; sb.textContent=bits.join(' · '); }
+    // the warning of the place's district, as the map and the Warnings tab say it (owner, 13 Dec 2026: Home showed an orange number
+    // and no word of the warning); read at the widget cell's centre like the number. Tap = the Warnings tab.
+    if($('hWarn')){ const hw=$('hWarn'); let e=null; if(q&&P.data?.grid&&v!=null){ needAdm2(); const WA=warnedAreas(), d=WA.ready?admAt(2,qc.lat,qc.lon):null; e=d?WA.dist.get(d.c)||null:null; }
+      hw.hidden=!e; if(e){ hw.innerHTML=`<b>⚠ ${T('Air quality warning','คำเตือนคุณภาพอากาศ')} · ${esc(admName(e.p,2))}</b><br>${esc(warnWhen(e.span,e.meas)||T(WLV[e.lv].en,WLV[e.lv].th))}${e.lv==='part'?' · '+T('at some places in the district','เฉพาะบางจุดในอำเภอ'):''}`; hw.onclick=()=>setView('warn'); } }
     // what state the data is in: failed (with a retry), the time of the run shown, and a clear note when it is more than 3 h old
     if($('hRetry')){ $('hRetry').hidden=!(LOADFAIL&&!P.data); hero.classList.toggle('h-fail',LOADFAIL&&!P.data); }
     if($('hTime')){ const tm=$('hTime'), age=P.data?(Date.now()-P.data.generated)/HR:null; tm.hidden=age==null; tm.classList.toggle('stale',age>3);

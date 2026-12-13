@@ -6411,6 +6411,17 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
       <line class="hc-th" x1="${L0}" x2="${W-R0}" y1="${yt}" y2="${yt}"/><text class="hc-tht" x="${W-R0}" y="${(+yt-3).toFixed(1)}" text-anchor="end">37.5</text>
       <path d="${area}" fill="url(#hcG)"/><path class="hc-l" d="${line}"/><circle class="hc-now" cx="${x(pts[0][0]).toFixed(1)}" cy="${y(pts[0][1]).toFixed(1)}" r="4"/></svg>`;
     return {svg,pts}; }
+  // the number before the forecast has loaded (owner, 13 Dec 2026: a first visit downloads about 5 MB before Home says anything):
+  // while P.data is not there yet, Home asks /api/now for the place's widget cell, a few hundred bytes holding the value the page
+  // itself computed for the widget in the last hourly run (scripts/widget.mjs), and shows it with that run's time. It is the same
+  // number by construction, of a run that may be one hour older; the full data replace it when they arrive. Thailand only (the
+  // widget's cover), the cell centre is what is sent (as the widget does), nothing is stored. No answer = the page as before.
+  const QN={key:null,d:null};
+  function quickNow(lat,lon,t0){ if(!PUBLIC||P.data) return null; const key=lat.toFixed(4)+','+lon.toFixed(4);
+    if(QN.key!==key){ QN.key=key; QN.d=null;
+      fetch(PUSH.api.replace(/push$/,'now')+`?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`).then(r=>r.ok?r.json():null).then(d=>{ if(QN.key!==key||!d||d.v==null) return; QN.d=d; if(!P.data) renderHome(); }).catch(()=>{}); }
+    const d=QN.d; if(!d||!(Date.now()-d.generated<3*HR)) return null; const a=d.hour===t0?d:(d.ahead||[]).find(x=>x.hour===t0);
+    return a&&a.v!=null?{v:a.v,vNC:a.nowcast?a.v:null,v1:a.v1??null,v24:a.v24??null,generated:d.generated}:null; }
   function renderHome(){ if(!on()||H.view!=='home') return; renderPlaces(); const q=place(), t0=hourNow();
     // the PM2.5 of Home (the number, the strip, the chart and the day cards) and the district of "my location" are read at the centre
     // of the place's widget cell (widgetCell), so Home and the home-screen widget agree exactly (owner, 12 Dec 2026); the weather, the
@@ -6424,7 +6435,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     // 12 h (US EPA AirNow's real-time PM2.5, made to be read on the 24-h bands; nowcast() as at the monitors), on the Thai PCD bands;
     // the 1-h value and the 24-h mean (as Air4Thai's headline) beside it. Without a NowCast (fewer than 2 of the last 3 hours) the 1-h
     // value. The hourly strip and the day cards stay 1-h values (trend); the warnings and the phone alerts are not changed.
-    const {v,vNC,v1,v24}=q&&P.data?heroVals(qc.lat,qc.lon,t0):{v:null,vNC:null,v1:null,v24:null}, hero=$('hHero');
+    const QK=q&&!P.data?quickNow(qc.lat,qc.lon,t0):null, {v,vNC,v1,v24}=q&&P.data?heroVals(qc.lat,qc.lon,t0):QK||{v:null,vNC:null,v1:null,v24:null}, hero=$('hHero');
     // what the number is, small under its unit (owner, 12 Dec 2026: beside the number, not in the way); the 1-h value and the 24-h mean below
     if($('hPmMeth')) $('hPmMeth').textContent=v==null?'':vNC!=null?T('NowCast 12 h','NowCast 12 ชม.'):T('1-h value','ค่า 1 ชม.');
     if($('hPmSub')){ const sb=$('hPmSub'), bits=[]; if(v!=null){
@@ -6436,7 +6447,8 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
       hw.hidden=!e; if(e){ hw.innerHTML=`<b>⚠ ${T('Air quality warning','คำเตือนคุณภาพอากาศ')} · ${esc(admName(e.p,2))}</b><br>${esc(warnWhen(e.span,e.meas)||T(WLV[e.lv].en,WLV[e.lv].th))}${e.lv==='part'?' · '+T('at some places in the district','เฉพาะบางจุดในอำเภอ'):''}`; hw.onclick=()=>setView('warn'); } }
     // what state the data is in: failed (with a retry), the time of the run shown, and a clear note when it is more than 3 h old
     if($('hRetry')){ $('hRetry').hidden=!(LOADFAIL&&!P.data); hero.classList.toggle('h-fail',LOADFAIL&&!P.data); }
-    if($('hTime')){ const tm=$('hTime'), age=P.data?(Date.now()-P.data.generated)/HR:null; tm.hidden=age==null; tm.classList.toggle('stale',age>3);
+    if($('hTime')){ const tm=$('hTime'), age=P.data?(Date.now()-P.data.generated)/HR:null; tm.hidden=age==null&&!QK; tm.classList.toggle('stale',age>3);
+      if(QK) tm.textContent=T(`Updated ${hm(QK.generated)} · loading the full forecast…`,`อัปเดต ${hm(QK.generated)} น. · กำลังโหลดข้อมูลทั้งหมด…`); if(QK&&LOADFAIL) tm.textContent=T(`Updated ${hm(QK.generated)} · the full forecast could not be loaded`,`อัปเดต ${hm(QK.generated)} น. · โหลดข้อมูลทั้งหมดไม่สำเร็จ`);
       if(age!=null) tm.textContent=age>3?T(`⚠ Data delayed: last update ${hm(P.data.generated)}, ${Math.floor(age)} h ago. The value is that run's forecast for this hour.`,`⚠ ข้อมูลล่าช้า: อัปเดตล่าสุด ${hm(P.data.generated)} น. (${Math.floor(age)} ชม. ก่อน) ค่านี้เป็นพยากรณ์ของชั่วโมงนี้จากรอบนั้น`)
         :T(`Updated ${hm(P.data.generated)}`,`อัปเดต ${hm(P.data.generated)} น.`); }
     // the sky of the redesign's Home (index_modern.html, phones): the PCD band of the value shown, none without one
@@ -6448,7 +6460,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     else { const b=pcdBand(v); $('hPm').textContent=fmtN(v); const bd=$('hBadge'); bd.hidden=false; bd.textContent=T(b.en,b.th); bd.style.background=`var(--${b.key})`; bd.style.color=bandInk(b.key);
       hero.style.setProperty('--hc',`var(--${b.key})`); $('hAdv').textContent=T(...PCD_ADV[b.key]);
       // where the number comes from: the map this hour, and the nearest reference monitor within 25 km
-      let near=null,dk=26; for(const s of P.data.stations||[]){ if(!s.monitor) continue; const d=haversineKm(q.lat,q.lon,s.lat,s.lon); if(d<dk){dk=d;near=s;} }
+      let near=null,dk=26; for(const s of P.data?.stations||[]){ if(!s.monitor) continue; const d=haversineKm(q.lat,q.lon,s.lat,s.lon); if(d<dk){dk=d;near=s;} }
       $('hSrc').textContent=(vNC!=null?T('SEA-HAF map: NowCast of the last 12 hourly values (US EPA method), on the Thai PCD bands','แผนที่ SEA-HAF: ค่า NowCast จากค่ารายชั่วโมง 12 ชม. ล่าสุด (วิธีของ US EPA) เทียบเกณฑ์ คพ.'):T('SEA-HAF map, this hour','แผนที่ SEA-HAF ชั่วโมงนี้'))+(near?' · '+T(`monitor ${stName(near)} ${dk.toFixed(1)} km`,`สถานี ${stName(near)} ${dk.toFixed(1)} กม.`):'')+
         // within 20 km the phone alerts use the monitor's last measured hour: show it, so an alert and this card can be compared
         ((n=>n&&n.last!=null&&dk<=NC_NEAR_KM?' · '+T(`last hour ${fmtN(n.last)} µg/m³ (${hm(n.t)})`,`ชั่วโมงล่าสุด ${fmtN(n.last)} µg/m³ (${hm(n.t)} น.)`):'')(near&&stNowcast(near))); }
@@ -6487,6 +6499,11 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
   const start=()=>{ if(!on()){ delete B.dataset.view; return; } B.classList.add('papp'); setView(H.view); watchChat(); };
   mq.addEventListener?.('change',()=>{ if(on()) start(); else { B.classList.remove('papp'); delete B.dataset.view; if(areabar&&areabar.parentNode!==aside) aside.insertBefore(areabar,$('mSeg')); } });
   setTimeout(start,0);
+  // a viewer who already allowed the location is located at once, not after the data (autoLocPop), so that quickNow can answer
+  // while they load; nobody is asked here (state 'granted' only), and the alerts follow the location in autoLocPop as before
+  setTimeout(async()=>{ if(!PUBLIC||!on()||P.data||H.here||!navigator.geolocation) return;
+    try{ const st=await navigator.permissions?.query({name:'geolocation'}); if(!st||st.state!=='granted') return; }catch(e){ return; }
+    navigator.geolocation.getCurrentPosition(pos=>{ if(H.here) return; H.here={lat:pos.coords.latitude,lon:pos.coords.longitude,acc:pos.coords.accuracy}; if(H.sel==='here') renderHome(); },()=>{},{enableHighAccuracy:false,timeout:15000,maximumAge:10*60e3}); },0);
   return { active:on, view:()=>H.view, setView, located, renderHome };
 })();
 </script>

@@ -75,7 +75,9 @@ test('neighbour spikes: a station silent after the jump (a4t:19t) has the held h
   const nb = flat(4, 12), r = neighbourSpikes(new Map([['s', ser([50, 54, 50, 250, 280])], ...nb]), xy(4), NSPIKE, new Set(['s']));
   assert.deepEqual(vals(r.dropped), [250, 280]); assert.deepEqual(r.pending, []);
   const back = neighbourSpikes(new Map([['s', [[0, 20], [H, 20], [2 * H, 20], [3 * H, 100], [8 * H, 90], [9 * H, 95]]], ...nb]), xy(4), NSPIKE, new Set(['s']));
-  assert.deepEqual(vals(back.dropped), [100]);   // 5 h later: the hold is closed, and 90 has no hours before it to be compared with
+  assert.deepEqual(vals(back.dropped), [100]);   // 5 h later: the hold is closed; 90 has no own hours before it, so the neighbours (~22) judge it
+  assert.deepEqual(vals(back.pending), [90, 95]);
+  assert.deepEqual(vals(neighbourSpikes(new Map([['s', [[0, 20], [H, 20], [2 * H, 20], [3 * H, 100], [8 * H, 90], [9 * H, 95]]], ...nb]), xy(4), { ...NSPIKE, afterGap: false }, new Set(['s'])).pending), []);
   assert.deepEqual(neighbourSpikes(new Map([['s', ser([20, 100, 20])]]), xy(0)), { dropped: [], pending: [] }); });
 
 // stuck at zero: sensor 'z' with neighbours within STUCK.R km
@@ -142,3 +144,13 @@ test('flat: 18 identical hours above zero are stuck, 17 are not, a changed value
   assert.equal(flatNow({ s: run(18, 25, 8) }, 18 * H).size, 0);                               // a missing hour breaks the run
   assert.equal(flatNow({ s: run(30, 0) }, 29 * H).size, 0);                                   // zeros are the zero test's
 });
+
+test('neighbour spikes after a silence (a4t:19t, 10 Dec 2026: 19 at 04Z, 127 at 07Z, then 35): judged against the neighbours, dropped', () => {
+  const nb = flat(4, 12, 33), s19 = [[0, 27], [H, 27], [2 * H, 19], [5 * H, 127], [6 * H, 35], [7 * H, 38]];
+  const r = neighbourSpikes(new Map([['s', s19], ...nb]), xy(4), NSPIKE, new Set(['s']));
+  assert.deepEqual(r.dropped.map(d => [d.t, d.v, d.nNb]), [[5 * H, 127, 4]]); assert.deepEqual(r.pending, []);
+  // neighbours rising with it, or fewer than K of them, or the window's first hour: kept
+  const up = Array.from({ length: 4 }, (_, i) => ['n' + i, ser([33, 33, 33, 33, 60, 120, 40, 40])]);
+  assert.deepEqual(neighbourSpikes(new Map([['s', s19], ...up]), xy(4), NSPIKE, new Set(['s'])).dropped, []);
+  assert.deepEqual(neighbourSpikes(new Map([['s', s19], ...flat(1, 12, 33)]), xy(1), NSPIKE, new Set(['s'])).dropped, []);
+  assert.deepEqual(neighbourSpikes(new Map([['s', [[5 * H, 127], [6 * H, 35]]], ...nb]), xy(4), NSPIKE, new Set(['s'])).dropped, []); });

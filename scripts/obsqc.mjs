@@ -16,7 +16,12 @@ const HOUR = 3600e3;
 // 20 hours dropped, 9 of the events later revised or withdrawn by Air4Thai itself, with the a4t:19t fault and Loei's 104 (a4t:72t, 27 Nov).
 export const NSPIKE = { backH: 3, minBack: 2, rise: 40, ratio: 3, floor: 10,
   R: 50, K: 2, nbRatio: 1.5, nbRise: 10, nbFrac: 0.25, nbShare: 0.2, nbLevel: 0.6,
-  C: 0.4, L: 3, Liso: 2, gapH: 3 };
+  C: 0.4, L: 3, Liso: 2, gapH: 3, afterGap: true };
+// afterGap (owner, 14 Dec 2026): a station back after a silence (fewer than minBack own hours in the backH before, but an earlier
+// hour in the window) is judged against the median of its neighbours at that hour, with the same rise, ratio, K and R, and held as
+// above. Backtest on the first-seen logs of 7 Nov – 13 Dec 2026 (101 Air4Thai stations) against the Air4Thai daily archive: one new
+// decision, a4t:19t 127 µg/m³ on 10 Dec 07Z after 2 silent hours (neighbours ~34), which Air4Thai withdrew; no value that Air4Thai
+// kept was dropped and no earlier decision changed. Not caught: a4t:105t 136 on 13 Dec 01Z (one neighbour within 50 km).
 // Stuck-at-zero test (28 Nov 2026), every station with hourly values: the newest value and at least STUCK.share of the STUCK.M
 // hours before it (>= minN values) are at or below Z µg/m³ while the stations within R km (>= K of them) have a median of T or
 // more; without such neighbours, the same over isoM hours. A sensor found stuck stays so until it reports a value above Z again.
@@ -114,7 +119,7 @@ export function neighbourSpikes(series, coords, par = NSPIKE, only = null) {
         if (x >= par.nbLevel * v) nHigh++; }
       return { n, ok: n >= par.K && (nUp >= Math.max(1, Math.ceil(par.nbShare * n)) || nHigh >= 1) };
     };
-    const kept = []; let h = null;
+    const kept = []; let h = null, seen = false;   // seen: an earlier hour of this station in the window (a silence, not the window's start)
     const close = list => { for (const [t, v] of h.hours) list.push({ id, t, v, base: h.base, nNb: h.nNb }); h = null; };
     for (const [t, v] of rows) {
       if (h) {
@@ -128,7 +133,11 @@ export function neighbourSpikes(series, coords, par = NSPIKE, only = null) {
       if (back.length >= par.minBack) { const base = median(back);
         if (v - base >= par.rise && v >= par.ratio * Math.max(base, par.floor)) { const s = support(t, v - base, v);
           if (!s.ok) { h = { base, v0: v, hours: [[t, v]], nNb: s.n }; continue; } } }
-      kept.push([t, v]);
+      else if (par.afterGap && seen) {   // back after a silence: no own hours to compare with, so the neighbours' median at t is the base
+        const now = []; for (const m of nb) { const x = m.get(t); if (x != null) now.push(x); }
+        if (now.length >= par.K) { const base = median(now);
+          if (v - base >= par.rise && v >= par.ratio * Math.max(base, par.floor) && !support(t, v - base, v).ok) { h = { base, v0: v, hours: [[t, v]], nNb: now.length }; seen = true; continue; } } }
+      seen = true; kept.push([t, v]);
     }
     if (h) close(end - h.hours[h.hours.length - 1][0] <= par.gapH * HOUR ? pending : dropped);
   }

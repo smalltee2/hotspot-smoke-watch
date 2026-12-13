@@ -3,7 +3,9 @@
 // opens the built page in headless Chrome (the same way as scripts/push.mjs) and asks it for the Home number at every 0.025° cell of
 // the Thai districts (window.SEAHAF_widgetGrid: the NowCast of the last 12 hourly map values, else the 1-h value, the 24-h mean and
 // the highest hour of the next 6 h), so the widget says what the page says, without a second copy of the map's corrections. Writes
-// _site/data/widget/<ti>_<tj>.json (1° tiles, cloudflare/pages/functions/_widget.js), read by /api/now. Never fails the run.
+// _site/data/widget/<ti>_<tj>.json (1° tiles, cloudflare/pages/functions/_widget.js), read by /api/now. Never fails the run: the step
+// has continue-on-error, and a failure here ends it as failed, so that the end-of-run health line names the widget (12 Dec 2026,
+// 15:48 UTC: the page threw, the step ended in success with only a warning, and the health line read 26 of 26 steps).
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pageEval } from './push.mjs';
@@ -21,4 +23,4 @@ async function main() {
   const nv = g.cells.filter(c => c[2] >= 0).length;
   console.log(`widget: ${g.cells.length} cells (${nv} with a value) in ${g.dist.length} districts, ${tiles.size} tiles, ${Math.round(bytes / 1024)} KB, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
-if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => { console.log(`::warning title=Widget::${e.message}`); process.exitCode = 0; });
+if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => { console.log(`::warning title=Widget::${e.message}`); process.exitCode = 1; });

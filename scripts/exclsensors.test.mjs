@@ -67,4 +67,8 @@ test('location and hourly values from OpenAQ (fake replies)', async () => {
   assert.deepEqual([meta[1].sensor, meta[1].lat, meta[9].name, meta[9].lat, meta[9].at, 'gone' in meta], [77, 18, 'old', 1, now, false]);
   const v = await sensorHours(77, now - 3 * H, now, { get, oaq: '', headers: {} });
   assert.deepEqual([...v], [[Date.UTC(2026, 11, 12, 5), 12.3]]);
+  // an Air4Thai station left out (a4t:…) is no OpenAQ location: not asked for, and the place update.mjs gave it is kept
+  const asked = [], get2 = async u => { asked.push(u); return get(u); }, meta2 = { 'a4t:47t': { name: 'Korat', lat: 14.98, lon: 102.1, at: 0 } };
+  await refreshMeta(meta2, ['1', 'a4t:47t'], { get: get2, oaq: '', headers: {}, now });
+  assert.deepEqual([asked.length, asked.some(u => u.includes('a4t')), meta2['a4t:47t'].name, meta2['a4t:47t'].at, meta2[1].sensor], [1, false, 'Korat', 0, 77]);
 });

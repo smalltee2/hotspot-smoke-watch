@@ -1,6 +1,7 @@
 // Sensors left out by hand (CFG.excludeStations in update.mjs), silent log (owner, 12 Dec 2026). They leave the station list
 // when it is built, so nothing of theirs reached the logs and a repair could not be seen. This keeps one row per excluded sensor
-// per hour (data/history/YYYY-MM/excl-YYYYMMDD.csv): its own raw hourly value from OpenAQ (when the source still has one) beside
+// per hour (data/history/YYYY-MM/excl-YYYYMMDD.csv): its own raw hourly value from OpenAQ (when the source still has one; an Air4Thai
+// station left out, a4t:…, from the Air4Thai history service, read by update.mjs) beside
 // the hourly reference monitors within 30 km at the same hour, and a daily report line of the last 14 days in the run log.
 // Logging and reporting only: nothing published changes, no correction reads it, and putting a sensor back is the owner's call.
 const HOUR = 3600e3;
@@ -30,6 +31,7 @@ export const thaiDay = t => new Date(t + 7 * HOUR).toISOString().slice(0, 10);
  *  sensor, at}) and asked again after a day. A location the source no longer returns keeps what was known (or nothing). */
 export async function refreshMeta(meta, ids, { get, oaq, headers, now, pm25Id = 2, log = () => {} }) {
   for (const id of ids) {
+    if (String(id).startsWith('a4t:')) continue;   // an Air4Thai station is no OpenAQ location: update.mjs fills its place and value from Air4Thai
     const m = meta[id]; if (m && now - (m.at || 0) < 24 * HOUR) continue;
     try { const js = await (await get(`${oaq}/locations/${id}`, { headers })).json(), L = (js.results || [])[0];
       if (!L) throw new Error('not returned');

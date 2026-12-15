@@ -115,14 +115,18 @@ const CFG = {
   a4t: { list: 'https://air4thai.pcd.go.th/services/getNewAQI_JSON.php', hist: 'https://air4thai.pcd.go.th/webV2/history/api/data.php',
          dedupKm: 1.0, chunk: 40, retryH: 3, types: ['GROUND', 'BKK'] },   // BKK = Bangkok Metropolitan Administration network (not in the hourly history service: read from the
   // live feed, which gives the 24-h mean used for the AQI, so they are handled like the 24-h-mean stations); MOBILE units left out
-  stationListVer: 4,             // bump to force a rebuild of the station list on the next run
+  stationListVer: 5,             // bump to force a rebuild of the station list on the next run
   // sensors left out of the station list by hand (owner, 8 Dec 2026), each with the evidence: faults the automatic checks
   // (spike, neighbour, stuck-at-zero, low-cost QC) do not catch because they read plausible values most hours, so their station
   // forecasts (Kalman, learning) followed the fault. Remove an id once the sensor is repaired and agrees with its neighbours again.
+  // An OpenAQ location id, or an Air4Thai station as a4t:<code>. The list is rebuilt once a day: bump stationListVer with a change here.
   excludeStations: {
     '1236013': 'AirGradient, Some-Ngam, Lampang: daily median 105-143 ug/m3 since 30 Nov (52-64 on 14-18 Nov) against 19-24 at the 4 reference monitors within 40 km; peaks 599 and 893',
     '6301503': 'AirGradient, Ban Doi Chang, Chiang Rai: daily median 0.3-1.1 ug/m3 on 6-8 Dec (2-4 on 2-3 Dec) against 15-23 at the reference monitor within 40 km',
     '3510962': 'AirGradient, Viengthong, Bolikhamxai (Laos): daily median 0-2 ug/m3 every day 25 Nov - 8 Dec, dry season; Kalman bias -1.9 (forecast 0.2-0.7)',
+    // an Air4Thai reference monitor (daily check, 15 Dec 2026, under "Act on abnormal findings"): a level that lasts is kept by the neighbour
+    // spike check by design, and 182, 183, 182 ... is not one repeated value for the stuck-at-a-value check
+    'a4t:47t': 'Air4Thai 47t, Nakhon Ratchasima: back after 4 silent hours on 14 Dec 13Z at 169 ug/m3 (16-18 before; highest of the 35 days before 51), then 182-185 in each of the 12 hours reported to 15 Dec 03Z, day and night alike; AirGradient 5851170 62 km away 35-41 (66 at most), CAMS 8-17; no reference monitor within 60 km; Kalman bias +2.7 (x15), station forecast 88-255',
   },
   // station 24-h forecast = w(L)·persistence + (1−w(L))·corrected forecast, L = lead in hours. Least-squares weights fitted on the
   // 2024–26 hindcast replay (all monitors, 24-h means; replay/fit_blend.py) and checked by leave-one-season-out: 1 h 0.97, 3 h 0.94,
@@ -475,7 +479,9 @@ async function main() {
         // what the 1-km rule took out, by provider: reference copies, but also low-cost sensors (e.g. AirGradient) beside a monitor
         { const by = {}; for (const o of dropped) { const k = `${o.provider || '?'} (${o.monitor ? 'monitor' : 'low-cost'})`; by[k] = (by[k] || 0) + 1; }
           log(`OpenAQ sites within ${CFG.a4t.dedupKm} km of Air4Thai, left out: ${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}`); }
-        fresh = a4.concat(fresh);
+        // CFG.excludeStations may name an Air4Thai station (a4t:…): taken out here, after its OpenAQ copy went with the 1-km rule above
+        { const n0 = a4.length, a4k = a4.filter(s => !CFG.excludeStations[s.id]); if (n0 > a4k.length) log(`Air4Thai stations left out by hand (CFG.excludeStations): ${n0 - a4k.length}`);
+          fresh = a4k.concat(fresh); }
       } catch (e) { log(`Air4Thai station list unavailable (${e.message}); using OpenAQ copies of Thai monitors`); }
       fresh.sort((a, b) => (b.monitor - a.monitor) || ((b.hourly ? 1 : 0) - (a.hourly ? 1 : 0)) || (b.last - a.last));
       if (state.stations) { for (const s of state.stations) delete s.obs; state.prevStations = state.stations; }
@@ -1672,7 +1678,7 @@ async function main() {
       rkX.cvRows.map(row => [iso.slice(0, 13) + ':00Z', new Date(rkX.t).toISOString().slice(0, 13) + ':00Z', 'mapx', ...row]));
   }
   // sensors left out by hand (CFG.excludeStations), silent log (owner, 12 Dec 2026; scripts/exclsensors.mjs): they leave the station
-  // list when it is built, so nothing downstream ever sees them and their logs stopped; this asks OpenAQ for their own raw hourly
+  // list when it is built, so nothing downstream ever sees them and their logs stopped; this asks OpenAQ (Air4Thai for an a4t: id) for their own raw hourly
   // values apart (nothing of the run's measurements changes) and logs them beside the hourly reference monitors within 30 km, in the
   // run that writes the hour's logs, CAMS run only (the SILAM / GEOS-FP runs see the same measurements). A sensor the source no longer
   // returns still gets its row, with an empty value. Report only: putting a sensor back stays the owner's decision.
@@ -1684,6 +1690,12 @@ async function main() {
       const T = pickHour(refs, Math.floor(now / HOUR) * HOUR), vals = new Map();
       for (const id of ids) { const sn = ex.meta[id]?.sensor; if (!sn) continue;
         try { const v = (await sensorHours(sn, T - 3 * HOUR, T + 2 * HOUR, o)).get(T); if (v != null) vals.set(id, v); } catch (e) { log(`excluded sensor ${id}: hourly values not read (${e.message})`); } }
+      // an Air4Thai station left out (a4t:…) is no OpenAQ location: its place is taken from the Air4Thai list read this run, its hourly
+      // value from the Air4Thai history service (one request for these stations in the logging run; the spike rule of a4tHourly applies)
+      { const a4x = ids.filter(id => id.startsWith('a4t:'));
+        for (const id of a4x) { const L = a4tLive?.get(id); if (L) ex.meta[id] = { name: L.name, lat: L.lat, lon: L.lon, provider: L.provider, at: now }; }
+        if (a4x.length) try { const got = await a4tHourly(a4x.map(id => id.slice(4)), thaiDate(T - HOUR), thaiDate(T));
+          for (const id of a4x) { const v = (got.get(id.slice(4)) || []).find(r => r[0] === T)?.[1]; if (v != null) vals.set(id, v); } } catch (e) { log(`excluded Air4Thai stations: hourly values not read (${e.message})`); } }
       const xr = exclRows(T, CFG.excludeStations, ex.meta, vals, refs);
       await appendCSV(path.join(DATA, 'history', new Date(T).toISOString().slice(0, 7), `excl-${new Date(T).toISOString().slice(0, 10).replace(/-/g, '')}.csv`), EXCL_HEADER, xr);
       log(`excluded sensors (log only): ${xr.length} rows for ${new Date(T).toISOString().slice(0, 13)}Z, ${vals.size} with a value (${xr.map(r => `${r[1]} ${r[5] === '' ? '–' : r[5]} vs ${r[7] === '' ? '–' : r[7]} (${r[6]} ref)`).join(', ')})`);

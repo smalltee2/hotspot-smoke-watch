@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { encrypt, vapidHeader, decide, message, alertRows, mergeLiveObs, PUSH } from './push.mjs';
+import { encrypt, vapidHeader, decide, message, alertRows, mergeLiveObs, pageA4T, PUSH } from './push.mjs';
 
 test('RFC 8291 example message', () => {
   const body = encrypt('When I grow up, I want to be a watermelon',
@@ -101,4 +101,11 @@ test('hybrid live station observation: fresh overrides model now, stale is ignor
   assert.equal(at3h.now, 55.0); assert.equal(at3h.obs, true);
   const stale = mergeLiveObs(base, { v: 55.0, t: now - 4 * H, name: 'Phayao' }, now);
   assert.equal(stale.now, 32.0); assert.equal(stale.obs, undefined);
+});
+
+test('live Air4Thai values only from stations on the page\'s list (a station left out by hand does not alert)', () => {
+  const ok = pageA4T({ stations: [{ id: 'a4t:119t' }, { id: 'a4t:36t' }, { id: '1236013' }] });
+  assert.deepEqual([...ok].sort(), ['119t', '36t']);
+  assert.equal(ok.has('47t'), false);
+  assert.equal(pageA4T(null).size, 0);
 });

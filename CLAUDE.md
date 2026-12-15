@@ -144,7 +144,7 @@ See `README.md` for the method and data sources.
   `cloudflare/pages/functions/api/push.js` (D1 table `push_sub`). The values come from the page itself in headless Chrome
   (`window.SEAHAF_pushCheck`), so an alert says what the page says: don't write a second copy of the map's corrections for it. One exception
   (owner, 6 Dec 2026, on a backtest): with `--live-obs`, "this hour" within 20 km of an Air4Thai station is that station's newest
-  spike-checked 1-h value (at most 3 h old), not the page's 12-h NowCast; as the value of the current hour 1–3 h later it caught
+  spike-checked 1-h value (at most 3 h old; only stations on the page's station list, so a monitor left out by hand does not alert, owner 15 Dec 2026), not the page's 12-h NowCast; as the value of the current hour 1–3 h later it caught
   significantly more hours above 37.5 with no larger false-alarm share and no larger RMSE (31 Oct–5 Dec, 70–170 thousand pairs,
   day-block bootstrap). The next 6 h stay the page's values. Only a
   0.05° cell (about 5 km) of the location is stored (owner's choice). The VAPID private key lives in the Cloudflare KV namespace

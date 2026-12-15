@@ -11,7 +11,9 @@
 //    With --live-obs (PR #273) "this hour" is replaced by the newest Air4Thai hourly value (spike-checked, at most PUSH.obsMaxAgeH
 //    old) of the nearest station within PUSH.nearKm of the cell (mergeLiveObs), and the alert names the station. That is the raw
 //    1-h value, not the NowCast the page shows near a station, so such an alert can differ from the page; the next 6 h stay the
-//    page's values.
+//    page's values. Only stations on the page's own station list (the a4t: ids of data/latest.json) are used, so a monitor left out
+//    by hand (CFG.excludeStations) or by the station checks does not alert either (owner, 15 Dec 2026: a4t:47t, stuck near 182
+//    µg/m³, would have sent alerts); without that list no live value is used.
 // 3. Two kinds of alert above PUSH.thr (37.5 µg/m³; Thai PCD orange starts at 37.6: starting to affect health; owner, 3 Dec 2026): "ahead" when the
 //    next 6 h reach it while this hour is still below, and "now" when this hour reaches it (with or without an earlier "ahead").
 //    Each kind once (bits 1 and 2 of push_sub.alerted); both re-arm when this hour and the next 6 h are all below again, and a kind
@@ -161,13 +163,13 @@ const thaiTime = s => { const m = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/.e
 const thaiYMD = t => new Date(t + 7 * 3600e3).toISOString().slice(0, 10);
 
 /** Fetch the newest spike-checked Air4Thai hourly PM2.5 for subscribed cells within PUSH.nearKm (20 km). Returns Map "lat,lon" -> {v,t,name,km}. */
-async function fetchLiveA4T(cells, now = Date.now()) {
+async function fetchLiveA4T(cells, allowed, now = Date.now()) {
   const out = new Map();
-  if (!cells.length) return out;
+  if (!cells.length || !allowed?.size) return out;
   const rList = await fetch(PUSH.a4tList, { signal: AbortSignal.timeout(15e3) });
   if (!rList.ok) throw new Error(`Air4Thai list HTTP ${rList.status}`);
   const stations = ((await rList.json()).stations || [])
-    .filter(x => (x.stationType || 'GROUND') === 'GROUND' && Number.isFinite(+x.lat) && Number.isFinite(+x.long))
+    .filter(x => (x.stationType || 'GROUND') === 'GROUND' && Number.isFinite(+x.lat) && Number.isFinite(+x.long) && allowed.has(x.stationID))
     .map(x => ({ id: x.stationID, name: x.nameTH || x.nameEN || x.stationID, lat: +x.lat, lon: +x.long }));
   const cellNear = new Map(), needed = new Set();
   for (const [la, lo] of cells) {
@@ -194,6 +196,16 @@ async function fetchLiveA4T(cells, now = Date.now()) {
   }
   for (const [k, s] of cellNear) { const obs = latest.get(s.id); if (obs) out.set(k, { ...obs, name: s.name, km: s.km }); }
   return out;
+}
+
+/** the Air4Thai station codes on the page's station list (a4t:<code> in data/latest.json of the built site or the deployed page) */
+export function pageA4T(latest) {
+  return new Set((latest?.stations || []).map(s => String(s.id)).filter(id => id.startsWith('a4t:')).map(id => id.slice(4)));
+}
+async function readLatest(siteOrUrl) {
+  if (/^https?:\/\//i.test(siteOrUrl)) { const r = await fetch(new URL('data/latest.json', siteOrUrl.endsWith('/') ? siteOrUrl : siteOrUrl + '/'), { signal: AbortSignal.timeout(20e3) });
+    if (!r.ok) throw new Error(`latest.json HTTP ${r.status}`); return r.json(); }
+  return JSON.parse(await fs.readFile(path.join(siteOrUrl, 'data', 'latest.json'), 'utf8'));
 }
 
 export const pageValues = (siteOrUrl, cells, opts) => pageEval(siteOrUrl, 'SEAHAF_pushCheck', [cells], opts);
@@ -241,7 +253,7 @@ async function main() {
   const keys = [...new Set(rows.map(r => `${r.lat},${r.lon}`))], cells = keys.map(k => k.split(',').map(Number));
   const [vals, obsByCell] = await Promise.all([
     pageValues(site, cells),
-    liveObs ? fetchLiveA4T(cells).catch(e => { console.log(`push alerts: live Air4Thai skipped (${e.message})`); return new Map(); }) : Promise.resolve(new Map()),
+    liveObs ? readLatest(site).then(pageA4T).then(ok => { if (!ok.size) console.log('push alerts: live Air4Thai skipped (no Air4Thai station on the page\'s list)'); return fetchLiveA4T(cells, ok); }).catch(e => { console.log(`push alerts: live Air4Thai skipped (${e.message})`); return new Map(); }) : Promise.resolve(new Map()),
   ]);
   if (!Array.isArray(vals)) throw new Error('the page had no forecast');
   const now = Date.now();

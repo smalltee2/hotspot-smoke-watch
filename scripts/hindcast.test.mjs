@@ -40,7 +40,7 @@ test('training rows: 24-h mean of 8 three-hourly leads, run taken 12 h late, lea
   assert.ok(Math.abs(r.y - (Math.log(75) - Math.log(24.5))) < 1e-12);
   fs.rmSync(dir, { recursive: true, force: true });
 });
-test('score: RMSE, bias, hours >= 37.5 caught and false-alarm share', () => {
+test('score: RMSE, bias, hours above 37.5 caught and false-alarm share', () => {
   const s = score([40, 10, 50, 20], [45, 12, 20, 40]);
   assert.equal(s.caught, 1); assert.equal(s.high, 2); assert.equal(s.fa, 0.5); assert.equal(s.bias, 0.75);
 });

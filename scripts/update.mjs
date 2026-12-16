@@ -1687,18 +1687,27 @@ async function main() {
       const o = { get, oaq: OAQ, headers: oaqHeaders(), now, pm25Id: PM25_ID, log };
       await refreshMeta(ex.meta, ids, o);
       const refs = stations.filter(s => s.monitor && !isAvg24(s) && !s.feed24 && state.obsHist[s.id]?.length).map(s => ({ id: s.id, lat: s.lat, lon: s.lon, v: new Map(state.obsHist[s.id]) }));
-      const T = pickHour(refs, Math.floor(now / HOUR) * HOUR), vals = new Map();
-      for (const id of ids) { const sn = ex.meta[id]?.sensor; if (!sn) continue;
-        try { const v = (await sensorHours(sn, T - 3 * HOUR, T + 2 * HOUR, o)).get(T); if (v != null) vals.set(id, v); } catch (e) { log(`excluded sensor ${id}: hourly values not read (${e.message})`); } }
-      // an Air4Thai station left out (a4t:…) is no OpenAQ location: its place is taken from the Air4Thai list read this run, its hourly
-      // value from the Air4Thai history service (one request for these stations in the logging run; the spike rule of a4tHourly applies)
-      { const a4x = ids.filter(id => id.startsWith('a4t:'));
-        for (const id of a4x) { const L = a4tLive?.get(id); if (L) ex.meta[id] = { name: L.name, lat: L.lat, lon: L.lon, provider: L.provider, at: now }; }
-        if (a4x.length) try { const got = await a4tHourly(a4x.map(id => id.slice(4)), thaiDate(T - HOUR), thaiDate(T));
-          for (const id of a4x) { const v = (got.get(id.slice(4)) || []).find(r => r[0] === T)?.[1]; if (v != null) vals.set(id, v); } } catch (e) { log(`excluded Air4Thai stations: hourly values not read (${e.message})`); } }
-      const xr = exclRows(T, CFG.excludeStations, ex.meta, vals, refs);
-      await appendCSV(path.join(DATA, 'history', new Date(T).toISOString().slice(0, 7), `excl-${new Date(T).toISOString().slice(0, 10).replace(/-/g, '')}.csv`), EXCL_HEADER, xr);
-      log(`excluded sensors (log only): ${xr.length} rows for ${new Date(T).toISOString().slice(0, 13)}Z, ${vals.size} with a value (${xr.map(r => `${r[1]} ${r[5] === '' ? '–' : r[5]} vs ${r[7] === '' ? '–' : r[7]} (${r[6]} ref)`).join(', ')})`);
+      // every hour from the one after the last logged hour to T (at most 6): T lags the run by 1-3 h and does not move by one hour
+      // each run, so one hour per run left about half the hours out and repeated others (13-16 Dec 2026: 28 of 56 hours with a value)
+      const T = pickHour(refs, Math.floor(now / HOUR) * HOUR), hrs = [];
+      for (let t = Math.max(T - 5 * HOUR, (ex.lastT || 0) + HOUR); t <= T; t += HOUR) hrs.push(t);
+      const vals = new Map(hrs.map(t => [t, new Map()]));
+      if (hrs.length) {
+        for (const id of ids) { const sn = ex.meta[id]?.sensor; if (!sn) continue;
+          try { const got = await sensorHours(sn, hrs[0] - 3 * HOUR, T + 2 * HOUR, o); for (const t of hrs) { const v = got.get(t); if (v != null) vals.get(t).set(id, v); } } catch (e) { log(`excluded sensor ${id}: hourly values not read (${e.message})`); } }
+        // an Air4Thai station left out (a4t:…) is no OpenAQ location: its place is taken from the Air4Thai list read this run, its hourly
+        // value from the Air4Thai history service (one request for these stations in the logging run; the spike rule of a4tHourly applies)
+        { const a4x = ids.filter(id => id.startsWith('a4t:'));
+          for (const id of a4x) { const L = a4tLive?.get(id); if (L) ex.meta[id] = { name: L.name, lat: L.lat, lon: L.lon, provider: L.provider, at: now }; }
+          if (a4x.length) try { const got = await a4tHourly(a4x.map(id => id.slice(4)), thaiDate(hrs[0] - HOUR), thaiDate(T));
+            for (const id of a4x) for (const [t, v] of got.get(id.slice(4)) || []) if (vals.has(t) && v != null) vals.get(t).set(id, v); } catch (e) { log(`excluded Air4Thai stations: hourly values not read (${e.message})`); } }
+      }
+      let nRows = 0;
+      for (const t of hrs) { const xr = exclRows(t, CFG.excludeStations, ex.meta, vals.get(t), refs); nRows += xr.length;
+        await appendCSV(path.join(DATA, 'history', new Date(t).toISOString().slice(0, 7), `excl-${new Date(t).toISOString().slice(0, 10).replace(/-/g, '')}.csv`), EXCL_HEADER, xr);
+        if (t === T) log(`excluded sensors (log only): ${nRows === xr.length ? '' : `${nRows - xr.length} rows of ${hrs.length - 1} earlier hour(s) and `}${xr.length} rows for ${new Date(t).toISOString().slice(0, 13)}Z, ${vals.get(t).size} with a value (${xr.map(r => `${r[1]} ${r[5] === '' ? '–' : r[5]} vs ${r[7] === '' ? '–' : r[7]} (${r[6]} ref)`).join(', ')})`); }
+      if (!hrs.length) log(`excluded sensors (log only): 0 rows (hour ${new Date(T).toISOString().slice(0, 13)}Z already logged)`);
+      else ex.lastT = T;
     } else if (ids.length) log(`excluded sensors (log only): 0 rows (${logSlot ? 'logs of this hour already written' : `run before minute ${LOG_MINUTE}`})`);   // every CAMS run says so (the health check reads this line)
     // once a Thai day, from 02:00 Thai time (yesterday's last hour is logged by then): the last EXCL.days whole days
     const yday = thaiDate(now - 24 * HOUR);

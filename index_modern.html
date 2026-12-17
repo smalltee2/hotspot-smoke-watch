@@ -869,6 +869,43 @@ tbody tr:hover {
 }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
+/* Search a town or "lat, lon" (page code: mapSearchRun): a glass pill just right of the basemap menu (--msl is set by the page code);
+   under 1100 px a round button that opens a bar over the top of the map; phones, public page: the button is #mSearch in the top bar.
+   Text on the glass keeps >= 4.5:1 over any map colour (the colours of the map's colour key, .mleg) */
+.msearch{--ms-mut:#475569;position:absolute;z-index:1100;top:16px;left:var(--msl,250px);font:500 var(--fs-sm)/1.3 var(--font-body)}
+:root[data-theme="dark"] .msearch{--ms-mut:#a8b5c8}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .msearch{--ms-mut:#a8b5c8} }
+.ms-open{width:34px;height:34px;display:grid;place-items:center;padding:0;border:var(--float-border);border-radius:50%;background:var(--float-bg);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:var(--fg);box-shadow:var(--shadow-md);cursor:pointer}
+.ms-open:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.ms-box{display:none;position:relative;align-items:center;gap:6px;height:34px;padding:0 4px 0 12px;border:var(--float-border);border-radius:var(--radius-pill);background:var(--float-bg);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:var(--fg);box-shadow:var(--shadow-md)}
+.ms-box .ms-ico{flex:none;color:var(--ms-mut)}
+.ms-box input{flex:1;min-width:0;height:100%;border:0;background:none;color:var(--fg);font:inherit;outline:none;padding:0}
+.ms-box input::placeholder{color:var(--ms-mut);opacity:1}
+.ms-box input::-webkit-search-cancel-button{display:none}
+.ms-box:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+.ms-x{flex:none;width:28px;height:28px;border:0;border-radius:50%;background:none;color:var(--ms-mut);font-size:1.15rem;line-height:1;cursor:pointer}
+.ms-x:hover,.ms-x:focus-visible{color:var(--fg);background:var(--panel-hover)}
+.ms-sugg{position:absolute;left:0;right:0;top:calc(100% + 6px);margin:0;padding:4px;list-style:none;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);max-height:min(50dvh,340px);overflow:auto;overscroll-behavior:contain}
+.ms-sugg li{display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:var(--radius-md);cursor:pointer;color:var(--fg)}
+.ms-sugg li b{font-weight:600}
+.ms-sugg li small{color:var(--muted);font-size:var(--fs-xs)}
+.ms-sugg li[aria-selected="true"],.ms-sugg li[data-k]:hover{background:var(--ink-soft)}
+.ms-sugg li[aria-selected="true"]{box-shadow:inset 3px 0 0 var(--ink)}
+.ms-sugg li.ms-note{cursor:default;color:var(--muted);font-size:var(--fs-xs)}
+.msearch.open{left:10px;right:10px;top:10px}
+.msearch.open .ms-open{display:none}
+.msearch.open .ms-box{display:flex;height:42px}
+@media (min-width:1100px){
+  .msearch{width:min(320px,calc(100% - var(--msl,250px) - 70px))}
+  .msearch .ms-open{display:none}
+  .msearch .ms-box{display:flex}
+  .msearch .ms-box:has(input:placeholder-shown) .ms-x{visibility:hidden}
+}
+@media (max-width:860px){ .msearch{top:10px} }
+/* phones, public page: the top bar's #mSearch opens the bar over it */
+html[data-mode=public] body.papp .msearch:not(.open){display:none}
+html[data-mode=public] body.papp:not([data-view=map]) .msearch{display:none}
+
 /* Locate Button */
 .locate-btn {
   width: 34px;
@@ -2554,9 +2591,20 @@ header.hdr-tighter .brand h1{display:none}
 
   <div class="mapwrap">
     <div id="map" aria-label="Map of hotspots and smoke forecast"></div>
+    <!-- search a town or "lat, lon" (page code: mapSearchRun); phones, public page: opened by #mSearch in the top bar -->
+    <div class="msearch" id="mapSearch">
+      <button type="button" class="ms-open" id="mapSearchOpen" aria-controls="mapSearchBox" aria-expanded="false" aria-label="Search a town or lat, lon"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+      <div class="ms-box" id="mapSearchBox">
+        <svg class="ms-ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input id="mapQ" type="search" role="combobox" aria-autocomplete="list" aria-controls="mapSugg" aria-expanded="false" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search a town, place or coordinates (lat, lon)">
+        <button type="button" class="ms-x" id="mapSearchX" aria-label="Close the search">×</button>
+        <ul id="mapSugg" class="ms-sugg" role="listbox" hidden></ul>
+      </div>
+    </div>
     <!-- phones, public page: one floating bar over the map (page code: PAPP) -->
     <div class="mtop" id="mTop">
       <button type="button" class="mt-pill" id="mAreaPill" aria-haspopup="dialog"><span id="mAreaTxt">–</span><span aria-hidden="true">▾</span></button>
+      <button type="button" class="mt-btn" id="mSearch" aria-controls="mapSearchBox" aria-expanded="false" aria-label="Search a town or lat, lon · ค้นหาเมือง หรือ ละติจูด, ลองจิจูด" title="Search a town or lat, lon"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
       <button type="button" class="mt-btn" id="mGps" aria-label="My location · ตำแหน่งของฉัน" title="My location"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg></button>
       <button type="button" class="mt-btn" id="mLayers" aria-label="Layers · ชั้นข้อมูล" title="Layers"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></button>
     </div>
@@ -3182,6 +3230,7 @@ function applyStaticLang(){
     if(sp&&!sp.dataset.pub){ sp.dataset.pub='1'; sp.dataset.th='PM<sub>2.5</sub> รวม (พยากรณ์ ~3 วัน)'; sp.dataset.en='Total PM<sub>2.5</sub> forecast (~3 days)'; } }
   document.querySelectorAll('[data-th]').forEach(el=>{ if(el.dataset.en==null) el.dataset.en=el.innerHTML; el.innerHTML=LANG==='th'?el.dataset.th:el.dataset.en; });
   document.querySelectorAll('[data-tth]').forEach(el=>{ if(el.dataset.ten==null) el.dataset.ten=el.title; el.title=LANG==='th'?el.dataset.tth:el.dataset.ten; });   // hover texts written in the markup
+  mapSearchLang(); mapSearchPlace();   // the search box on the map: placeholder, labels, place beside the basemap menu
   const b=document.getElementById('btnLang'); if(b){ b.textContent=LANG==='th'?'EN':'ไทย'; b.lang=LANG==='th'?'en':'th'; b.setAttribute('aria-label',LANG==='th'?'Switch to English':'เปลี่ยนเป็นภาษาไทย'); }
 }
 // Thai names for towns that are not provincial capitals (capitals take the province's Thai name)
@@ -6558,9 +6607,11 @@ $('btnPtHere')?.addEventListener('click',()=>{ const b=$('btnPtHere'), fail=m=>{
     {enableHighAccuracy:true,timeout:15000,maximumAge:60000}); });
 const plNorm=s=>String(s||'').toLowerCase().replace(/^(ตำบล|อำเภอ|จังหวัด|แขวง|เขต|ต\.|อ\.|จ\.)\s*/,'').replace(/[\s.\-]+/g,'');
 let PLACE_RES=[], placeTm=0, placeSeq=0;
-async function placeSearch(raw){ const box=$('placeRes'), seq=++placeSeq; if(!box) return; const words=String(raw||'').trim().split(/[\s,]+/).map(plNorm).filter(Boolean);
-  if(!words.length||words.join('').length<2){ box.innerHTML=''; PLACE_RES=[]; return; }
-  box.innerHTML=`<p class="note">${T('Searching…','กำลังค้นหา…')}</p>`; const [a2,a3]=await Promise.all([loadAdm(2),loadAdm(3)]); if(seq!==placeSeq) return;
+const placeWords=raw=>String(raw||'').trim().split(/[\s,]+/).map(plNorm).filter(Boolean), placeOk=raw=>placeWords(raw).join('').length>=2;
+// the one name search of the page (My places and the search box on the map): provinces, towns, districts and sub-districts the page
+// holds (OCHA boundaries, data/static/th-adm*.json); nothing is sent to an outside search service. null: too short to search
+async function placeFind(raw,n=12){ if(!placeOk(raw)) return null; const words=placeWords(raw);
+  const [a2,a3]=await Promise.all([loadAdm(2),loadAdm(3)]);
   // each word must be found in the place's own names or in its district / province names; a match at the start of the own name ranks first
   const out=[], add=(rank,own,ctx,o)=>{ const O=own.map(plNorm), C=O.concat(ctx.map(plNorm)); if(!words.every(w=>C.some(x=>x.includes(w)))) return;
     const J=words.join(''); out.push({...o,score:rank+(O.some(x=>x===J)?-20:O.some(x=>x.startsWith(J))?-10:0)+(O.some(x=>x===words[0])?0:O.some(x=>x.startsWith(words[0]))?10:O.some(x=>x.includes(words[0]))?20:30)}); };
@@ -6569,8 +6620,13 @@ async function placeSearch(raw){ const box=$('placeRes'), seq=++placeSeq; if(!bo
   for(const t of TOWNS){ add(1,[t.name,townName(t)],[],{name:townName(t),sub:T('Town','เมือง')+(t.cc?' · '+t.cc:''),lat:t.lat,lon:t.lon}); }
   for(const q of a2?.idx||[]){ const d=q.p; add(2,[d.en,d.th],[d.pen,d.pth],{name:admName(d,2),sub:th?(admBkk(d)?'กรุงเทพมหานคร':'จ.'+d.pth):d.pen,f:q.f,b:q.b}); }
   for(const q of a3?.idx||[]){ const d=q.p; add(3,[d.en,d.th],[d.den,d.dth,d.pen,d.pth],{name:admName(d,3),sub:th?`${admBkk(d)?'เขต':'อ.'}${d.dth} ${admBkk(d)?'กรุงเทพมหานคร':'จ.'+d.pth}`:`${d.den} district, ${d.pen}`,f:q.f,b:q.b}); }
-  PLACE_RES=out.sort((x,y)=>x.score-y.score||x.name.localeCompare(y.name,LOC())).slice(0,12);
-  for(const r of PLACE_RES){ if(r.lat==null){ const c=cen(r.f); r.lat=c[0]; r.lon=c[1]; if(!r.b){ const B=L.geoJSON(r.f).getBounds(); r.b=[B.getWest(),B.getSouth(),B.getEast(),B.getNorth()]; } } }
+  const res=out.sort((x,y)=>x.score-y.score||x.name.localeCompare(y.name,LOC())).slice(0,n);
+  for(const r of res){ if(r.lat==null){ const c=cen(r.f); r.lat=c[0]; r.lon=c[1]; if(!r.b){ const B=L.geoJSON(r.f).getBounds(); r.b=[B.getWest(),B.getSouth(),B.getEast(),B.getNorth()]; } } }
+  return res; }
+async function placeSearch(raw){ const box=$('placeRes'), seq=++placeSeq; if(!box) return;
+  if(!placeOk(raw)){ box.innerHTML=''; PLACE_RES=[]; return; }
+  box.innerHTML=`<p class="note">${T('Searching…','กำลังค้นหา…')}</p>`; const res=await placeFind(raw); if(seq!==placeSeq) return;
+  PLACE_RES=res||[];
   box.innerHTML=PLACE_RES.length?PLACE_RES.map((r,i)=>`<div class="plrow"><button type="button" class="pn" data-go="${i}"><b>${esc(r.name)}</b><span>${esc(r.sub)}</span></button><button type="button" class="btn" data-add="${i}">＋ ${T('Add','เพิ่ม')}</button></div>`).join('')
     :`<p class="note">${T('No place found. Try the name of a sub-district, district or province; you can also tap the map.','ไม่พบสถานที่ ลองพิมพ์ชื่อตำบล อำเภอ หรือจังหวัด หรือแตะบนแผนที่แทน')}</p>`;
   box.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{ const r=PLACE_RES[+el.dataset.go]; if(r) goPlace(r.lat,r.lon,r.b,r.name,r.f); });
@@ -6579,6 +6635,59 @@ async function placeSearch(raw){ const box=$('placeRes'), seq=++placeSeq; if(!bo
     addMyPoint(r.lat,r.lon,r.name); toast(T(`Added: ${r.name}`,`เพิ่มแล้ว: ${r.name}`)); el.disabled=true; }); }
 $('placeQ')?.addEventListener('input',e=>{ clearTimeout(placeTm); const v=e.target.value; placeTm=setTimeout(()=>placeSearch(v),250); });
 $('placeQ')?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); clearTimeout(placeTm); placeSearch(e.target.value); } });
+// ---- search box on the map (owner, 17 Dec 2026: "like FAH Global"): a town or place by name (the one name search above, placeFind)
+// or a point as "lat, lon" in decimal degrees (18.79, 98.98 · 18.79N 98.98E · 18.79°N, 98.98°E; with N/S/E/W the order may be
+// either way). A result opens the place as a tap on the map does: the place card on the redesign, the place window on the classic page.
+// parseLatLon: null = not a coordinate (search the names); {err:'range'} = numbers that are no latitude / longitude; else {lat, lon}
+function parseLatLon(raw){ const s=String(raw||'').trim().toUpperCase().replace(/[°º˚]/g,' ').replace(/\s+/g,' ');
+  const m=/^([NSEW])? ?([+-]?\d+(?:\.\d+)?) ?([NSEW])? ?(?:[,;] ?| )([NSEW])? ?([+-]?\d+(?:\.\d+)?) ?([NSEW])?$/.exec(s); if(!m) return null;
+  const part=(pre,num,suf)=>{ if(pre&&suf) return null; const h=pre||suf; if(h&&/^[+-]/.test(num)) return null; return {v:(h==='S'||h==='W'?-1:1)*+num,k:!h?'':'NS'.includes(h)?'lat':'lon'}; };
+  const a=part(m[1],m[2],m[3]), b=part(m[4],m[5],m[6]); if(!a||!b||(a.k&&a.k===b.k)) return {err:'range'};
+  const [la,lo]=a.k==='lon'||b.k==='lat'?[b.v,a.v]:[a.v,b.v];
+  return Math.abs(la)<=90&&Math.abs(lo)<=180?{lat:la,lon:lo}:{err:'range'}; }
+const MS={res:[],i:-1,seq:0,tm:0};
+const msWide=()=>matchMedia('(min-width:1100px)').matches&&!window.PAPP?.active();
+function mapSearchLang(){ const q=document.getElementById('mapQ'); if(!q) return;
+  q.placeholder=T('Search a town or lat, lon','ค้นหาเมือง หรือ ละติจูด, ลองจิจูด'); q.setAttribute('aria-label',T('Search a town, place or coordinates (lat, lon)','ค้นหาเมือง สถานที่ หรือพิกัด (ละติจูด, ลองจิจูด)'));
+  document.getElementById('mapSugg')?.setAttribute('aria-label',T('Places found','สถานที่ที่พบ'));
+  for(const id of ['mapSearchOpen','mSearch']){ const b=document.getElementById(id); if(b){ b.setAttribute('aria-label',T('Search a town or lat, lon','ค้นหาเมือง หรือ ละติจูด, ลองจิจูด')); b.title=b.getAttribute('aria-label'); } }
+  const x=document.getElementById('mapSearchX'); if(x){ x.setAttribute('aria-label',T('Close the search','ปิดการค้นหา')); x.title=x.getAttribute('aria-label'); } }
+// the box sits just right of the basemap menu (its width changes with the language)
+function mapSearchPlace(){ const w=$('mapSearch'), sel=$('bmSel'), mw=document.querySelector('.mapwrap'); if(!w||!sel||!mw) return;
+  const r=sel.getBoundingClientRect(); if(r.width) w.style.setProperty('--msl',Math.round(r.right-mw.getBoundingClientRect().left+8)+'px'); }
+function mapSearchList(html){ const ul=$('mapSugg'), q=$('mapQ'); ul.innerHTML=html; ul.hidden=!html; q.setAttribute('aria-expanded',String(!!html&&!!MS.res.length));
+  if(MS.i>=0&&MS.res.length) q.setAttribute('aria-activedescendant','msg'+MS.i); else q.removeAttribute('aria-activedescendant');
+  ul.querySelectorAll('li[data-k]').forEach(li=>{ li.onmousedown=e=>e.preventDefault(); li.onclick=()=>mapSearchGo(+li.dataset.k); }); }
+const msNote=t=>`<li class="ms-note" role="option" aria-disabled="true">${t}</li>`;
+async function mapSearchRun(){ const q=$('mapQ'), raw=q.value, seq=++MS.seq; MS.res=[]; MS.i=-1;
+  if(!raw.trim()){ mapSearchList(''); return; }
+  const c=parseLatLon(raw), B=REGIONS.msea.bbox, dom=T(`This page covers ${B[1]}–${B[3]}° N, ${B[0]}–${B[2]}° E.`,`หน้านี้ครอบคลุมละติจูด ${B[1]}–${B[3]}° เหนือ ลองจิจูด ${B[0]}–${B[2]}° ตะวันออก`);
+  if(c?.err){ mapSearchList(msNote(T('Not a valid point: latitude is −90 to 90, longitude −180 to 180 (e.g. 18.79, 98.98).','พิกัดไม่ถูกต้อง: ละติจูด −90 ถึง 90 ลองจิจูด −180 ถึง 180 (เช่น 18.79, 98.98)'))); return; }
+  if(c){ if(!inBox(c.lat,c.lon,B)){ mapSearchList(msNote(T(`${c.lat.toFixed(4)}, ${c.lon.toFixed(4)} is outside the map. `,`${c.lat.toFixed(4)}, ${c.lon.toFixed(4)} อยู่นอกแผนที่ `)+dom)); return; }
+    MS.res=[{lat:c.lat,lon:c.lon,name:`${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}`,sub:T('Coordinates','พิกัด')}]; }
+  else { if(!placeOk(raw)){ mapSearchList(''); return; } mapSearchList(msNote(T('Searching…','กำลังค้นหา…')));
+    const res=await placeFind(raw,8); if(seq!==MS.seq) return; MS.res=(res||[]).filter(r=>inBox(r.lat,r.lon,B)); }
+  MS.i=MS.res.length?0:-1;
+  mapSearchList(MS.res.length?MS.res.map((r,k)=>`<li role="option" id="msg${k}" data-k="${k}" aria-selected="${k===MS.i}"><b>${esc(r.name)}</b><small>${esc(r.sub)}</small></li>`).join('')
+    :msNote(T('No place found. Try a sub-district, district, province or town, or "lat, lon" (e.g. 18.79, 98.98).','ไม่พบสถานที่ ลองพิมพ์ชื่อตำบล อำเภอ จังหวัด หรือเมือง หรือ "ละติจูด, ลองจิจูด" (เช่น 18.79, 98.98)'))); }
+function mapSearchOpen(){ const w=$('mapSearch'); if(!w) return; mapSearchPlace(); w.classList.add('open'); $('mapSearchOpen')?.setAttribute('aria-expanded','true'); $('mSearch')?.setAttribute('aria-expanded','true'); $('mapQ').focus(); }
+function mapSearchClose(refocus){ const w=$('mapSearch'); if(!w) return; clearTimeout(MS.tm); MS.seq++; MS.res=[]; MS.i=-1; $('mapQ').value=''; mapSearchList('');
+  const was=w.classList.contains('open'); w.classList.remove('open'); $('mapSearchOpen')?.setAttribute('aria-expanded','false'); $('mSearch')?.setAttribute('aria-expanded','false');
+  if(refocus===true&&was&&!msWide()) (window.PAPP?.active()?$('mSearch'):$('mapSearchOpen'))?.focus({preventScroll:true}); }
+// a result does what a tap on the map does there
+function mapSearchGo(k){ const r=MS.res[k]; if(!r) return; $('mapQ').blur(); mapSearchClose();
+  goPlace(r.lat,r.lon,r.b,r.name,r.f); if(CLICK_INFO) clickInfo(r.lat,r.lon); else openLocPop(r.lat,r.lon); }
+if($('mapQ')){ const q=$('mapQ'); mapSearchLang(); mapSearchPlace(); addEventListener('resize',mapSearchPlace);
+  q.addEventListener('input',()=>{ clearTimeout(MS.tm); MS.tm=setTimeout(mapSearchRun,parseLatLon(q.value)?0:200); });
+  q.addEventListener('keydown',e=>{ const n=MS.res.length;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); if(!n) return; MS.i=(MS.i+(e.key==='ArrowDown'?1:n-1))%n;
+      $('mapSugg').querySelectorAll('li[data-k]').forEach(li=>{ const on=+li.dataset.k===MS.i; li.setAttribute('aria-selected',String(on)); if(on) li.scrollIntoView({block:'nearest'}); }); q.setAttribute('aria-activedescendant','msg'+MS.i); }
+    else if(e.key==='Enter'){ e.preventDefault(); clearTimeout(MS.tm); if(n) mapSearchGo(Math.max(0,MS.i)); else mapSearchRun().then(()=>{ if(MS.res.length) mapSearchGo(0); }); }
+    else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); if(q.value&&msWide()){ q.value=''; mapSearchRun(); } else mapSearchClose(true); } });
+  q.addEventListener('focus',()=>{ if(q.value.trim()) mapSearchRun(); });
+  $('mapSearch').addEventListener('focusout',e=>{ if($('mapSearch').contains(e.relatedTarget)) return; setTimeout(()=>{ if($('mapSearch').contains(document.activeElement)) return;
+    $('mapSugg').hidden=true; q.setAttribute('aria-expanded','false'); if(!q.value.trim()&&!msWide()) mapSearchClose(); },150); });
+  $('mapSearchOpen')?.addEventListener('click',mapSearchOpen); $('mSearch')?.addEventListener('click',mapSearchOpen); $('mapSearchX')?.addEventListener('click',()=>mapSearchClose(true)); }
 // the Warnings pane starts with the warnings themselves (owner, 13 Dec 2026: on a phone the tab "Warnings (201)" opened on the
 // accuracy box and the area trend): the count by level, the five most severe districts with when each is in effect, and the way
 // to the whole list by district

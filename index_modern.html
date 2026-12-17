@@ -928,6 +928,16 @@ html[data-mode=public] body.papp:not([data-view=map]) .msearch{display:none}
 .locate-btn:hover { background: var(--panel); transform: translateY(-1px); }
 .locate-btn[aria-busy="true"] svg { animation: spin 1s linear infinite; }
 .locate-btn.on { color: var(--focus); }
+/* "back to the area" (homeSync): a glass pill with the area's name, shown only while the map is away from its default view */
+.home-btn { display: flex; align-items: center; gap: 6px; height: 34px; max-width: 210px; padding: 0 12px 0 9px; background: var(--float-bg);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: var(--float-border); border-radius: 17px; box-shadow: var(--shadow-md);
+  cursor: pointer; color: var(--fg); font: 600 12.5px/1 var(--font-body); white-space: nowrap; transition: transform .15s ease, background .15s ease; }
+.home-btn[hidden] { display: none; }
+.home-btn svg { flex: none; }
+.home-btn span { overflow: hidden; text-overflow: ellipsis; }
+.home-btn:hover { background: var(--panel); transform: translateY(-1px); }
+.home-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (max-width:860px) { .home-btn { max-width: 170px; } }
 /* north arrow and scale bar (the map never rotates: north is up) */
 .north-arrow { width: 34px; height: 40px; display: grid; place-items: center; background: var(--float-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   border: var(--float-border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); color: var(--fg); pointer-events: none; }
@@ -5101,6 +5111,21 @@ const LocateCtl=L.Control.extend({options:{position:'topleft'},onAdd(){
       {enableHighAccuracy:true,timeout:15000,maximumAge:60000});};
   return b;}});
 new LocateCtl().addTo(map);
+// "back to the area" (owner, 17 Dec 2026, like the world-view button of FAH Global): after the map has been zoomed or moved, one
+// tap returns it to the default view of the area chosen in the area menus (Thailand, a region, a province, or the whole map), by
+// the same fitRegion the menus use. Shown only while the map is away from that view (more than 0.2 zoom level or 16 px off)
+const HomeCtl=L.Control.extend({options:{position:'topleft'},onAdd(){
+  const b=L.DomUtil.create('button','home-btn'); b.type='button'; b.hidden=true;
+  b.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg><span></span>';
+  L.DomEvent.disableClickPropagation(b); L.DomEvent.disableScrollPropagation(b);
+  b.onclick=()=>{ b.hidden=true; if(TRAJVIEW) clearTraj(); fitRegion({animate:true}); };
+  return b; }});
+const homeCtl=new HomeCtl().addTo(map);
+function homeSync(){ const b=homeCtl?.getContainer(); if(!b) return; const nm=regionLabel()||T('the map','แผนที่');
+  b.querySelector('span').textContent=nm; b.title=T(`Back to the default view: ${nm}`,`กลับมุมมองเริ่มต้น: ${nm}`); b.setAttribute('aria-label',b.title);
+  const away=homeAway(); if(b.hidden===away){ b.hidden=!away; window.mapSearchPlace?.(); } }
+const homeAway=()=>!!HOMEV&&(Math.abs(map.getZoom()-HOMEV.z)>0.2||map.latLngToContainerPoint(HOMEV.c).distanceTo(map.getSize().divideBy(2))>16);
+map.on('zoomend moveend',()=>homeSync());
 // scale bar and north arrow (owner, 9 Dec 2026). The map is Web Mercator (EPSG:3857), so the scale is true only along the
 // latitude of the map's centre, where Leaflet measures it: across the domain (5–28°N) it changes by up to 13 %. The map never
 // rotates, so north is always up; the arrow says so for saved screenshots and readers used to paper maps
@@ -7323,11 +7348,26 @@ function lockRegion(){
   map.setMaxBounds(null); map.setMinZoom(2);           // release the old lock first so the new fit is not clamped by it
   map.invalidateSize();
   const pd=mapPads(), z=map.getBoundsZoom(B,false,pd.paddingTopLeft.add(pd.paddingBottomRight));
-  const sz=map.getSize(); if(sz.x>80&&sz.y>80&&isFinite(z)) map.setMinZoom(Math.max(2,Math.min(z-0.25,9)));   // skip while the map has no size yet
+  const sz=map.getSize(); if(sz.x>80&&sz.y>80&&isFinite(z)){ const mz=Math.max(2,Math.min(z-0.25,9));   // skip while the map has no size yet
+    // zoomed out below the new floor (a smaller area chosen): step up at once, else setMinZoom starts an animated zoom that lands
+    // after the fit below and leaves the map 0.25 level short of it
+    if(map.getZoom()<mz) map.setZoom(mz,{animate:false}); map.setMinZoom(mz); }
   map.setMaxBounds(B.pad(0.1)); map.options.maxBoundsViscosity=1.0;
   return B;
 }
-function fitRegion(){const B=lockRegion(); map.fitBounds(B,{...mapPads(),animate:false});}
+// the default view of the chosen area; {animate:true} glides there (the "back to the area" button), else it jumps. The view it
+// lands on is kept (HOMEV), so the button shows only while the map is away from it
+let HOMEV=null;
+function fitRegion(o){const B=lockRegion(), pd=mapPads(), anim=o?.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  HOMEV=null; if(anim){ const t=map._getBoundsCenterZoom(B,pd), c=map._limitCenter(t.center,t.zoom,map.options.maxBounds);   // where fitBounds lands (its setView keeps the centre inside maxBounds; flyTo does not)
+    map.once('moveend',()=>{ HOMEV={c:map.getCenter(),z:map.getZoom()}; homeSync(); }); map.flyTo(c,t.zoom,{duration:0.6}); }
+  else { map.fitBounds(B,{...pd,animate:false}); HOMEV={c:map.getCenter(),z:map.getZoom()}; } if(HOMEV) HOMEV.pd=padKey(pd); homeSync();}
+// the controls over the map that set the padding (time bar, the phone's top bar and colour key) can settle after the first fit:
+// while the map still shows the default view, fit it again to the new padding, so the view on screen is the one the button returns to
+const padKey=pd=>[pd.paddingTopLeft.x,pd.paddingTopLeft.y,pd.paddingBottomRight.x,pd.paddingBottomRight.y].join();
+if(window.ResizeObserver){ let t=0; const ro=new ResizeObserver(()=>{ clearTimeout(t); t=setTimeout(()=>{
+    if(HOMEV&&!homeAway()&&!TRAJVIEW&&map.getContainer().offsetParent&&padKey(mapPads())!==HOMEV.pd) fitRegion(); },250); });
+  for(const e of [document.querySelector('.scrub'),$('mTop'),$('mLegPill')]) if(e) ro.observe(e); }
 window.addEventListener('resize',()=>{clearTimeout(window.__lockT); window.__lockT=setTimeout(()=>{map.invalidateSize(); lockRegion();},250);});
 if(window.ResizeObserver) new ResizeObserver(()=>map.invalidateSize()).observe(document.querySelector('.mapwrap'));
 const regionChanged=()=>{provSelSync(); fitRegion(); drawRegionMask(); computeReceptors(); if(S.hots.length){drawHotspots();} renderAll(); redrawTime(); drawAdm();};
@@ -7376,7 +7416,7 @@ function relabelPhone(){ const g=$('sheetGrip'), c=$('legClose'); if(g) g.setAtt
   for(const [q,en,th] of [['.leaflet-control-zoom-in','Zoom in','ขยายแผนที่'],['.leaflet-control-zoom-out','Zoom out','ย่อแผนที่']]){ const z=document.querySelector(q); if(z){ z.title=T(en,th); z.setAttribute('aria-label',z.title); } }
   const pf=document.querySelector('a[href="perf.html"]'); if(pf) pf.title=T('Live model performance: scores, charts and maps, updated every 3 hours','ผลการประเมินแบบจำลองล่าสุด: คะแนน กราฟ และแผนที่ อัปเดตทุก 3 ชั่วโมง'); }   // the header button's hover text follows the language too
 relabelPhone();
-$('btnLang').onclick=()=>{ LANG=LANG==='th'?'en':'th'; store.set('hsw.lang',LANG); scaleCtl._update(); scaleCtl.getContainer().title=T('Scale at the latitude of the map centre','มาตราส่วนที่ละติจูดกลางแผนที่'); { const n_=northCtl.getContainer(); n_.title=T('North is up','ทิศเหนืออยู่ด้านบน'); n_.setAttribute('aria-label',n_.title); } applyStaticLang(); chatRelabel(); S.saveRelabel?.(); relabelPhone(); initLegToggle.relabel?.(); initSideToggle.relabel?.(); refreshClickInfo();
+$('btnLang').onclick=()=>{ LANG=LANG==='th'?'en':'th'; store.set('hsw.lang',LANG); scaleCtl._update(); scaleCtl.getContainer().title=T('Scale at the latitude of the map centre','มาตราส่วนที่ละติจูดกลางแผนที่'); { const n_=northCtl.getContainer(); n_.title=T('North is up','ทิศเหนืออยู่ด้านบน'); n_.setAttribute('aria-label',n_.title); } applyStaticLang(); chatRelabel(); S.saveRelabel?.(); relabelPhone(); homeSync(); initLegToggle.relabel?.(); initSideToggle.relabel?.(); refreshClickInfo();
   {const lb=document.querySelector('.locate-btn'); if(lb){lb.title=T('Show PM2.5 at my location','ดูค่าฝุ่นที่ตำแหน่งของฉัน'); lb.setAttribute('aria-label',lb.title);}} if(S.mode) setMode(S.mode); else $('modeChip').textContent=T('No data','ไม่มีข้อมูล');
   renderLegend(); renderAll(); renderHereBox(); if(LOCPOP) renderLocPop(); drawStations?.(); redrawTime();
   if(BANNER) banner(BANNER.f,BANNER.cls); if(LOADFAIL) loadFail(true); provLabels?.eachLayer(m=>m.setTooltipContent(provLabelText(m.feature))); drawAdm.relabel?.(); provSelFill(); declutterSoon(); };
@@ -8020,7 +8060,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
   const H={view:'home', seg:'warn', sel:'here', here:null, asking:false, staleFit:true};
   // a region fit made while the map tab is hidden used the wrong padding (no top bar, colour key or time bar in view): it is
   // made again when the map tab opens, unless the map was moved since (by the reader or by the page, e.g. to a chosen place)
-  { const fit0=fitRegion; fitRegion=function(){ fit0(); H.staleFit=H.view!=='map'; }; map.on('movestart',()=>{ H.staleFit=false; }); }
+  { const fit0=fitRegion; fitRegion=function(o){ fit0(o); H.staleFit=H.view!=='map'; }; map.on('movestart',()=>{ H.staleFit=false; }); }
   const on=()=>mq.matches;
   const mark=()=>bar.querySelectorAll('[data-go]').forEach(b=>{ const v=b.dataset.go==='warn'?'warn':b.dataset.go, a=v===H.view; b.classList.toggle('on',a); a?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'); });
   const panes=show=>document.querySelectorAll('aside .pane').forEach(p=>{ p.hidden=!show.includes(p.id.slice(5)); });

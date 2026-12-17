@@ -98,6 +98,13 @@ See `README.md` for the method and data sources.
   larger RMSE" after a backtest (1–12 Dec 2026, out of sample: more high hours caught, the same false-alarm share, lower RMSE).
   Don't switch it on by hand or loosen the check to make it pass; judge PM2.5 changes by high hours caught and false alarms as
   well as RMSE (`analysis/highpm_replay.py` reruns the diagnosis on any copy of the logs).
+- Long-lead correction `ll` (`scripts/longlead.mjs`, owner approved 17 Dec 2026 after shadow test #198): published in the CAMS
+  station series of the hourly reference monitors at 36–72 h (blended in over 24–36 h and out over 72–84 h; ll0 where the same-hour
+  SILAM input is missing), as a step after the SILAM chain; not for SILAM / GEOS-FP and not on the map. `llfc-*.csv` keeps `forecast`
+  as the forecast before ll. Published only while its daily check passes (`state.longlead`, highScore over 14 days of llfc rows at
+  36–72 h, ll against `forecast`); don't loosen the check or publish by hand. `CFG.climBlend.cams` stays zero at 24–84 h while ll is
+  published. Retest in the burning season (Feb–Mar 2027: `node scripts/longlead.mjs --replay` and `--check` on the history logs) and
+  report to the owner.
 - Station climatology (`scripts/climatology.mjs`, `.github/workflows/climatology.yml`, built once by hand) writes `data/static/pm-clim.json`,
   read by v2 as inputs. Changing v2's input list (`HIST_NAMES` in `scripts/ml2.mjs`) restarts its learning (`state.ml2.nFeat`) and
   its check counts only rows logged since (`state.ml2.since`): that is intended, don't carry old experts over.

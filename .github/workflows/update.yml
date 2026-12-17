@@ -180,7 +180,9 @@ jobs:
           AIFS_OUT: ${{ runner.temp }}/aifs-ens-extracted.json
         run: python3 scripts/aifs_ens.py
 
-      - name: Long-lead correction, shadow test (logged only; scripts/longlead.mjs, every 3 h when a climfc log was written)
+      # published (owner, 17 Dec 2026): after the SILAM chain (its same-hour series is one of the inputs) and before the site is built;
+      # rewrites the CAMS station series of the hourly reference monitors in data/latest.json at 25–83 h while its daily check passes
+      - name: Long-lead correction (scripts/longlead.mjs; published at the hourly reference monitors 36–72 h, blended over 24–36 and 72–84 h, while its daily check passes; llfc log every 3 h)
         id: longlead
         if: always()
         continue-on-error: true

@@ -1,7 +1,8 @@
-// Unit tests of the long-lead shadow correction: node --test scripts/longlead.test.mjs
+// Unit tests of the long-lead correction: node --test scripts/longlead.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { features, trainLL, predictLL, NAMES, NAMES0, LL } from './longlead.mjs';
+import { features, trainLL, predictLL, NAMES, NAMES0, LL, PUB, pubW, leadPair, llAt, llSeries, silamAt, checkPairs, patchFcst, thaiMidnight } from './longlead.mjs';
+import { highScore } from './ml2.mjs';
 
 test('features: ln(1+x) inputs, SILAM missing as NaN, local hour of the valid time', () => {
   const c = { valid_utc: '2026-12-02T05:00Z', forecast: '20', raw: '8', clim_mean: '30', clim_p90: '45', lead_h: '48' };
@@ -19,4 +20,54 @@ test('a forecast that is half the measured value: both models learn to raise it;
   assert.ok(Math.abs(p.ll - 60) < 8, `ll ${p.ll}`); assert.ok(Math.abs(p.ll0 - 60) < 8, `ll0 ${p.ll0}`);
   assert.equal(predictLL(M, features({ valid_utc: '2026-12-01T05:00Z', forecast: 30, raw: 15, clim_mean: 25, clim_p90: 40, lead_h: 48 }, null)).ll, null);   // no SILAM row: only the control
   assert.equal(trainLL(rows.slice(0, 100)), null); assert.equal(trainLL(rows.filter(r => r.tValid < Date.UTC(2026, 10, 23))), null); assert.ok(LL.minDays >= 7);
+});
+
+test('published weight: 0 to 24 h, linear to 1 at 36 h, 1 to 72 h, linear back to 0 at 84 h', () => {
+  assert.deepEqual([0, 12, 24].map(pubW), [0, 0, 0]);
+  assert.equal(pubW(25), 1 / 12); assert.equal(pubW(30), 0.5); assert.equal(pubW(35), 11 / 12);
+  assert.deepEqual([36, 48, 60, 72].map(pubW), [1, 1, 1, 1]);
+  assert.equal(pubW(78), 0.5); assert.deepEqual([84, 96].map(pubW), [0, 0]); assert.deepEqual([PUB.from, PUB.full, PUB.to, PUB.end], [24, 36, 72, 84]);
+});
+test('leads between the trained leads: the two neighbours, linear; outside: the nearest', () => {
+  assert.deepEqual(leadPair(30), [36, 36, 0]); assert.deepEqual(leadPair(42), [36, 48, 0.5]); assert.deepEqual(leadPair(60), [48, 60, 1]); assert.deepEqual(leadPair(80), [72, 72, 0]);
+  const pred = x => ({ ll: x[6] * 1, ll0: 0 });   // a model whose value is its lead input
+  assert.equal(llAt(pred, new Array(9).fill(1), 42).v, 42); assert.equal(llAt(pred, new Array(9).fill(1), 27).v, 36); assert.equal(llAt(pred, new Array(9).fill(1), 79).v, 72);
+});
+const T0 = Date.UTC(2026, 11, 17, 4), HR = 3600e3;
+const station = (n = 100) => ({ id: 'a4t:x', monitor: true, avg24: false, raw: new Array(n).fill(10), corr: new Array(n).fill(20), fc24: new Array(n).fill(20), corrA: new Array(n).fill(20), fc24A: new Array(n).fill(20) });
+const hours = Array.from({ length: 100 }, (_, j) => T0 + (j - 24) * HR), clim = () => [Math.log(31), Math.log(51)];
+test('series: leads <= 24 h unchanged, the blend over 24-36 h, ll at 36-72 h on the key the page shows; the 24-h mean follows', () => {
+  const o = station(), pred = x => ({ ll: isFinite(x[2]) ? 50 : null, ll0: 40 }), sil = t => ({ forecast: 30, raw: 30 });
+  const r = llSeries(o, hours, 24, sil, clim, pred); assert.equal(r.key, 'A');
+  for (let L = 0; L <= 24; L++) assert.equal(r.corr[24 + L], 20);
+  assert.equal(r.corr[24 + 30], 35); assert.equal(r.corr[24 + 27], 27.5); assert.equal(r.corr[24 + 36], 50); assert.equal(r.corr[24 + 72], 50); assert.equal(r.corr[24 + 75], 42.5);
+  assert.equal(o.corrA[24 + 48], 20);                                      // the input is not changed
+  assert.ok(r.fc24[24 + 24] === 20 && r.fc24[24 + 60] === 50 && r.fc24[24 + 30] > 20 && r.fc24[24 + 30] < 35);
+  assert.equal(r.nSil, r.n);
+});
+test('ll0 where the SILAM input is missing (no SILAM run this hour, or no value at that hour)', () => {
+  const o = station(), pred = x => ({ ll: isFinite(x[2]) ? 50 : null, ll0: 40 });
+  let r = llSeries(o, hours, 24, silamAt(null, []), clim, pred); assert.equal(r.corr[24 + 48], 40); assert.equal(r.nSil, 0);
+  const so = { corr: hours.map((t, j) => j === 24 + 48 ? null : 30), raw: hours.map(() => 30) };
+  r = llSeries(o, hours, 24, silamAt(so, hours), clim, pred); assert.equal(r.corr[24 + 48], 40); assert.equal(r.corr[24 + 47], 50); assert.equal(r.n - r.nSil, 1);
+  assert.equal(llSeries(o, hours, 24, silamAt(so, hours), () => [NaN, NaN], pred), null);   // no climatology: no row in the log, so no ll
+});
+test('the daily check: ll (ll0 where ll is empty) against the forecast before ll, by highScore; fails when ll is the worse', () => {
+  const dayEnd = thaiMidnight(Date.UTC(2026, 11, 17, 5)), rows = [], obs = new Map(); let s = 11; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  assert.equal(dayEnd, Date.UTC(2026, 11, 16, 17));
+  for (let d = 1; d <= 14; d++) for (let i = 0; i < 1800; i++) { const t = dayEnd - d * 864e5 + (i % 24) * HR, id = 's' + Math.floor(i / 24), o = 10 + 60 * rnd();
+    obs.set(`${id}|${new Date(t).toISOString().slice(0, 13)}`, o);
+    rows.push({ valid_utc: new Date(t).toISOString().slice(0, 13) + ':00Z', station_id: id, lead_h: '48', forecast: String(o * 0.6), ll: i % 10 ? String(o * 0.95) : '', ll0: String(o * 0.9) }); }
+  const P = checkPairs(rows, obs, dayEnd); assert.equal(P.length, 14 * 1800);
+  assert.equal(P.filter(p => Math.abs(p[2] - p[0] * 0.9) < 1e-9).length, 14 * 180);   // the rows without ll use ll0
+  const k = highScore(P, LL.thr); assert.equal(k.ok, true, JSON.stringify(k));
+  assert.equal(highScore(P.map(([o, a, b, t]) => [o, b, a, t]), LL.thr).ok, false);
+  assert.equal(checkPairs(rows, obs, dayEnd - 7 * 864e5).length, 7 * 1800);           // only valid hours before the day end, 14 days back
+});
+test('fcst log: correctedPub / blend24Pub of this issue at the leads ll changed, monitors only', () => {
+  const txt = 'issued_utc,valid_utc,station_id,lead_h,monitor,correctedPub,blend24Pub\n' +
+    'I,V,a4t:x,24,1,,\nI,V,a4t:x,48,1,,\nI,V,ls:1,48,0,,\nJ,V,a4t:x,48,1,,\n';
+  const pub = new Map([['a4t:x', { corr: hours.map((_, j) => j), fc24: hours.map((_, j) => j + 0.5) }]]);
+  const r = patchFcst(txt, 'I', pub, 24); assert.equal(r.n, 1);
+  assert.deepEqual(r.txt.split('\n').slice(1, 5), ['I,V,a4t:x,24,1,,', 'I,V,a4t:x,48,1,72,72.5', 'I,V,ls:1,48,0,,', 'J,V,a4t:x,48,1,,']);
 });

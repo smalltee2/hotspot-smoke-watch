@@ -26,8 +26,13 @@ export function climBlendSeries(corr, fc24, hours, jNow, tab, lnClim, HOURMS = 3
     const lc = lnClim(hours[j]); if (!Number.isFinite(lc)) continue;
     const B = Math.max(0, Math.round(blendLn(F, lc, w) * 10) / 10); d[j] = B - F; out[j] = B; n++; }
   if (!n) return null;
-  let f24 = null;
-  if (fc24) { f24 = fc24.slice(); for (let j = jNow + 1; j < fc24.length; j++) { if (fc24[j] == null) continue; let s = 0; for (let k = Math.max(0, j - 23); k <= j; k++) s += d[k];
-      if (s) f24[j] = Math.max(0, Math.round((fc24[j] + s / 24) * 10) / 10); } }
-  return { corr: out, fc24: f24, n };
+  return { corr: out, fc24: shiftFc24(fc24, d, jNow), n };
+}
+/** The 24-h mean series fc24 moved by the mean change d (by hour index) of the forecast hours inside each 24-h window; null when
+ *  fc24 is null. Shared by the climatology blend and the long-lead correction (scripts/longlead.mjs). */
+export function shiftFc24(fc24, d, jNow) {
+  if (!fc24) return null;
+  const f24 = fc24.slice(); for (let j = jNow + 1; j < fc24.length; j++) { if (fc24[j] == null) continue; let s = 0; for (let k = Math.max(0, j - 23); k <= j; k++) s += d[k] || 0;
+    if (s) f24[j] = Math.max(0, Math.round((fc24[j] + s / 24) * 10) / 10); }
+  return f24;
 }

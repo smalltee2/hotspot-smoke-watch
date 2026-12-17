@@ -100,6 +100,9 @@ const CFG = {
   // logs below (about 2 weeks; data/history for CAMS, data/history/silam for SILAM) and its weights pasted here unchanged. The
   // fit keeps a weight only where it catches at least as many hours above 37.5 µg/m³ with no larger false-alarm share; don't hand-tune.
   // Applied by scripts/climblend.mjs to the published series of the hourly reference monitors (not to the map, and not to the logs).
+  // While the long-lead correction ll is published (scripts/longlead.mjs, owner 17 Dec 2026: the CAMS series of the same monitors at
+  // 36-72 h, blended over 24-36 and 72-84 h), climBlend.cams stays zero at 24-84 h: both would correct the same low bias, and the
+  // blend's fit ran on the forecast without ll. longlead.mjs publishes nothing in a run that logged an active climatology blend.
   climBlend: { cams: [[24, 0], [36, 0], [48, 0], [60, 0], [72, 0], [84, 0]],   // CAMS: fit_clim_blend.mjs, refit 9 Dec 2026 (logs 21 Nov-9 Dec): all zero (first fit 5 Dec, refit 8 Dec)
                silam: [[24, 0], [48, 0], [72, 0], [96, 0], [120, 0]], geos: [[24, 0], [48, 0], [72, 0], [96, 0], [120, 0], [240, 0]] },
   climLogLeads: [24, 36, 48, 60, 72, 84, 96, 108, 120],   // h; logged every 3 h at the hourly reference monitors (climfc-*.csv)

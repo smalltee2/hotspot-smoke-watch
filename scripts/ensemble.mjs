@@ -1,6 +1,7 @@
 // Multi-model PM2.5 ensemble, TEST (owner, 8 Dec 2026; developer page only, never on the public page).
 // One step on top of the three model chains, not a copy of any of them: the members are the station series each chain PUBLISHES
-// for the hourly reference monitors, all made by the same update.mjs (CAMS after its climatology blend: data/latest.json; SILAM:
+// for the hourly reference monitors, all made by the same update.mjs (CAMS after its climatology blend but, at 25-83 h, before the
+// long-lead correction ll: this step runs before scripts/longlead.mjs, and ENS.blend / ENS.exceed were fitted on that series; data/latest.json; SILAM:
 // data/silam/latest.json; GEOS-FP: data/geos/latest.json; corrM, else corrA, else corr, as the page and longrange.mjs read them).
 // They are stacked in log space,
 //   ln(E+1) = b + Σ wᵢ ln(memberᵢ+1)

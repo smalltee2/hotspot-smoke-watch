@@ -30,7 +30,7 @@ test('every step of update.yml belongs to a part, and every part names a real st
 });
 test('parts: unique ids, valid log patterns, a file has its age limit', () => {
   assert.equal(new Set(list.parts.map(p => p.id)).size, list.parts.length);
-  for (const p of list.parts) { if (p.runlog) new RegExp(p.runlog); if (p.file) assert.ok(p.maxAgeH > 0, p.id); }
+  for (const p of list.parts) { if (p.runlog) new RegExp(p.runlog); if (p.joblog) { new RegExp(p.joblog); assert.ok(p.stepId, `${p.id}: a joblog needs its step`); } if (p.file) assert.ok(p.maxAgeH > 0, p.id); }
 });
 test('checkPart: missing or old file, missing log line, known outage', () => {
   const now = 1e12, H = 3600e3, p = { id: 'x', what: 'w', file: 'data/x.json', maxAgeH: 2, runlog: '^x: [1-9]' };

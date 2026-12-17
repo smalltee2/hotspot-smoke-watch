@@ -17,7 +17,8 @@
 //   NRMSE               RMSE / mean measured value, in %; the map badges show 100 − NRMSE as "accuracy" (owner, 26 Nov 2026)
 // The published value: correctedPub / blend24Pub where the log has them (from 7 Dec 2026: the series after the climatology blend,
 // CFG.climBlend, which since 5 Dec 2026 moves the CAMS forecast of leads 36-72 h at these monitors; the other columns keep the
-// forecast before the blend, for the fits and gates), else the learned correction, else the assimilated chain, else the Kalman one.
+// forecast before the blend, for the fits and gates; from 17 Dec 2026 also the long-lead correction ll at 25-83 h, written into the
+// fcst log by scripts/longlead.mjs), else the learned correction, else the assimilated chain, else the Kalman one.
 // On 30 Nov - 7 Dec 2026 the 48-h forecast before the blend scored RMSE 13.9, 84 of 717 high hours caught, false alarms 61 %; the
 // published one RMSE 11.0, 77 of 717, 54 %: without these columns "two days ahead" was not the forecast the page showed.
 // Run: node scripts/accuracy.mjs   (after update.mjs; reads data/latest.json for the station names and places)

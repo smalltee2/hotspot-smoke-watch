@@ -626,11 +626,12 @@
   },
   {
    "id": "longlead",
-   "what": "long-lead correction, shadow test",
+   "what": "long-lead correction ll (owner, 17 Dec 2026): the CAMS station series of the hourly reference monitors at 36-72 h (blended over 24-36 and 72-84 h) while its daily check passes (state.longlead); llfc log every 3 h",
    "code": [
     "scripts/longlead.mjs"
    ],
-   "step": "Long-lead correction, shadow test",
+   "step": "Long-lead correction (scripts/longlead.mjs",
+   "runlog": "^long-lead: (published at [1-9]|not published)",
    "stepId": "longlead",
    "hist": [
     {

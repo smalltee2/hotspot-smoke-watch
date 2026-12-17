@@ -8,6 +8,8 @@
 // Bangkok) in turn is left out, w is fitted on the other days and applied to it; the pooled out-of-sample forecast must again
 // have a lower RMSE, at least as many high hours caught and no larger false-alarm share than w = 0 on the same rows. A lead that
 // fails it, or has fewer than FIT.minDays days, keeps 0. Paste the printed weights into CFG.climBlend unchanged.
+// Exception (owner, 17 Dec 2026): while the long-lead correction ll is published (scripts/longlead.mjs), CFG.climBlend.cams stays zero
+// at 24-84 h whatever the CAMS fit prints (both would correct the same bias; this fit runs on the forecast without ll).
 // When to change CFG.climBlend (owner, 9 Dec 2026): the fit moves from day to day on a few weeks of logs, so a lead is given a weight
 // above zero only when two refits at least 7 days apart both print a weight above zero for it (paste the newer one); a lead
 // whose refit prints 0 goes back to 0 at once.

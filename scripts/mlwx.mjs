@@ -44,7 +44,8 @@ async function listFiles(dir) { const out = [];
   for (const e of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) if (e.isDirectory()) for (const f of await fs.readdir(path.join(dir, e.name)).catch(() => [])) out.push(path.join(dir, e.name, f));
   return out; }
 
-// observations by "id|hour_end_ms": temperature (°C) and rain (mm, 0.025° GSMaP) from the history files
+// observations by "id|hour_end_ms" from the history files: temperature (°C), humidity (%), wind (m/s) (a4tw-*.csv) and rain (mm/h: the
+// radar where it sees the station, else GSMaP at 0.025°; rainobs-*.csv)
 // drop(id, v, tEnd): measurements left out by the weather sensor check (scripts/wxqc.mjs wxqcDrop), also in the older archives
 export async function loadWxObs(histDir, drop = () => false) {
   const files = await listFiles(histDir), T = new Map(), R = new Map(), RH = new Map(), WS = new Map();

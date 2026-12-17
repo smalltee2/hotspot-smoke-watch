@@ -1,7 +1,7 @@
 // Fire-emission data assimilation for the smoke model: Bayesian inversion of the emissions of each fire group
 // (0.5° cell × local solar day) from the last ~48 h of station measurements.
 //
-//   innovation   d_k = y_k − c_k        y = measured PM2.5, c = CAMS with the station's slow (weeks) bias removed
+//   innovation   d_k = y_k − c_k        y = measured PM2.5, c = CAMS with the station's slow bias removed (CFG.kfSlow: a memory of about 9 fire-free hours)
 //   model        d_k ≈ Σ_g (e^{x_g} − 1)·F_gk
 //                                       F_gk = fire smoke group g delivers to observation k in our puff model (prior emissions);
 //                                       s_g = e^{x_g} = emission scaling factor (log-normal, so it can never turn negative)

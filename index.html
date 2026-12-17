@@ -5007,12 +5007,13 @@ const placeWords=raw=>String(raw||'').trim().split(/[\s,]+/).map(plNorm).filter(
 // holds (OCHA boundaries, data/static/th-adm*.json); nothing is sent to an outside search service. null: too short to search
 async function placeFind(raw,n=12){ if(!placeOk(raw)) return null; const words=placeWords(raw);
   const [a2,a3]=await Promise.all([loadAdm(2),loadAdm(3)]);
-  // each word must be found in the place's own names or in its district / province names; a match at the start of the own name ranks first
+  // each word must be found in the place's own names or in its district / province names; a match at the start of the own name ranks first;
+  // on equal matches a town comes before the province of the same name (owner, 17 Dec 2026: the city, not the province's centre)
   const out=[], add=(rank,own,ctx,o)=>{ const O=own.map(plNorm), C=O.concat(ctx.map(plNorm)); if(!words.every(w=>C.some(x=>x.includes(w)))) return;
     const J=words.join(''); out.push({...o,score:rank+(O.some(x=>x===J)?-20:O.some(x=>x.startsWith(J))?-10:0)+(O.some(x=>x===words[0])?0:O.some(x=>x.startsWith(words[0]))?10:O.some(x=>x.includes(words[0]))?20:30)}); };
   const th=LANG==='th', cen=f=>{ const c=provCentroid(f); return [c.lat??c[0],c.lng??c[1]]; };
-  for(const f of GEO_P.features){ const q=f.properties; if(q.c!=='THA') continue; add(0,[q.n,q.th],[],{name:provName(q),sub:T('Province','จังหวัด'),f}); }
-  for(const t of TOWNS){ add(1,[t.name,townName(t)],[],{name:townName(t),sub:T('Town','เมือง')+(t.cc?' · '+t.cc:''),lat:t.lat,lon:t.lon}); }
+  for(const f of GEO_P.features){ const q=f.properties; if(q.c!=='THA') continue; add(1,[q.n,q.th],[],{name:provName(q),sub:T('Province','จังหวัด'),f}); }
+  for(const t of TOWNS){ add(0,[t.name,townName(t)],[],{name:townName(t),sub:T('Town','เมือง')+(t.cc?' · '+t.cc:''),lat:t.lat,lon:t.lon}); }
   for(const q of a2?.idx||[]){ const d=q.p; add(2,[d.en,d.th],[d.pen,d.pth],{name:admName(d,2),sub:th?(admBkk(d)?'กรุงเทพมหานคร':'จ.'+d.pth):d.pen,f:q.f,b:q.b}); }
   for(const q of a3?.idx||[]){ const d=q.p; add(3,[d.en,d.th],[d.den,d.dth,d.pen,d.pth],{name:admName(d,3),sub:th?`${admBkk(d)?'เขต':'อ.'}${d.dth} ${admBkk(d)?'กรุงเทพมหานคร':'จ.'+d.pth}`:`${d.den} district, ${d.pen}`,f:q.f,b:q.b}); }
   const res=out.sort((x,y)=>x.score-y.score||x.name.localeCompare(y.name,LOC())).slice(0,n);

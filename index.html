@@ -326,13 +326,19 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
 .mapwrap.cropping #map{cursor:crosshair}
 #nasaCrop.on{background:var(--ember);color:#fff;border-color:var(--ember)}
 .gibsdate{display:block;margin-top:4px;font:500 .68rem var(--font-data);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:2px 6px;box-shadow:0 1px 4px rgb(0 0 0 / .15);width:max-content;max-width:60vw}
-.basemap-switch select{font-size:.75rem;padding:5px 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel);box-shadow:0 1px 4px rgb(0 0 0 / .15)}
-/* search a town or "lat, lon" (page code: mapSearchRun): beside the basemap menu; under 1100 px a round button that opens a bar over the top of the map */
-.msearch{position:absolute;z-index:1100;top:10px;left:var(--msl,250px);font-size:.8rem}
-.ms-open{width:30px;height:30px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--fg);box-shadow:0 1px 4px rgb(0 0 0 / .15);cursor:pointer}
-.ms-box{display:none;position:relative;align-items:center;gap:4px;height:30px;padding:0 4px 0 8px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--fg);box-shadow:0 1px 4px rgb(0 0 0 / .15)}
+.basemap-switch select{font-size:.75rem;padding:5px 6px 5px 27px;max-width:170px;field-sizing:content;text-overflow:ellipsis;border:1px solid var(--line);border-radius:4px;background:var(--panel);box-shadow:0 1px 4px rgb(0 0 0 / .15)}
+.basemap-switch .bm-ico{position:absolute;z-index:1;left:8px;top:7px;width:14px;height:14px;color:var(--muted);pointer-events:none}   /* "layers": reads as a selector */
+/* search a town or "lat, lon" (page code: mapSearchRun; owner, 17 Dec 2026: apart from the basemap menu and unlike it): where the map
+   has room (.wide, set by mapSearchPlace) a solid text field at the top centre (--msc, --msw: clear of every control along the top);
+   else a round button just right of the basemap menu (--msl) that opens a bar over the top of the map */
+.msearch{--ms-bg:#fff;--ms-bd:#b9bdb9;position:absolute;z-index:1100;top:10px;left:var(--msl,250px);font-size:.8rem}
+:root[data-theme="dark"] .msearch{--ms-bg:var(--panel);--ms-bd:#56605b}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .msearch{--ms-bg:var(--panel);--ms-bd:#56605b} }
+.ms-open{width:30px;height:30px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--panel);color:var(--fg);box-shadow:0 1px 4px rgb(0 0 0 / .15);cursor:pointer}
+.ms-box{display:none;position:relative;align-items:center;gap:6px;height:34px;padding:0 4px 0 10px;border:1px solid var(--ms-bd);border-radius:6px;background:var(--ms-bg);color:var(--fg);box-shadow:0 1px 2px rgb(0 0 0 / .1),0 4px 14px -4px rgb(0 0 0 / .25)}
 .ms-box .ms-ico{flex:none;color:var(--muted)}
 .ms-box input{flex:1;min-width:0;height:100%;border:0;background:none;color:var(--fg);font:inherit;outline:none}
+.ms-box input::placeholder{color:var(--muted);opacity:1}
 .ms-box input::-webkit-search-cancel-button{display:none}
 .ms-box:focus-within{outline:2px solid var(--focus);outline-offset:1px}
 .ms-x{flex:none;width:26px;height:26px;border:0;border-radius:4px;background:none;color:var(--muted);font-size:1.1rem;line-height:1;cursor:pointer}
@@ -346,12 +352,10 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
 .msearch.open{left:8px;right:8px;top:8px}
 .msearch.open .ms-open{display:none}
 .msearch.open .ms-box{display:flex;height:38px}
-@media (min-width:1100px){
-  .msearch{width:min(300px,calc(100% - var(--msl,250px) - 240px))}
-  .msearch .ms-open{display:none}
-  .msearch .ms-box{display:flex}
-  .msearch .ms-box:has(input:placeholder-shown) .ms-x{visibility:hidden}
-}
+.msearch.wide:not(.open){top:8px;left:var(--msc);width:var(--msw)}
+.msearch.wide .ms-open{display:none}
+.msearch.wide .ms-box{display:flex}
+.msearch.wide .ms-box:has(input:placeholder-shown) .ms-x{visibility:hidden}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .legend summary{cursor:pointer;font-weight:600;font-size:.75rem;list-style:none}
 .legend summary::-webkit-details-marker{display:none}
@@ -1119,14 +1123,15 @@ header.hdr-tighter .brand h1{display:none}
         <label class="dev-only"><input type="checkbox" id="shTown" checked> <span data-th="เมือง">Towns</span></label>
       </div></details>
     </div>
-    <div class="basemap-switch"><label for="bmSel" class="vh">Basemap</label>
-      <select id="bmSel">
-        <option value="light" data-th="แผนที่สีอ่อน">Light map</option>
-        <option value="street" data-th="แผนที่ถนน">Street map</option>
+    <div class="basemap-switch"><label for="bmSel" class="vh" data-th="แผนที่ฐาน">Basemap</label>
+      <svg class="bm-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
+      <select id="bmSel" title="Basemap" data-tth="แผนที่ฐาน">
+        <option value="light" data-th="สีอ่อน">Light</option>
+        <option value="street" data-th="ถนน">Streets</option>
         <option value="terrain" data-th="ภูมิประเทศ">Terrain</option>
-        <option value="sat" data-th="ภาพดาวเทียม">Satellite</option>
-        <option value="hybrid" data-th="ดาวเทียม + ชื่อสถานที่">Satellite + labels</option>
-        <option value="plain" data-th="เส้นขอบอย่างเดียว (ออฟไลน์)">Plain (offline)</option>
+        <option value="sat" data-th="ดาวเทียม">Satellite</option>
+        <option value="hybrid" data-th="ดาวเทียม + ชื่อ">Satellite + names</option>
+        <option value="plain" data-th="เส้นขอบ (ออฟไลน์)">Plain (offline)</option>
       </select><span id="gibsDate" class="gibsdate" hidden></span></div>
     <div id="nasaTip" class="nasatip" hidden></div>
     <div class="scrub">
@@ -1625,7 +1630,7 @@ function applyStaticLang(){
     if(sp&&!sp.dataset.pub){ sp.dataset.pub='1'; sp.dataset.th='PM<sub>2.5</sub> รวม (พยากรณ์ ~3 วัน)'; sp.dataset.en='Total PM<sub>2.5</sub> forecast (~3 days)'; } }
   document.querySelectorAll('[data-th]').forEach(el=>{ if(el.dataset.en==null) el.dataset.en=el.innerHTML; el.innerHTML=LANG==='th'?el.dataset.th:el.dataset.en; });
   document.querySelectorAll('[data-tth]').forEach(el=>{ if(el.dataset.ten==null) el.dataset.ten=el.title; el.title=LANG==='th'?el.dataset.tth:el.dataset.ten; });   // hover texts written in the markup
-  mapSearchLang(); mapSearchPlace();   // the search box on the map: placeholder, labels, place beside the basemap menu
+  mapSearchLang(); mapSearchPlace();   // the search box on the map: placeholder, labels, place (top centre, or the button)
   const b=document.getElementById('btnLang'); if(b){ b.textContent=LANG==='th'?'EN':'ไทย'; b.lang=LANG==='th'?'en':'th'; b.setAttribute('aria-label',LANG==='th'?'Switch to English':'เปลี่ยนเป็นภาษาไทย'); }
 }
 // Thai names for towns that are not provincial capitals (capitals take the province's Thai name)
@@ -5042,15 +5047,29 @@ function parseLatLon(raw){ const s=String(raw||'').trim().toUpperCase().replace(
   const [la,lo]=a.k==='lon'||b.k==='lat'?[b.v,a.v]:[a.v,b.v];
   return Math.abs(la)<=90&&Math.abs(lo)<=180?{lat:la,lon:lo}:{err:'range'}; }
 const MS={res:[],i:-1,seq:0,tm:0};
-const msWide=()=>matchMedia('(min-width:1100px)').matches&&!window.PAPP?.active();
+// wide = the field at the top centre of the map (class .wide, set by mapSearchPlace); else the round button opens a bar
+const msWide=()=>!!document.getElementById('mapSearch')?.classList.contains('wide')&&!window.PAPP?.active();
 function mapSearchLang(){ const q=document.getElementById('mapQ'); if(!q) return;
   q.placeholder=T('Search a town or lat, lon','ค้นหาเมือง หรือ ละติจูด, ลองจิจูด'); q.setAttribute('aria-label',T('Search a town, place or coordinates (lat, lon)','ค้นหาเมือง สถานที่ หรือพิกัด (ละติจูด, ลองจิจูด)'));
   document.getElementById('mapSugg')?.setAttribute('aria-label',T('Places found','สถานที่ที่พบ'));
   for(const id of ['mapSearchOpen','mSearch']){ const b=document.getElementById(id); if(b){ b.setAttribute('aria-label',T('Search a town or lat, lon','ค้นหาเมือง หรือ ละติจูด, ลองจิจูด')); b.title=b.getAttribute('aria-label'); } }
   const x=document.getElementById('mapSearchX'); if(x){ x.setAttribute('aria-label',T('Close the search','ปิดการค้นหา')); x.title=x.getAttribute('aria-label'); } }
-// the box sits just right of the basemap menu (its width changes with the language)
+// Where the search goes (owner, 17 Dec 2026: the field and the basemap menu looked like one control): a field at the top centre of
+// the map, apart from the basemap menu (top left), MS_MIN–MS_MAX px wide and clear of every control along the top of the map
+// (zoom, basemap menu, layer button, legend, ...). Where the free band at the centre is narrower than MS_MIN, the round button just
+// right of the basemap menu (--msl) opens a bar over the top of the map instead. Rerun when the map or a control changes size.
 function mapSearchPlace(){ const w=$('mapSearch'), sel=$('bmSel'), mw=document.querySelector('.mapwrap'); if(!w||!sel||!mw) return;
-  const r=sel.getBoundingClientRect(); if(r.width) w.style.setProperty('--msl',Math.round(r.right-mw.getBoundingClientRect().left+8)+'px'); }
+  const MS_MIN=300, MS_MAX=420, MS_GAP=16;
+  const M=mw.getBoundingClientRect(), r=sel.getBoundingClientRect(); if(!r.width||!M.width) return;
+  w.style.setProperty('--msl',Math.round(r.right-M.left+8)+'px');
+  const bot=r.top+40, cx=M.left+M.width/2; let lo=r.right+MS_GAP, hi=M.right-MS_GAP;
+  for(const e of mw.querySelectorAll(':scope > *, .leaflet-top .leaflet-control')){
+    if(e===w||e.id==='map'||e.id==='nasaTip') continue; const b=e.getBoundingClientRect();
+    if(!b.width||!b.height||b.width>M.width*.6||b.bottom<=M.top||b.top>=bot||getComputedStyle(e).visibility==='hidden') continue;
+    if(b.left+b.width/2<cx) lo=Math.max(lo,b.right+MS_GAP); else hi=Math.min(hi,b.left-MS_GAP); }
+  const wid=Math.min(MS_MAX,Math.floor(2*Math.min(cx-lo,hi-cx))), ok=wid>=MS_MIN;
+  if(ok){ w.style.setProperty('--msc',Math.round(cx-M.left-wid/2)+'px'); w.style.setProperty('--msw',wid+'px'); }
+  if(ok!==w.classList.contains('wide')){ w.classList.toggle('wide',ok); if(!ok&&!w.classList.contains('open')&&w.contains(document.activeElement)) mapSearchClose(); } }
 function mapSearchList(html){ const ul=$('mapSugg'), q=$('mapQ'); ul.innerHTML=html; ul.hidden=!html; q.setAttribute('aria-expanded',String(!!html&&!!MS.res.length));
   if(MS.i>=0&&MS.res.length) q.setAttribute('aria-activedescendant','msg'+MS.i); else q.removeAttribute('aria-activedescendant');
   ul.querySelectorAll('li[data-k]').forEach(li=>{ li.onmousedown=e=>e.preventDefault(); li.onclick=()=>mapSearchGo(+li.dataset.k); }); }
@@ -5074,6 +5093,8 @@ function mapSearchClose(refocus){ const w=$('mapSearch'); if(!w) return; clearTi
 function mapSearchGo(k){ const r=MS.res[k]; if(!r) return; $('mapQ').blur(); mapSearchClose();
   goPlace(r.lat,r.lon,r.b,r.name,r.f); if(CLICK_INFO) clickInfo(r.lat,r.lon); else openLocPop(r.lat,r.lon); }
 if($('mapQ')){ const q=$('mapQ'); mapSearchLang(); mapSearchPlace(); addEventListener('resize',mapSearchPlace);
+  if(window.ResizeObserver){ let raf=0; const ro=new ResizeObserver(()=>{ cancelAnimationFrame(raf); raf=requestAnimationFrame(mapSearchPlace); }), mw=document.querySelector('.mapwrap');
+    if(mw){ ro.observe(mw); mw.querySelectorAll('.legend,.legtoggle,.basemap-switch').forEach(e=>ro.observe(e)); } }
   q.addEventListener('input',()=>{ clearTimeout(MS.tm); MS.tm=setTimeout(mapSearchRun,parseLatLon(q.value)?0:200); });
   q.addEventListener('keydown',e=>{ const n=MS.res.length;
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); if(!n) return; MS.i=(MS.i+(e.key==='ArrowDown'?1:n-1))%n;

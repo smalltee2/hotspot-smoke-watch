@@ -21,7 +21,11 @@
 //    the CAMS read reaches past 72 h). LL at a lead between the trained leads is the model's value at the two neighbouring trained
 //    leads, interpolated linearly (at 25–35 h the value at 36 h, at 73–83 h the value at 72 h); the inputs are the same as in the
 //    climfc log, read from the published series of this hour's CAMS and SILAM runs. SILAM is used only when data/silam/latest.json is
-//    of this run's hour; otherwise ll0. The fcst log of this hour gets the published value in correctedPub / blend24Pub (what the page
+//    of this run's hour or up to SIL_NEWER_H = 1 h newer (owner, 18 Dec 2026; silamOffset, the one rule for the publish step and the
+//    log join of loadRows); otherwise ll0. A SILAM file 1 h newer is the second run of an hour whose SILAM chain started after the
+//    clock hour turned (the scheduled :52 and push runs): the same FMI run (silam.py ran earlier in the same job), the same
+//    measurements (HSW_HTTP_CACHE) and the same filter state, only its hour axis starts 1 h later. Its value at the same VALID hour
+//    is the input; the lead stays the CAMS lead (the series being corrected). Older SILAM files and 2 h or more newer are refused. The fcst log of this hour gets the published value in correctedPub / blend24Pub (what the page
 //    shows, as for the climatology blend), so the accuracy card and the performance page score what was published.
 //  * check (once a Thai day, state.longlead): over the last LL.checkDays days of llfc rows (valid hours before Thai midnight, leads
 //    36–72 h, hourly reference monitors), ll (ll0 where ll is empty) against `forecast` by highScore of scripts/ml2.mjs, the gate rule
@@ -55,6 +59,16 @@ const H = 3600e3, ln1 = v => (v == null || v === '' || !isFinite(+v) ? NaN : Mat
 const r1 = v => Math.round(v * 10) / 10;
 const parse = txt => { const L = txt.trim().split('\n'); if (L.length < 2) return []; const h = L[0].split(','); return L.slice(1).map(l => { const v = l.split(','), o = {}; h.forEach((k, i) => o[k] = v[i]); return o; }); };
 const k13 = t => new Date(t).toISOString().slice(0, 13);
+/** the SILAM run may be issued up to this many hours after the CAMS run it is paired with (owner, 18 Dec 2026), never before it */
+export const SIL_NEWER_H = 1;
+/** hours the SILAM run (its issue hour or run time, ms) is newer than the CAMS issue hour tIss (ms), or null when it may not be used */
+export function silamOffset(tIss, tSil) { if (!Number.isFinite(tIss) || !Number.isFinite(tSil)) return null;
+  const k = Math.round((Math.floor(tSil / H) * H - Math.floor(tIss / H) * H) / H); return k >= 0 && k <= SIL_NEWER_H ? k : null; }
+/** the keys "issued|valid|station|lead" of the SILAM climfc rows that may pair with a CAMS climfc row, in order of preference
+ *  (same issue hour first): the same valid hour, the SILAM lead shorter by the hours its run is newer */
+export function silamKeys(c) { const tI = Date.parse(c.issued_utc.replace('Z', ':00Z')), out = [];
+  for (let k = 0; k <= SIL_NEWER_H; k++) if (silamOffset(tI, tI + k * H) === k) out.push(`${k13(tI + k * H)}:00Z|${c.valid_utc}|${c.station_id}|${+c.lead_h - k}`);
+  return out; }
 
 /** one climfc row of the CAMS chain (+ the SILAM row of the same issue, valid hour, station and lead, or null) -> inputs */
 export function features(c, s) { const tv = Date.parse(c.valid_utc.replace('Z', ':00Z').replace(/:00:00:00Z$/, ':00:00Z')), hl = (new Date(tv).getUTCHours() + 7) % 24;
@@ -133,7 +147,7 @@ export async function loadRows(hist, obs = null) {
   const rows = [];
   for (const f of await files(hist, /^climfc-\d{8}T\d{2}\.csv$/)) for (const c of parse(await fs.readFile(f, 'utf8'))) {
     if (!LL.leads.includes(+c.lead_h) || !isFinite(+c.forecast)) continue; const tv = tValid(c), o = obs.get(`${c.station_id}|${k13(tv)}`);
-    rows.push({ c, x: features(c, sil.get(`${c.issued_utc}|${c.valid_utc}|${c.station_id}|${c.lead_h}`) || null), y: o ?? null, tValid: tv, tIssued: tValid({ valid_utc: c.issued_utc }), lead: +c.lead_h }); }
+    rows.push({ c, x: features(c, silamKeys(c).map(k => sil.get(k)).find(Boolean) || null), y: o ?? null, tValid: tv, tIssued: tValid({ valid_utc: c.issued_utc }), lead: +c.lead_h }); }
   return rows;
 }
 const score = (P, O, thr = LL.thr) => { let se = 0, b = 0, hi = 0, fc = 0, hit = 0; for (let i = 0; i < O.length; i++) { se += (P[i] - O[i]) ** 2; b += P[i] - O[i]; const h = O[i] > thr, f = P[i] > thr; hi += h; fc += f; hit += h && f; }
@@ -218,7 +232,7 @@ async function main() {
     const pub = new Map();
     if (why) say(`long-lead: not published (${why}); the page keeps the current forecast at all leads`);
     else {
-      const silDoc = lat.silam && Math.floor(lat.silam.generated / H) * H === tIss ? await readJSON(path.join(DATA, 'silam', 'latest.json')) : null;
+      const silK = lat.silam ? silamOffset(tIss, lat.silam.generated) : null, silDoc = silK != null ? await readJSON(path.join(DATA, 'silam', 'latest.json')) : null;
       const silSt = new Map((silDoc?.stations || []).map(s => [String(s.id), s]));
       setClimatology(await readJSON(path.join(DATA, 'static', 'pm-clim.json')));
       const pred = x => predictLL(M, x); let nH = 0, nS = 0, nSt = 0;
@@ -226,7 +240,7 @@ async function main() {
         const r = llSeries(o, lat.hours, jNow, silamAt(silSt.get(String(o.id)), silDoc?.hours || []), t => climFeatures(String(o.id), t), pred); if (!r) return o;
         pub.set(String(o.id), r); nSt++; nH += r.n; nS += r.nSil; return { ...o, ['corr' + r.key]: r.corr, ...(r.fc24 ? { ['fc24' + r.key]: r.fc24 } : {}) }; });
       Object.assign(info, { published: nSt > 0, monitors: nSt, hours: nH, withSilam: nS });
-      say(`long-lead: published at ${nSt} hourly reference monitors, ${nH} hours at leads ${PUB.from + 1}–${PUB.end - 1} h (weight 0 at ${PUB.from} h → 1 at ${PUB.full}–${PUB.to} h → 0 at ${PUB.end} h); ll with SILAM in ${nS}, ll0 in ${nH - nS}${silDoc ? '' : ' (no SILAM run this hour)'}`);
+      say(`long-lead: published at ${nSt} hourly reference monitors, ${nH} hours at leads ${PUB.from + 1}–${PUB.end - 1} h (weight 0 at ${PUB.from} h → 1 at ${PUB.full}–${PUB.to} h → 0 at ${PUB.end} h); ll with SILAM in ${nS}, ll0 in ${nH - nS}${silDoc ? (silK ? ` (SILAM run ${silK} h newer than the CAMS run)` : '') : ' (no SILAM run of this hour or the next)'}`);
       // the same values as the llfc log at its leads (same inputs, read from the page series): a mismatch means the inputs drifted apart
       if (cur.length && lat.generated >= Date.parse(issued.replace('Z', ':00Z'))) { let ok = 0, n = 0;
         for (const { r, p } of cur) { const s = pub.get(String(r.c.station_id)), v = s?.corr[jNow + r.lead]; if (v == null || pubW(r.lead) !== 1) continue; n++; ok += Math.abs(v - (p.ll ?? p.ll0)) < 0.11; }

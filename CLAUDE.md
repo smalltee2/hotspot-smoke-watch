@@ -100,7 +100,7 @@ See `README.md` for the method and data sources.
   well as RMSE (`analysis/highpm_replay.py` reruns the diagnosis on any copy of the logs).
 - Long-lead correction `ll` (`scripts/longlead.mjs`, owner approved 17 Dec 2026 after shadow test #198): published in the CAMS
   station series of the hourly reference monitors at 36–72 h (blended in over 24–36 h and out over 72–84 h; ll0 where the same-hour
-  SILAM input is missing), as a step after the SILAM chain; not for SILAM / GEOS-FP and not on the map. `llfc-*.csv` keeps `forecast`
+  SILAM input is missing; SILAM up to 1 h newer than the CAMS run is accepted, owner 18 Dec 2026), as a step after the SILAM chain; not for SILAM / GEOS-FP and not on the map. `llfc-*.csv` keeps `forecast`
   as the forecast before ll. Published only while its daily check passes (`state.longlead`, highScore over 14 days of llfc rows at
   36–72 h, ll against `forecast`); don't loosen the check or publish by hand. `CFG.climBlend.cams` stays zero at 24–84 h while ll is
   published. Retest in the burning season (Feb–Mar 2027: `node scripts/longlead.mjs --replay` and `--check` on the history logs) and

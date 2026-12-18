@@ -1,7 +1,7 @@
 // Unit tests of the long-lead correction: node --test scripts/longlead.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { features, trainLL, predictLL, NAMES, NAMES0, LL, PUB, pubW, leadPair, llAt, llSeries, silamAt, checkPairs, patchFcst, thaiMidnight } from './longlead.mjs';
+import { features, trainLL, predictLL, NAMES, NAMES0, LL, PUB, pubW, leadPair, llAt, llSeries, silamAt, checkPairs, patchFcst, thaiMidnight, SIL_NEWER_H, silamOffset, silamKeys } from './longlead.mjs';
 import { highScore } from './ml2.mjs';
 
 test('features: ln(1+x) inputs, SILAM missing as NaN, local hour of the valid time', () => {
@@ -70,4 +70,23 @@ test('fcst log: correctedPub / blend24Pub of this issue at the leads ll changed,
   const pub = new Map([['a4t:x', { corr: hours.map((_, j) => j), fc24: hours.map((_, j) => j + 0.5) }]]);
   const r = patchFcst(txt, 'I', pub, 24); assert.equal(r.n, 1);
   assert.deepEqual(r.txt.split('\n').slice(1, 5), ['I,V,a4t:x,24,1,,', 'I,V,a4t:x,48,1,72,72.5', 'I,V,ls:1,48,0,,', 'J,V,a4t:x,48,1,,']);
+});
+test('SILAM pairing (owner, 18 Dec 2026): the same issue hour or 1 h newer, never older or 2 h newer; same valid hour, CAMS lead', () => {
+  const I = Date.UTC(2026, 11, 18, 5), m = 60e3; assert.equal(SIL_NEWER_H, 1);
+  assert.equal(silamOffset(I + 31 * m, I + 58 * m), 0);                            // CAMS run 05:31, SILAM chain 05:58
+  assert.equal(silamOffset(I + 59 * m, I + 63 * m), 1);                            // CAMS 05:59, SILAM 06:03 (run #2607): accepted
+  assert.equal(silamOffset(I + 59 * m, I + 121 * m), null);                        // 2 h newer: refused
+  assert.equal(silamOffset(I + 10 * m, I - 5 * m), null);                          // older than the CAMS run: refused
+  assert.equal(silamOffset(I, NaN), null);
+  // the log join: the same issue first, then the run 1 h newer at the same valid hour with its lead 1 h shorter
+  assert.deepEqual(silamKeys({ issued_utc: '2026-12-18T05:00Z', valid_utc: '2026-12-20T05:00Z', station_id: 'a4t:x', lead_h: '48' }),
+    ['2026-12-18T05:00Z|2026-12-20T05:00Z|a4t:x|48', '2026-12-18T06:00Z|2026-12-20T05:00Z|a4t:x|47']);
+  // publish: the SILAM series of the run 1 h newer is read at the same valid hour; the lead input stays the CAMS lead
+  const H = 3600e3, hours = Array.from({ length: 90 }, (_, j) => I + j * H), silHours = hours.slice(1);
+  const so = { id: 'a4t:x', corr: silHours.map((_, i) => 100 + i), raw: silHours.map(() => 5) }, seen = [];
+  const o = { id: 'a4t:x', monitor: 1, corr: hours.map(() => 20), raw: hours.map(() => 10) };
+  const r = llSeries(o, hours, 0, silamAt(so, silHours), () => [Math.log(31), Math.log(46)], x => { seen.push(x.slice()); return { ll: 40, ll0: 30 }; });
+  assert.equal(r.nSil, r.n); assert.equal(r.corr[48], 40);
+  const x48 = seen.find(x => x[6] === 48 && Math.abs(x[2] - Math.log(1 + 100 + 47)) < 1e-9);   // valid I + 48 h = SILAM index 47 (its lead 47)
+  assert.ok(x48, 'SILAM value of the same valid hour at CAMS lead 48');
 });

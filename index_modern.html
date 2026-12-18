@@ -928,16 +928,19 @@ html[data-mode=public] body.papp:not([data-view=map]) .msearch{display:none}
 .locate-btn:hover { background: var(--panel); transform: translateY(-1px); }
 .locate-btn[aria-busy="true"] svg { animation: spin 1s linear infinite; }
 .locate-btn.on { color: var(--focus); }
-/* "back to the area" (homeSync): a glass pill with the area's name, shown only while the map is away from its default view */
-.home-btn { display: flex; align-items: center; gap: 6px; height: 34px; max-width: 210px; padding: 0 12px 0 9px; background: var(--float-bg);
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: var(--float-border); border-radius: 17px; box-shadow: var(--shadow-md);
+/* "back to the area" (homeSync), shown only while the map is away from its default view: in the button column a square glass
+   button like the others (the area's name in its hover text), so it never reaches into the place card beside the column; on the
+   phone layouts (card at the bottom, nothing beside the column) a pill with the area's name */
+.home-btn { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; background: var(--float-bg);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: var(--float-border); border-radius: var(--radius-md); box-shadow: var(--shadow-md);
   cursor: pointer; color: var(--fg); font: 600 12.5px/1 var(--font-body); white-space: nowrap; transition: transform .15s ease, background .15s ease; }
 .home-btn[hidden] { display: none; }
 .home-btn svg { flex: none; }
-.home-btn span { overflow: hidden; text-overflow: ellipsis; }
+.home-btn span { display: none; }
 .home-btn:hover { background: var(--panel); transform: translateY(-1px); }
 .home-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-@media (max-width:860px) { .home-btn { max-width: 170px; } }
+@media (max-width:860px) { .home-btn { display: flex; align-items: center; gap: 6px; width: auto; max-width: 170px; padding: 0 12px 0 9px; border-radius: 17px; }
+  .home-btn span { display: block; overflow: hidden; text-overflow: ellipsis; } }
 /* north arrow and scale bar (the map never rotates: north is up) */
 .north-arrow { width: 34px; height: 40px; display: grid; place-items: center; background: var(--float-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   border: var(--float-border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); color: var(--fg); pointer-events: none; }
@@ -1331,7 +1334,8 @@ body{text-rendering:optimizeLegibility}
 .legtoggle.on{color:var(--ink);background:var(--panel)}
 .legend{top:var(--legTop);max-height:calc(100% - var(--legTop) - var(--scrubH,58px) - 24px - 12px)}
 .legend[hidden]{display:none}
-.clickcard{position:absolute;z-index:560;left:64px;top:64px;width:286px;max-width:calc(100% - 80px);max-height:calc(100% - 64px - var(--scrubH,58px) - 36px);overflow:auto;
+/* left and the height limit follow the controls (placeClickCard: --ccL past the button column, --ccH above the notes at the bottom left) */
+.clickcard{position:absolute;z-index:560;left:var(--ccL,64px);top:64px;width:286px;max-width:calc(100% - var(--ccL,64px) - 16px);max-height:min(calc(100% - 64px - var(--scrubH,58px) - 36px),var(--ccH,100vh));overflow:auto;
   background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:var(--radius-lg,14px);box-shadow:var(--shadow-lg);padding:12px 14px;font:13px/1.4 var(--font-body);animation:cpIn .16s ease-out}
 .clickcard[hidden]{display:none}
 @keyframes cpIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
@@ -5113,7 +5117,9 @@ const LocateCtl=L.Control.extend({options:{position:'topleft'},onAdd(){
 new LocateCtl().addTo(map);
 // "back to the area" (owner, 17 Dec 2026, like the world-view button of FAH Global): after the map has been zoomed or moved, one
 // tap returns it to the default view of the area chosen in the area menus (Thailand, a region, a province, or the whole map), by
-// the same fitRegion the menus use. Shown only while the map is away from that view (more than 0.2 zoom level or 16 px off)
+// the same fitRegion the menus use. Shown only while the map is away from that view (more than 0.2 zoom level or 16 px off).
+// In the button column it is a square icon button like the others (the area's name in its hover text and label), so it never
+// reaches into the place card beside the column; the phone layouts, with nothing beside the column, also show the name
 const HomeCtl=L.Control.extend({options:{position:'topleft'},onAdd(){
   const b=L.DomUtil.create('button','home-btn'); b.type='button'; b.hidden=true;
   b.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg><span></span>';
@@ -5957,8 +5963,21 @@ function clickCard(){ const host=(window.PHONEUI?.active()&&!window.PAPP?.active
   if(!el){ el=document.createElement('div'); el.id='clickCard'; el.className='clickcard'; el.hidden=true; el.setAttribute('role','dialog'); el.setAttribute('aria-live','polite');
     L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }
   if(el.parentNode!==host) host.appendChild(el); return el; }
+// the card on the map (wide screens: top left, beside the button column) is kept clear of every control: its left edge goes past
+// the widest control of the column (the scale bar counted at its full width, so the card does not move as the scale changes), and
+// its height stops above the notes and logo at the bottom left. --ccL and --ccH are read by the redesign's styles; the phone
+// layouts (card at the bottom, or in the sheet) set their own place and ignore them
+function placeClickCard(){ const el=document.getElementById('clickCard'), host=el?.offsetParent; if(!el||el.hidden||!host) return;
+  const hr=host.getBoundingClientRect(); let x=0;
+  for(const c of document.querySelectorAll('.leaflet-top.leaflet-left .leaflet-control')){ const r=c.getBoundingClientRect(); if(!r.width||!r.height) continue;
+    x=Math.max(x,r.left-hr.left+(c===scaleCtl.getContainer()?Math.max(r.width,scaleCtl.options.maxWidth):r.width)); }
+  const l=Math.max(64,Math.ceil(x)+12); el.style.setProperty('--ccL',l+'px');
+  const top=el.getBoundingClientRect().top, cl=hr.left+l, cr=cl+el.offsetWidth; let b=Infinity;
+  for(const c of document.querySelectorAll('.leaflet-bottom.leaflet-left .leaflet-control')){ const r=c.getBoundingClientRect(); if(r.width&&r.height&&r.left<cr&&r.right>cl&&r.top>top) b=Math.min(b,r.top); }
+  if(isFinite(b)) el.style.setProperty('--ccH',Math.max(120,Math.floor(b-top-10))+'px'); else el.style.removeProperty('--ccH'); }
+addEventListener('resize',()=>requestAnimationFrame(placeClickCard));
 function renderClickInfo(){ if(!CLICK) return; const {lat,lon}=CLICK, el=clickCard();
-  el.innerHTML=clickInfoHTML(lat,lon); el.setAttribute('aria-label',T('Summary of the selected place','สรุปข้อมูลจุดที่เลือก')); el.hidden=false;
+  el.innerHTML=clickInfoHTML(lat,lon); el.setAttribute('aria-label',T('Summary of the selected place','สรุปข้อมูลจุดที่เลือก')); el.hidden=false; placeClickCard();
   if(window.PHONEUI?.active()&&!CLICK.shown){ CLICK.shown=1; PHONEUI.set('half','map'); PHONEUI.top(); }
   el.querySelector('[data-a=x]')?.addEventListener('click',closeClickInfo);
   el.querySelector('[data-a=more]')?.addEventListener('click',()=>{ closeClickInfo(); openLocPop(lat,lon); });

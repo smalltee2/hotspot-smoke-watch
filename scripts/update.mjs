@@ -116,7 +116,7 @@ const CFG = {
   a4t: { list: 'https://air4thai.pcd.go.th/services/getNewAQI_JSON.php', hist: 'https://air4thai.pcd.go.th/webV2/history/api/data.php',
          dedupKm: 1.0, chunk: 40, retryH: 3, types: ['GROUND', 'BKK'] },   // BKK = Bangkok Metropolitan Administration network (not in the hourly history service: read from the
   // live feed, which gives the 24-h mean used for the AQI, so they are handled like the 24-h-mean stations); MOBILE units left out
-  stationListVer: 5,             // bump to force a rebuild of the station list on the next run
+  stationListVer: 6,             // bump to force a rebuild of the station list on the next run
   // sensors left out of the station list by hand (owner, 8 Dec 2026), each with the evidence: faults the automatic checks
   // (spike, neighbour, stuck-at-zero, low-cost QC) do not catch because they read plausible values most hours, so their station
   // forecasts (Kalman, learning) followed the fault. Remove an id once the sensor is repaired and agrees with its neighbours again.
@@ -125,6 +125,7 @@ const CFG = {
     '1236013': 'AirGradient, Some-Ngam, Lampang: daily median 105-143 ug/m3 since 30 Nov (52-64 on 14-18 Nov) against 19-24 at the 4 reference monitors within 40 km; peaks 599 and 893',
     '6301503': 'AirGradient, Ban Doi Chang, Chiang Rai: daily median 0.3-1.1 ug/m3 on 6-8 Dec (2-4 on 2-3 Dec) against 15-23 at the reference monitor within 40 km',
     '3510962': 'AirGradient, Viengthong, Bolikhamxai (Laos): daily median 0-2 ug/m3 every day 25 Nov - 8 Dec, dry season; Kalman bias -1.9 (forecast 0.2-0.7)',
+    '5551122': 'AirGradient, 7-eleven, Chiang Mai (18.944, 98.943): fell from 34 to 2-5 ug/m3 during 15 Dec and stays at 0-10 (daily median 2-3 on 16-18 Dec) against 18-36 at the 14 sensors within 15 km (it agreed with them before, ratio 1.0) and 18-21 at Air4Thai 35t 12 km away; Kalman bias 0.1 -> -1.9 in 3 days',
     // an Air4Thai reference monitor (daily check, 15 Dec 2026, under "Act on abnormal findings"): a level that lasts is kept by the neighbour
     // spike check by design, and 182, 183, 182 ... is not one repeated value for the stuck-at-a-value check
     'a4t:47t': 'Air4Thai 47t, Nakhon Ratchasima: back after 4 silent hours on 14 Dec 13Z at 169 ug/m3 (16-18 before; highest of the 35 days before 51), then 182-185 in each of the 12 hours reported to 15 Dec 03Z, day and night alike; AirGradient 5851170 62 km away 35-41 (66 at most), CAMS 8-17; no reference monitor within 60 km; Kalman bias +2.7 (x15), station forecast 88-255',

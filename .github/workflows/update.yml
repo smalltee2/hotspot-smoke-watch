@@ -160,15 +160,6 @@ jobs:
           HSW_HTTP_CACHE: ${{ runner.temp }}/http
         run: node scripts/silam_chain.mjs geos
 
-      # TEST, developer page only (owner, 8 Dec 2026): the members' published station series stacked with weights from
-      # scripts/fit_ensemble.mjs (CAMS only until a band passes), the chance above 37.5 µg/m³, the ensfc log and the daily check
-      - name: Multi-model ensemble, test (CAMS + SILAM + GEOS-FP at the monitors and the chance above 37.5; developer page only; scripts/ensemble.mjs)
-        id: ensemble
-        if: steps.cams.outcome == 'success'
-        continue-on-error: true
-        timeout-minutes: 3
-        run: node scripts/ensemble.mjs
-
       # after the forecast (audit 4 Dec 2026): its long download (about 6 min once a day) can no longer cost the hour's forecast; the
       # run it extracts is used from the next run on (update.mjs writes the page file of the run it used, so the page stays consistent)
       - name: ECMWF AIFS ENS, test (machine-learning ensemble, ECMWF open data; all 51 members of the 00 UTC run to 120 h, once a day, kept on the history branch)
@@ -188,6 +179,16 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         run: node scripts/longlead.mjs
+
+      # TEST, developer page only (owner, 8 Dec 2026): the members' published station series stacked with weights from
+      # scripts/fit_ensemble.mjs (CAMS only until a band passes), the chance above 37.5 µg/m³, the ensfc log and the daily check.
+      # After the long-lead step (owner, 19 Dec 2026): the CAMS member is the series as published, with ll at 25–83 h where it is published
+      - name: Multi-model ensemble, test (CAMS + SILAM + GEOS-FP at the monitors and the chance above 37.5; developer page only; scripts/ensemble.mjs)
+        id: ensemble
+        if: steps.cams.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node scripts/ensemble.mjs
 
       - name: Two-week stagnation outlook, shadow test (logged only; scripts/ensoutlook.mjs, ECMWF ensemble via Open-Meteo, once a day)
         id: ensoutlook

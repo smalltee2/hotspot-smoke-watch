@@ -568,7 +568,7 @@
   },
   {
    "id": "ensemble",
-   "what": "multi-model PM2.5 ensemble and chance above 37.5 (test, developer page): CAMS + SILAM + GEOS-FP published series (CAMS before the long-lead correction ll at 25-83 h: this step runs before it) stacked at the hourly reference monitors, ensfc log, daily check (ensCheck, exceedCheck); weights and coefficients from scripts/fit_ensemble.mjs",
+   "what": "multi-model PM2.5 ensemble and chance above 37.5 (test, developer page): CAMS + SILAM + GEOS-FP published series (CAMS as published: with the long-lead correction ll at 25-83 h where ll is published, this step runs after it; ensfc column cams_ll) stacked at the hourly reference monitors, ensfc log, daily check (ensCheck, exceedCheck); weights and coefficients from scripts/fit_ensemble.mjs",
    "code": [
     "scripts/ensemble.mjs"
    ],

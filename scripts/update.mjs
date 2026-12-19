@@ -709,8 +709,13 @@ async function main() {
   // 12 h passing between the two runs' starts, 23 Nov 2026: 5 min in a step limited to 8) was fetched twice, the CAMS run asking again an hour later
   if (!met || (!SIL && (met.key !== metKey || now - met.fetched > CFG.met.refreshH * HOUR))) {
     try {
+      const tMet = Date.now();
       met = await fetchMet(CFG.met.grids, { get, sleep, log, keepFrom: now - 60 * HOUR });   // 60 h back: 48-h backward trajectories (met refreshed every 12 h)
       met.key = metKey; await writeJSON(path.join(DATA, 'met.json'), met);
+      const metMin = (Date.now() - tMet) / 60000;
+      log(`met refresh: ${metMin.toFixed(1)} min`);
+      // a slow Open-Meteo is what brought runs near the job's time limit (19 Dec 2026): say so in the run's warnings
+      if (metMin > 5) console.log(`::warning::met refresh took ${metMin.toFixed(1)} min (Open-Meteo slow; the job limit is 35 min)`);
     } catch (e) { log(`met refresh failed: ${e.message}${met ? ' (keeping previous)' : ''}`); }
   }
   // 3b''. observed rain (JAXA GSMaP gauge-calibrated, 0.1°; scripts/gsmap.mjs): replaces the ECMWF rain of the hours already

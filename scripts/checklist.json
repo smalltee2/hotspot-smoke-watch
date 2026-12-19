@@ -644,6 +644,21 @@
    ]
   },
   {
+   "id": "longlead5",
+   "what": "long-lead correction for CAMS days 4-5, silent shadow (owner, 19 Dec 2026): the ll model trained on climfc 36-72 h pooled with cams5 72-96 h, applied to each cams5 log; ll5fc log every 3 h, daily check line in the run log; nothing published",
+   "code": [
+    "scripts/longlead.mjs"
+   ],
+   "step": "Long-lead correction (scripts/longlead.mjs",
+   "stepId": "longlead",
+   "hist": [
+    {
+     "f": "{YM}/ll5fc-{YMD}T{HH}.csv",
+     "h": 4
+    }
+   ]
+  },
+  {
    "id": "ensoutlook",
    "what": "two-week stagnation outlook, shadow test",
    "code": [

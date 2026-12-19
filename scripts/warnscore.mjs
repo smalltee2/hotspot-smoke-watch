@@ -2,7 +2,7 @@
 //
 // Case: one station and one issue a day (the run issued at WARN.issueHourUTC, 06:28 Thai time; 06:40 until 2 Dec 2026), over the next WARN.aheadH hours.
 // Event: the measured 24-h running mean (>= 18 of 24 hours) goes above 37.5 µg/m³, or an hour above 75, in that window.
-// Warned:  the station forecast passes the page's rule: the forecast 24-h mean (blend24Pub, the series after the climatology blend,
+// Warned:  the station forecast passes the page's rule: the forecast 24-h mean (blend24Pub, the series after the climatology blend and, from 17 Dec 2026, the long-lead correction ll,
 //          where the log has it; else blend24ML at the logged leads 24 and 48 h; without it blend24A, else blend24: the series the
 //          page shows) above 37.5, or a logged hourly forecast (correctedPub, else correctedML, else correctedA, else corrected) above 75. The page applies the rule to every hour; the logs keep leads
 //          1, 3, 6, 12, 24 and 48 h only, so the hourly part is under-sampled here.
@@ -30,7 +30,7 @@ export async function warnScore(histDir, dayEnd, obs, par = WARN) {
       const k = `${r.station_id}|${tI}`; let c = byIssue.get(k); if (!c) { c = { id: String(r.station_id), tI, f24: -1, f1: -1, c24: -1, c1: -1 }; byIssue.set(k, c); }
       const L = +r.lead_h, num = x => x === '' || x == null ? NaN : +x, pick = (...x) => { for (const v of x) { const n = num(v); if (Number.isFinite(n)) return n; } return NaN; };
       // the published series, as the page takes it (sCorr / sFc24) and as accuracy.mjs and perf.mjs score it: the learned correction
-      // where there is one (after the climatology blend where the log has it: correctedPub / blend24Pub, from 7 Dec 2026), else the
+      // where there is one (after the climatology blend where the log has it: correctedPub / blend24Pub, from 7 Dec 2026; with the long-lead correction ll from 17 Dec 2026), else the
       // assimilated chain, else the Kalman one (a model whose correction has not earned weight yet,
       // GEOS-FP in its first days, has empty ML columns: its warnings would all count as "not warned")
       if (L === 24 || L === 48) { const a = pick(r.blend24Pub, r.blend24ML, r.blend24A, r.blend24), b = num(r.cams24); if (a > c.f24) c.f24 = a; if (b > c.c24) c.c24 = b; }

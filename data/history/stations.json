@@ -2012,6 +2012,16 @@
    "monitor": true,
    "seen": "2026-12-19"
   },
+  "4946813": {
+   "name": "Số 1 đường Giải Phóng - phường Bạch Mai - ĐHBK ",
+   "area": "Hanoi",
+   "lat": 21.0052,
+   "lon": 105.8418,
+   "cc": "VN",
+   "provider": "Hanoi Air Quality Monitoring Network",
+   "monitor": true,
+   "seen": "2026-12-19"
+  },
   "4985405": {
    "name": "SM SAINS TUANKU SYED PUTRA",
    "lat": 6.4276,

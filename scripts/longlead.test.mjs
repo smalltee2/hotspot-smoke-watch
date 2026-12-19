@@ -1,7 +1,7 @@
 // Unit tests of the long-lead correction: node --test scripts/longlead.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { features, trainLL, predictLL, NAMES, NAMES0, LL, PUB, pubW, leadPair, llAt, llSeries, silamAt, checkPairs, patchFcst, thaiMidnight, SIL_NEWER_H, silamOffset, silamKeys } from './longlead.mjs';
+import { features, trainLL, predictLL, NAMES, NAMES0, LL, PUB, pubW, leadPair, llAt, llSeries, silamAt, checkPairs, patchFcst, thaiMidnight, SIL_NEWER_H, silamOffset, silamKeys, LL5, joinRow, trainRows5, ll5Lines } from './longlead.mjs';
 import { highScore } from './ml2.mjs';
 
 test('features: ln(1+x) inputs, SILAM missing as NaN, local hour of the valid time', () => {
@@ -89,4 +89,38 @@ test('SILAM pairing (owner, 18 Dec 2026): the same issue hour or 1 h newer, neve
   assert.equal(r.nSil, r.n); assert.equal(r.corr[48], 40);
   const x48 = seen.find(x => x[6] === 48 && Math.abs(x[2] - Math.log(1 + 100 + 47)) < 1e-9);   // valid I + 48 h = SILAM index 47 (its lead 47)
   assert.ok(x48, 'SILAM value of the same valid hour at CAMS lead 48');
+});
+
+// days 4–5 silent shadow (owner, 19 Dec 2026): pooled training rows, the ll5fc lines, the check pairs at 72–96 h
+const c5row = (iss, L, st = 'a4t:x', f = 20) => { const tI = Date.parse(iss.replace('Z', ':00Z')), tv = new Date(tI + L * HR).toISOString().slice(0, 13) + ':00Z';
+  return { issued_utc: iss, valid_utc: tv, station_id: st, lead_h: String(L), forecast: String(f), raw: '15', clim_mean: '30', clim_p90: '50' }; };
+test('days 4-5 shadow: pooled training rows are climfc at 36-72 h plus cams5 at 72-96 h, measured and past only, within LL.days', () => {
+  assert.deepEqual(LL5.leads, [72, 84, 96]); assert.equal(LL5.minRows, 1000); assert.equal(LL5.minDays, 3); assert.deepEqual(LL5.gbm, LL.gbm); assert.deepEqual(LL.leads, [36, 48, 60, 72]);
+  const now = Date.UTC(2026, 11, 19, 3, 40), obs = new Map(), sil = new Map();
+  const mk = (iss, L) => { const c = c5row(iss, L); const r = joinRow(c, obs, sil); return r; };
+  for (const L of [24, 36, 72, 84, 96, 108]) { const c = c5row('2026-12-10T00:00Z', L); obs.set(`a4t:x|${c.valid_utc.slice(0, 13)}`, 33); }
+  const ll = [24, 36, 72].map(L => mk('2026-12-10T00:00Z', L)), c5 = [72, 84, 96, 108].map(L => mk('2026-12-10T00:00Z', L));
+  const fut = mk('2026-12-18T00:00Z', 84), unmeas = mk('2026-12-11T01:00Z', 84), old = mk('2026-11-10T00:00Z', 84); old.y = 20;   // valid after now / no measurement / older than LL.days
+  const tr = trainRows5(ll, [...c5, fut, unmeas, old], now);
+  assert.deepEqual(tr.map(r => r.lead), [36, 72, 72, 84, 96]);
+  assert.ok(tr.every(r => r.y === 33 && r.tValid < now && r.tValid > now - LL.days * 864e5));
+  assert.equal(unmeas.y, null); assert.ok(!tr.includes(fut) && !tr.includes(unmeas) && !tr.includes(old));
+  // the SILAM row of the same issue, valid hour and station joins (lead 96 included), lead stays an input
+  sil.set(`2026-12-10T00:00Z|${c5row('2026-12-10T00:00Z', 96).valid_utc}|a4t:x|96`, { forecast: '60', raw: '70' });
+  const j = joinRow(c5row('2026-12-10T00:00Z', 96), obs, sil); assert.ok(Math.abs(j.x[2] - Math.log(61)) < 1e-9); assert.equal(j.x[6], 96); assert.equal(j.y, 33);
+});
+test('days 4-5 shadow: ll5fc lines keep the cams5 forecast before any correction, ll empty where SILAM is missing', () => {
+  const obs = new Map(), sil = new Map([[`2026-12-19T03:00Z|${c5row('2026-12-19T03:00Z', 84).valid_utc}|a4t:x|84`, { forecast: '50', raw: '50' }]]);
+  const rows = [joinRow(c5row('2026-12-19T03:00Z', 84, 'a4t:x', 23.4), obs, sil), joinRow(c5row('2026-12-19T03:00Z', 96, 'a4t:x', 18), obs, sil)];
+  const L = ll5Lines(rows, x => ({ ll: isFinite(x[2]) ? 41.2 : null, ll0: 35.5 }));
+  assert.deepEqual(L, ['issued_utc,valid_utc,station_id,lead_h,forecast,ll,ll0', '2026-12-19T03:00Z,2026-12-22T15:00Z,a4t:x,84,23.4,41.2,35.5', '2026-12-19T03:00Z,2026-12-23T03:00Z,a4t:x,96,18,,35.5']);
+});
+test('days 4-5 shadow: the check pairs are the measured ll5fc rows at 72-96 h of the 14 days before the day end, ll0 where ll is empty', () => {
+  const dayEnd = thaiMidnight(Date.UTC(2026, 11, 19, 4)), obs = new Map(), rows = [];
+  for (const [L, ll, dv] of [[72, '40', 1], [84, '', 2], [96, '45', 3], [60, '40', 1], [108, '40', 1], [84, '41', 15], [84, '41', 0]]) {
+    const tv = dayEnd - dv * 864e5 + 3 * HR, iso = new Date(tv).toISOString().slice(0, 13) + ':00Z', st = `s${L}-${dv}`;
+    rows.push({ issued_utc: '', valid_utc: iso, station_id: st, lead_h: String(L), forecast: '20', ll, ll0: '30' }); obs.set(`${st}|${iso.slice(0, 13)}`, 50); }
+  const P = checkPairs(rows, obs, dayEnd, LL.checkDays, LL5.leads);
+  assert.deepEqual(P.map(p => p[2]), [40, 30, 45]); assert.ok(P.every(p => p[0] === 50 && p[1] === 20 && p[3] < dayEnd));
+  assert.deepEqual(checkPairs(rows, obs, dayEnd).map(p => p[2]), [40, 40]);   // the ll check keeps its own leads (36-72 h: the rows at 72 and 60 h)
 });

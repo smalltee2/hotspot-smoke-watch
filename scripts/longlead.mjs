@@ -33,6 +33,18 @@
 //    above 0 (bootstrap of whole Thai days), no larger RMSE, frequency bias no further from 1, and enough rows. ll is published only
 //    while it passes; when it fails the page goes back to the current forecast by itself. There is no hand-set initial state: the
 //    first run computes the check from the logs (which then hold the 14 days of the approved test). Don't loosen it by hand.
+//  * days 4–5, SILENT shadow (owner, 19 Dec 2026; log only, nothing published, the ll above and its llfc log unchanged): in the runs
+//    that wrote a cams5-*.csv (every 3 h; update.mjs, the CAMS hours after the published horizon, leads 72/84/96 h) a second pair of
+//    the same models (`V2`: the same inputs, gbm settings, trainLL / predictLL / features) is trained on a POOLED set: the CAMS climfc
+//    rows at LL.leads plus the cams5 rows, both joined to the SILAM climfc row of the same issue / valid hour / station (silamKeys;
+//    SILAM climfc reaches 108 h), lead an input, measured past hours of the last LL.days days only, LL5.minRows / minDays (the cams5
+//    log only started on 3 Dec 2026). Applied to this run's cams5 rows and written to data/history/YYYY-MM/ll5fc-<stamp>.csv
+//    (`forecast` = the cams5 value before any correction). The daily check line ("long-lead days 4-5 (shadow) check") scores ll5fc of
+//    the last 14 days at 72–96 h by highScore, log only (state.longlead5 only remembers the day). Judged when it has >= 20,000 measured
+//    rows (highScore's minimum); using it on any page goes to the owner.
+//    Walk-forward backtest (issued 3–16 Dec 2026, 14,888 measured station-hours at 72–96 h, against the cams5 forecast): ETS 0.050 →
+//    0.154 (95 % lower bound of the difference 0.041), RMSE 19.6 → 14.8 µg/m³, hours above 37.5 caught 340 → 1034 of 3519,
+//    false-alarm share 48 → 44 %, frequency bias 0.19 → 0.52; highScore "better" but not decided (n < 20,000).
 // Not for SILAM or GEOS-FP: ll is a correction OF the CAMS-chain forecast (its target series and first input), trained and tested
 // only for it, with SILAM as one of its inputs; their own series are not changed. The map (gridded) long leads are not changed.
 // While ll is published, CFG.climBlend.cams stays zero at 25–84 h (both would correct the same bias; the blend's fit ran on the
@@ -43,6 +55,7 @@
 // Run: node scripts/longlead.mjs            (after silam_chain.mjs, before the site is built; never fails the job)
 //      node scripts/longlead.mjs --replay [historyDir]   walk-forward scores on the logs (each day trained on the days before it)
 //      node scripts/longlead.mjs --check [historyDir]    the daily check on the logs to the last Thai midnight
+//      node scripts/longlead.mjs --check5 [historyDir]   the days 4–5 shadow check (ll5fc) on the logs to the last Thai midnight
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { makeEngine } from './mlcore.mjs';
@@ -52,6 +65,8 @@ import { shiftFc24 } from './climblend.mjs';
 
 export const LL = { leads: [36, 48, 60, 72], days: 30, minDays: 7, minRows: 3000, thr: 37.5, checkDays: 14,
   gbm: { nTrees: 200, depth: 4, lr: 0.06, minLeaf: 150, bins: 32, subsample: 0.8, lambda: 1, maxRows: 200000 } };
+// days 4–5 shadow (cams5 rows): its leads, and fewer rows and days to train on (the cams5 log started on 3 Dec 2026)
+export const LL5 = { ...LL, leads: [72, 84, 96], minRows: 1000, minDays: 3 };
 // the published weight of ll by lead (h): 0 to `from`, linear to 1 at `full`, 1 to `to`, linear to 0 at `end`
 export const PUB = { from: 24, full: 36, to: 72, end: 84 };
 export const NAMES = ['lnF', 'lnRaw', 'lnFs', 'lnRawS', 'lnClim', 'lnP90', 'lead', 'sinH', 'cosH'], NAMES0 = NAMES.filter(n => !/S$|Fs$/.test(n));
@@ -139,17 +154,38 @@ export async function loadObs(hist) {
   dropSpikesHourKeys(obs);
   return obs;
 }
-/** all climfc rows of the leads wanted, CAMS joined with SILAM, with the measured value where there is one */
-export async function loadRows(hist, obs = null) {
-  obs = obs || await loadObs(hist);
-  const sil = new Map();
+/** the SILAM climfc rows: Map "issued|valid|station|lead" -> row (read once, shared by ll and the days 4–5 shadow) */
+export async function loadSilam(hist) { const sil = new Map();
   for (const f of await files(path.join(hist, 'silam'), /^climfc-\d{8}T\d{2}\.csv$/)) for (const r of parse(await fs.readFile(f, 'utf8'))) sil.set(`${r.issued_utc}|${r.valid_utc}|${r.station_id}|${r.lead_h}`, r);
+  return sil; }
+/** one CAMS row (climfc or cams5 columns) joined with its SILAM row, with the measured value where there is one */
+export function joinRow(c, obs, sil) { const tv = tValid(c), o = obs.get(`${c.station_id}|${k13(tv)}`);
+  return { c, x: features(c, silamKeys(c).map(k => sil.get(k)).find(Boolean) || null), y: o ?? null, tValid: tv, tIssued: tValid({ valid_utc: c.issued_utc }), lead: +c.lead_h }; }
+/** all climfc rows of the leads wanted, CAMS joined with SILAM, with the measured value where there is one */
+export async function loadRows(hist, obs = null, sil = null) {
+  obs = obs || await loadObs(hist); sil = sil || await loadSilam(hist);
   const rows = [];
   for (const f of await files(hist, /^climfc-\d{8}T\d{2}\.csv$/)) for (const c of parse(await fs.readFile(f, 'utf8'))) {
-    if (!LL.leads.includes(+c.lead_h) || !isFinite(+c.forecast)) continue; const tv = tValid(c), o = obs.get(`${c.station_id}|${k13(tv)}`);
-    rows.push({ c, x: features(c, silamKeys(c).map(k => sil.get(k)).find(Boolean) || null), y: o ?? null, tValid: tv, tIssued: tValid({ valid_utc: c.issued_utc }), lead: +c.lead_h }); }
+    if (!LL.leads.includes(+c.lead_h) || !isFinite(+c.forecast)) continue; rows.push(joinRow(c, obs, sil)); }
   return rows;
 }
+/** the cams5 rows (CAMS days 4–5, leads LL5.leads) of the files named after a day from `fromDay` (UTC ms) on, joined as loadRows */
+export async function loadRows5(hist, obs, sil, fromDay = -Infinity) {
+  const rows = [];
+  for (const f of await files(hist, /^cams5-\d{8}T\d{2}\.csv$/)) { const m = /cams5-(\d{4})(\d{2})(\d{2})T/.exec(f); if (Date.UTC(+m[1], +m[2] - 1, +m[3]) < fromDay) continue;
+    for (const c of parse(await fs.readFile(f, 'utf8'))) if (LL5.leads.includes(+c.lead_h) && isFinite(+c.forecast)) rows.push(joinRow(c, obs, sil)); }
+  return rows;
+}
+/** the pooled training set of the days 4–5 shadow model: climfc rows at LL.leads and cams5 rows at LL5.leads whose valid hour lies in
+ *  (now − days, now) and was measured (past only) */
+export function trainRows5(llRows, c5Rows, now, days = LL.days) {
+  const ok = leads => r => r.y != null && r.tValid < now && r.tValid > now - days * 864e5 && leads.includes(r.lead);
+  return [...llRows.filter(ok(LL.leads)), ...c5Rows.filter(ok(LL5.leads))];
+}
+/** the ll5fc lines (header first) of this issue's cams5 rows: forecast = the cams5 value before any correction */
+export function ll5Lines(rows, pred) { const out = ['issued_utc,valid_utc,station_id,lead_h,forecast,ll,ll0'];
+  for (const r of rows) { const p = pred(r.x); out.push([r.c.issued_utc, r.c.valid_utc, r.c.station_id, r.lead, r.c.forecast, p.ll ?? '', p.ll0].join(',')); }
+  return out; }
 const score = (P, O, thr = LL.thr) => { let se = 0, b = 0, hi = 0, fc = 0, hit = 0; for (let i = 0; i < O.length; i++) { se += (P[i] - O[i]) ** 2; b += P[i] - O[i]; const h = O[i] > thr, f = P[i] > thr; hi += h; fc += f; hit += h && f; }
   const n = Math.max(1, O.length); return `RMSE ${Math.sqrt(se / n).toFixed(2)}, bias ${(b / n >= 0 ? '+' : '') + (b / n).toFixed(1)}, caught ${hit} of ${hi}, FA ${(100 * (fc - hit) / Math.max(1, fc)).toFixed(0)} %`; };
 
@@ -157,20 +193,25 @@ const score = (P, O, thr = LL.thr) => { let se = 0, b = 0, hi = 0, fc = 0, hit =
 export const thaiMidnight = t => Math.floor((t + 7 * H) / 864e5) * 864e5 - 7 * H;
 /** the pairs of the daily check from llfc rows: [measured, forecast (before ll), ll (ll0 where ll is empty), valid time] for the valid
  *  hours in [dayEnd − days, dayEnd) that were measured */
-export function checkPairs(rows, obs, dayEnd, days = LL.checkDays) {
+export function checkPairs(rows, obs, dayEnd, days = LL.checkDays, leads = LL.leads) {
   const from = dayEnd - days * 864e5, out = [];
-  for (const r of rows) { const tv = tValid(r); if (!(tv >= from && tv < dayEnd) || !LL.leads.includes(+r.lead_h)) continue;
+  for (const r of rows) { const tv = tValid(r); if (!(tv >= from && tv < dayEnd) || !leads.includes(+r.lead_h)) continue;
     const o = obs.get(`${r.station_id}|${k13(tv)}`), F = r.forecast === '' ? NaN : +r.forecast, P = r.ll !== '' && r.ll != null ? +r.ll : r.ll0 === '' ? NaN : +r.ll0;
     if (o == null || !Number.isFinite(F) || !Number.isFinite(P)) continue; out.push([o, F, P, tv]); }
   return out;
 }
 /** the daily check over the llfc logs: highScore (1 = the forecast before ll, 2 = ll) + { days, dayEnd } */
-export async function llCheck(hist, dayEnd, obs, days = LL.checkDays) {
-  const rows = [];
-  for (const f of await files(hist, /^llfc-\d{8}T\d{2}\.csv$/)) { const m = /llfc-(\d{4})(\d{2})(\d{2})T/.exec(f), t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
-    if (t < dayEnd - (days + 4) * 864e5 || t > dayEnd) continue; rows.push(...parse(await fs.readFile(f, 'utf8'))); }
-  return { days, dayEnd, ...highScore(checkPairs(rows, obs, dayEnd, days), LL.thr) };
+export async function llCheck(hist, dayEnd, obs, days = LL.checkDays, name = 'llfc', leads = LL.leads) {
+  const rows = [], re = new RegExp(`^${name}-(\\d{4})(\\d{2})(\\d{2})T\\d{2}\\.csv$`);
+  for (const f of await files(hist, re)) { const m = re.exec(path.basename(f)), t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    if (t < dayEnd - (days + 6) * 864e5 || t > dayEnd) continue; rows.push(...parse(await fs.readFile(f, 'utf8'))); }
+  return { days, dayEnd, ...highScore(checkPairs(rows, obs, dayEnd, days, leads), LL.thr) };
 }
+/** the days 4–5 shadow check over the ll5fc logs (log only) */
+export const ll5Check = (hist, dayEnd, obs, days = LL.checkDays) => llCheck(hist, dayEnd, obs, days, 'll5fc', LL5.leads);
+export const check5Line = k => `long-lead days 4-5 (shadow) check (${k.days} days to ${new Date(k.dayEnd + 7 * H).toISOString().slice(0, 10)} Thai midnight, leads ${LL5.leads[0]}–${LL5.leads[LL5.leads.length - 1]} h, ${k.n} station-hours, ${k.nDays} days): ` +
+  `forecast → ll5: ETS ${k.ets1} → ${k.ets2} (95 % lower bound of the difference ${k.etsLo ?? '–'}), RMSE ${k.rmse1} → ${k.rmse2}, frequency bias ${k.bias1} → ${k.bias2}, ` +
+  `caught ${k.hit1} → ${k.hit2} of ${k.high}, false alarms ${Math.round(100 * k.fa1)} → ${Math.round(100 * k.fa2)} %: ${k.ok ? 'better' : k.decided ? 'not better' : 'too few rows to judge'} (log only, nothing published)`;
 export const checkLine = k => `long-lead check (${k.days} days to ${new Date(k.dayEnd + 7 * H).toISOString().slice(0, 10)} Thai midnight, leads ${LL.leads[0]}–${LL.leads[LL.leads.length - 1]} h, ${k.n} station-hours, ${k.nDays} days): ` +
   `forecast → ll: ETS ${k.ets1} → ${k.ets2} (95 % lower bound of the difference ${k.etsLo ?? '–'}), RMSE ${k.rmse1} → ${k.rmse2}, frequency bias ${k.bias1} → ${k.bias2}, ` +
   `caught ${k.hit1} → ${k.hit2} of ${k.high}, false alarms ${Math.round(100 * k.fa1)} → ${Math.round(100 * k.fa2)} %: ${k.ok ? 'passes, ll published' : k.decided ? 'fails, ll not published' : 'too few rows, ll not published'}`;
@@ -198,13 +239,28 @@ async function replay(hist) {
 const readJSON = async (p, d = null) => { try { return JSON.parse(await fs.readFile(p, 'utf8')); } catch { return d; } };
 const writeJSON = async (p, o) => { await fs.writeFile(p + '.tmp', JSON.stringify(o)); await fs.rename(p + '.tmp', p); };
 
+/** days 4–5 shadow: in the runs that wrote a cams5 log, train the pooled model and write ll5fc-<stamp>.csv (log only) */
+export async function shadow5({ hist, hdir, stamp, issued, now, obs, sil, rows }) {
+  const t0 = Date.now(), c5F = path.join(hdir, `cams5-${stamp}.csv`), outF = path.join(hdir, `ll5fc-${stamp}.csv`);
+  if (!await fs.access(c5F).then(() => true, () => false)) return console.log('long-lead days 4-5 (shadow): no cams5 log this hour');
+  if (await fs.access(outF).then(() => true, () => false)) return console.log('long-lead days 4-5 (shadow): already written this hour');
+  const c5 = await loadRows5(hist, obs, sil, Math.floor((now - (LL.days + 5) * 864e5) / 864e5) * 864e5), tr = trainRows5(rows, c5, now), M = trainLL(tr, LL5);
+  if (!M) return console.log(`long-lead days 4-5 (shadow): too few measured rows to train (${tr.length}), nothing logged`);
+  const cur = c5.filter(r => r.c.issued_utc === issued), out = ll5Lines(cur, x => predictLL(M, x));
+  if (cur.length) await fs.writeFile(outF, out.join('\n') + '\n');
+  const in5 = new Set(c5), n5 = tr.filter(r => in5.has(r)).length;
+  console.log(`long-lead days 4-5 (shadow, log only): trained on ${M.n} rows of ${M.days} days (${tr.length - n5} climfc + ${n5} cams5)${M.m ? '' : ' (no SILAM model yet)'}; ` +
+    `ll5fc: ${cur.length} rows at ${[...new Set(cur.map(r => r.lead))].sort((a, b) => a - b).join(', ') || '–'} h, ${cur.filter(r => isFinite(r.x[2])).length} with SILAM; ${Date.now() - t0} ms`);
+}
+
 async function main() {
   const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), DATA = path.join(ROOT, 'data'), hist = path.join(DATA, 'history');
   if (process.argv[2] === '--replay') return replay(process.argv[3] || hist);
   if (process.argv[2] === '--check') { const h = process.argv[3] || hist; return console.log(checkLine(await llCheck(h, thaiMidnight(Date.now()), await loadObs(h)))); }
+  if (process.argv[2] === '--check5') { const h = process.argv[3] || hist; return console.log(check5Line(await ll5Check(h, thaiMidnight(Date.now()), await loadObs(h)))); }
   const now = Date.now(), iso = new Date(now).toISOString(), stamp = iso.slice(0, 13).replace(/[-:]/g, ''), hdir = path.join(hist, iso.slice(0, 7));
   const outF = path.join(hdir, `llfc-${stamp}.csv`), issued = iso.slice(0, 13) + ':00Z', lines = [], say = m => { lines.push(m); console.log(m); };
-  const obs = await loadObs(hist), rows = await loadRows(hist, obs), M = trainLL(rows.filter(r => r.y != null && r.tValid < now && r.tValid > now - LL.days * 864e5));
+  const obs = await loadObs(hist), sil = await loadSilam(hist), rows = await loadRows(hist, obs, sil), M = trainLL(rows.filter(r => r.y != null && r.tValid < now && r.tValid > now - LL.days * 864e5));
   // 1. the log (every 3 h, the runs that wrote a climfc log)
   let cur = [];
   const climfcNow = await fs.access(path.join(hdir, `climfc-${stamp}.csv`)).then(() => true, () => false);
@@ -221,6 +277,11 @@ async function main() {
   if (st && chk?.dayEnd !== dayEnd) { chk = await llCheck(hist, dayEnd, obs); say(checkLine(chk));
     st = await readJSON(stF, st); st.longlead = { check: chk, ok: chk.ok }; await writeJSON(stF, st); }
   else if (!st) say('long-lead: no state.json, check not run, ll not published');
+  // 2b. days 4–5, silent shadow (log only; owner, 19 Dec 2026): never changes ll, the llfc log or anything published
+  try { await shadow5({ hist, hdir, stamp, issued, now, obs, sil, rows }); } catch (e) { console.log(`long-lead days 4-5 (shadow) failed: ${e.stack || e.message}`); }
+  try { const s5 = await readJSON(stF);
+    if (s5 && s5.longlead5?.dayEnd !== dayEnd) { say(check5Line(await ll5Check(hist, dayEnd, obs))); const s6 = await readJSON(stF, s5); s6.longlead5 = { dayEnd }; await writeJSON(stF, s6); } }
+  catch (e) { console.log(`long-lead days 4-5 (shadow) check failed: ${e.stack || e.message}`); }
   // 3. publish in the CAMS page file
   const latF = path.join(DATA, 'latest.json'), lat = await readJSON(latF);
   if (!lat?.stations || !lat.hours) say('long-lead: no data/latest.json, nothing published');

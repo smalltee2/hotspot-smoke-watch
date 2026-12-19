@@ -1,7 +1,8 @@
 // Multi-model PM2.5 ensemble, TEST (owner, 8 Dec 2026; developer page only, never on the public page).
 // One step on top of the three model chains, not a copy of any of them: the members are the station series each chain PUBLISHES
-// for the hourly reference monitors, all made by the same update.mjs (CAMS after its climatology blend but, at 25-83 h, before the
-// long-lead correction ll: this step runs before scripts/longlead.mjs, and ENS.blend / ENS.exceed were fitted on that series; data/latest.json; SILAM:
+// for the hourly reference monitors, all made by the same update.mjs (CAMS as published: after its climatology blend and, at 25-83 h,
+// after the long-lead correction ll where ll is published (owner, 19 Dec 2026: this step runs after scripts/longlead.mjs; where ll's
+// daily check fails the published series is the one before ll); data/latest.json; SILAM:
 // data/silam/latest.json; GEOS-FP: data/geos/latest.json; corrM, else corrA, else corr, as the page and longrange.mjs read them).
 // They are stacked in log space,
 //   ln(E+1) = b + Σ wᵢ ln(memberᵢ+1)
@@ -17,7 +18,11 @@
 // Writes   data/ens/latest.json        the CAMS page file with the monitors' series replaced by the ensemble (dataset "ens")
 //          data/latest.json `ens`       tells the developer page the data set is there (absent when this step did not run)
 //          data/history/YYYY-MM/ensfc-YYYYMMDDTHH.csv   in the runs that write the CAMS climfc log (the first run at :28 of
-//                                        every 3rd UTC hour): each member's published value and its hours since its run, the ensemble
+//                                        every 3rd UTC hour): each member's published value and its hours since its run, the ensemble;
+//                                        `cams` is the CAMS series as published (with ll at 25-83 h where it is published) and
+//                                        `cams_ll` says whether ll was published in that run (1) or not (0). Files without the
+//                                        `cams_ll` column (written before 19 Dec 2026, when this step ran before ll) hold CAMS before
+//                                        ll: rowsFromEnsfc skips them, so the daily check and the fit never mix the two series
 //          data/state.json `ens`         the daily check (ensCheck): last 14 days of ensfc logs against the measurements
 // Passing the check switches nothing on: any public use goes to the owner.
 // Chance above 37.5 µg/m³ (TEST, owner 8 Dec 2026, same members and log): P = σ(a + Σ bᵢ ln(memberᵢ+1) + c ln(clim+1)), clim = the
@@ -27,7 +32,7 @@
 // reliable) gets no probability (null), never a made-up one. The backtest (17 days, 8 Dec 2026) showed it calibrated but ranking the
 // hours no better than CAMS alone (AUC 0.868 vs 0.869 at 24 h): a way to show the uncertainty, not a better forecast. Logged as
 // p_exceed in ensfc; the daily check (exceedCheck) gives its Brier score against the base rate and its reliability by bins.
-// Run: node scripts/ensemble.mjs   (after the GEOS-FP chain; never fails the job)
+// Run: node scripts/ensemble.mjs   (after the GEOS-FP chain and scripts/longlead.mjs; never fails the job)
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { dropSpikesHourKeys } from './obsqc.mjs';
@@ -183,11 +188,12 @@ export async function loadObs(dir, from = 0) {
   dropSpikesHourKeys(obs);
   return obs;
 }
-export const ENSFC_HEAD = 'issued_utc,valid_utc,station_id,lead_h,cams,cams_run_h,silam,silam_run_h,geos,geos_run_h,ens,ens_set,clim_mean,p_exceed';
-/** ensfc rows -> fit rows {cams, silam?, geos?, O, L, day}, measured value matched; the published members as logged */
+export const ENSFC_HEAD = 'issued_utc,valid_utc,station_id,lead_h,cams,cams_run_h,silam,silam_run_h,geos,geos_run_h,ens,ens_set,clim_mean,p_exceed,cams_ll';
+/** ensfc rows -> fit rows {cams, silam?, geos?, O, L, day}, measured value matched; the published members as logged. Rows without
+ *  `cams_ll` (files of the step before 19 Dec 2026, CAMS before ll) are skipped: their CAMS is not the series published now */
 export function rowsFromEnsfc(recs, obs) {
   const out = [];
-  for (const r of recs) { const O = obs.get(`${r.station_id}|${r.valid_utc.slice(0, 13)}`); if (O == null || r.cams === '' || r.cams == null) continue;
+  for (const r of recs) { if (r.cams_ll == null) continue; const O = obs.get(`${r.station_id}|${r.valid_utc.slice(0, 13)}`); if (O == null || r.cams === '' || r.cams == null) continue;
     const o = { O, L: +r.lead_h, day: new Date(Date.parse(r.valid_utc) + BKK).toISOString().slice(0, 10), cams: +r.cams, ens: r.ens === '' ? null : +r.ens,
       lc: r.clim_mean !== '' && r.clim_mean != null && isFinite(+r.clim_mean) ? Math.log(+r.clim_mean + 1) : NaN, p: r.p_exceed === '' || r.p_exceed == null ? null : +r.p_exceed };
     for (const m of ['silam', 'geos']) if (r[m] !== '' && r[m] != null && isFinite(+r[m])) o[m] = +r[m];
@@ -239,6 +245,7 @@ const series = s => { const k = s.corrM ? 'M' : s.corrA ? 'A' : ''; return { cor
 export function buildEnsemble(cams, others, blend = ENS.blend, leads = ENS.logLeads, clim = () => NaN, exceed = ENS.exceed) {
   const hours = cams.hours, t0 = Math.floor(cams.generated / H) * H, jNow = hours.findIndex(t => t >= t0), iso = t => new Date(t).toISOString().slice(0, 13) + ':00Z';
   const runOf = { cams: runMs(cams.camsIssued) ?? cams.generated }, mem = {};
+  const llPub = cams.longlead?.generated === cams.generated && cams.longlead.published ? 1 : 0;   // ll in this CAMS series (scripts/longlead.mjs ran before)
   for (const [m, d] of Object.entries(others)) { if (!d) continue; runOf[m] = runMs(d.model?.run) ?? d.generated;
     const byId = new Map(); for (const s of d.stations || []) { const v = best(s); if (v) byId.set(String(s.id), new Map(d.hours.map((t, j) => [t, v[j]]))); } mem[m] = byId; }
   const logL = new Set(leads), rows = [], sets = {}; let nSt = 0, nH = 0, nPS = 0;
@@ -251,7 +258,7 @@ export function buildEnsemble(cams, others, blend = ENS.blend, leads = ENS.logLe
       if (e[0] !== corr[j]) { d[j] = e[0] - corr[j]; out[j] = e[0]; n++; }
       const lc = clim(id, hours[j]), p = exceedValue(L, vals, lc, exceed); if (p) { pEx[j] = Math.round(p[0] * 100); nP++; }
       if (logL.has(L)) rows.push([iso(t0), iso(hours[j]), id, L, ...MEMBERS.flatMap(m => vals[m] == null ? ['', ''] : [vals[m], Math.round((hours[j] - runOf[m]) / H)]), e[0], e[1],
-        Number.isFinite(lc) ? r1(Math.exp(lc) - 1) : '', p ? +p[0].toFixed(3) : '']); }
+        Number.isFinite(lc) ? r1(Math.exp(lc) - 1) : '', p ? +p[0].toFixed(3) : '', llPub]); }
     if (nP) nPS++;
     if (!n) return nP ? { ...o, pEx } : o;
     nSt++; nH += n;
@@ -260,7 +267,7 @@ export function buildEnsemble(cams, others, blend = ENS.blend, leads = ENS.logLe
     // every corrected series the page may show gets the ensemble (the assimilation switch of the developer page shows corr)
     const r = { ...o, corr: out, ...(fc24 ? { fc24: f24 } : {}), ...(nP ? { pEx } : {}) }; if (o.corrA) { r.corrA = out; if (fc24) r.fc24A = f24; } if (o.corrM) { r.corrM = out; if (fc24) r.fc24M = f24; }
     return r; });
-  return { stations, rows, nSt, nH, nP: nPS, sets, runOf };
+  return { stations, rows, nSt, nH, nP: nPS, sets, runOf, llPub };
 }
 
 const readJSON = async p => { try { return JSON.parse(await fs.readFile(p, 'utf8')); } catch { return null; } };
@@ -286,7 +293,7 @@ async function main() {
     // the CAMS run's state may have been rewritten meanwhile: read it again, add only this key
     const cur = (await readJSON(path.join(DATA, 'state.json'))) || state; cur.ens = { checkDay: today, check }; await writeJSON(path.join(DATA, 'state.json'), cur);
   } catch (e) { say(`daily check failed: ${e.message}`, 'warning'); }
-  const info = { members: ['cams', ...Object.keys(others)], runs: r.runOf, identity: isIdentity(), blend: ENS.blend, check, sets: r.sets, nStations: r.nSt, nHours: r.nH,
+  const info = { members: ['cams', ...Object.keys(others)], camsLL: !!r.llPub, runs: r.runOf, identity: isIdentity(), blend: ENS.blend, check, sets: r.sets, nStations: r.nSt, nHours: r.nH,
     exceed: { thr: ENS.thr, fitted: !isIdentity(ENS.exceed), coef: ENS.exceed, nStations: r.nP } };
   const doc = { ...cams, stations: r.stations, model: { name: 'Ensemble', test: true, members: info.members } }; delete doc.runlog;
   for (const m of ['silam', 'geos', 'cams5']) delete doc[m];
@@ -300,7 +307,7 @@ async function main() {
   const logNow = await fs.access(path.join(dir, `climfc-${stamp}.csv`)).then(() => true, () => false), f = path.join(dir, `ensfc-${stamp}.csv`);
   const wrote = logNow && r.rows.length > 0 && await fs.access(f).then(() => false, () => true);
   if (wrote) { await fs.mkdir(dir, { recursive: true }); await fs.writeFile(f, ENSFC_HEAD + '\n' + r.rows.map(x => x.join(',')).join('\n') + '\n'); }
-  console.log(`ensemble (test): members ${info.members.join(', ')}; ${r.nSt} monitors, ${r.nH} hours differ from CAMS (${info.identity ? 'weights CAMS only' : 'fitted weights'}); sets ${JSON.stringify(r.sets)}; chance above ${ENS.thr} at ${r.nP} monitors (${nClim} with a climatology); ` +
+  console.log(`ensemble (test): members ${info.members.join(', ')} (CAMS as published, ${r.llPub ? 'with' : 'without'} the long-lead correction ll at 25–83 h); ${r.nSt} monitors, ${r.nH} hours differ from CAMS (${info.identity ? 'weights CAMS only' : 'fitted weights'}); sets ${JSON.stringify(r.sets)}; chance above ${ENS.thr} at ${r.nP} monitors (${nClim} with a climatology); ` +
     `${wrote ? `log ensfc-${stamp}.csv ${r.rows.length} rows` : logNow ? `ensfc-${stamp}.csv already written` : 'no log this run (not a climfc hour)'}; ${((Date.now() - t0_) / 1e3).toFixed(1)} s`);
 }
 if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => { say(`failed: ${e.message}`, 'warning'); process.exitCode = 0; });

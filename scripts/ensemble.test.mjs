@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { ENS, lsq, fitStack, stackValue, pickSet, ensValue, lodoStack, isIdentity, buildEnsemble, ensCheck, ENSFC_HEAD, scorePairs,
   runMs, sigmoid, logitFit, pExceed, exceedValue, fitExceed, probScore, lodoExceed, exceedCheck } from './ensemble.mjs';
-import { climTables, fitAll } from './fit_ensemble.mjs';
+import { climTables, fitAll, rebuild, camsPub } from './fit_ensemble.mjs';
 
 const H = 3600e3, ln1 = v => Math.log(v + 1);
 
@@ -70,11 +70,31 @@ test('buildEnsemble: CAMS-only weights leave the page file as CAMS; fitted weigh
 test('ensCheck: the ensemble against CAMS published over the logs; equal to CAMS never passes', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ens-')), dayEnd = Date.parse('2026-12-08T00:00:00+07:00'), lines = [], obs = new Map();
   for (let h = 0; h < 24 * 10; h++) for (let s = 0; s < 12; s++) { const tv = dayEnd - 24 * 10 * H + h * H, O = 10 + ((h * 5 + s * 7) % 60), iso = new Date(tv).toISOString().slice(0, 13);
-    obs.set(`st${s}|${iso}`, O); lines.push([iso + ':00Z', iso + ':00Z', `st${s}`, 3, O + 8, 3, O, 3, '', '', O + 1, 'cams+silam'].join(',')); }
+    obs.set(`st${s}|${iso}`, O); lines.push([iso + ':00Z', iso + ':00Z', `st${s}`, 3, O + 8, 3, O, 3, '', '', O + 1, 'cams+silam', '', '', 1].join(',')); }
   fs.mkdirSync(path.join(dir, '2026-12')); fs.writeFileSync(path.join(dir, '2026-12', 'ensfc-20261205T00.csv'), ENSFC_HEAD + '\n' + lines.join('\n') + '\n');
   const k = await ensCheck(dir, dayEnd, obs); assert.ok(k.decided); assert.ok(k.ok); assert.ok(k.rmseE < k.rmseC); assert.equal(k.bands[0].n, k.n);
   fs.writeFileSync(path.join(dir, '2026-12', 'ensfc-20261205T00.csv'), ENSFC_HEAD + '\n' + lines.map(l => { const v = l.split(','); v[10] = v[4]; v[11] = 'cams'; return v.join(','); }).join('\n') + '\n');
   const k2 = await ensCheck(dir, dayEnd, obs); assert.equal(k2.nDiff, 0); assert.equal(k2.ok, false);
+  // a file of the step before 19 Dec 2026 (no cams_ll column: CAMS before ll) is never mixed in
+  const oldHead = ENSFC_HEAD.split(',').slice(0, -1).join(',');
+  fs.writeFileSync(path.join(dir, '2026-12', 'ensfc-20261205T00.csv'), oldHead + '\n' + lines.map(l => l.split(',').slice(0, -1).join(',')).join('\n') + '\n');
+  assert.equal((await ensCheck(dir, dayEnd, obs)).n, 0);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+test('ensfc: cams_ll says whether the CAMS series of the run carries ll (longlead.mjs of the same latest.json)', () => {
+  const g = Date.UTC(2026, 11, 8, 6, 30), i = ENSFC_HEAD.split(',').indexOf('cams_ll'), sets = ENS.blend.map(b => ({ ...b, sets: {} }));
+  assert.equal(buildEnsemble(doc('CAMS', g, 20, { longlead: { generated: g, published: true } }), {}, sets).rows[0][i], 1);
+  assert.equal(buildEnsemble(doc('CAMS', g, 20, { longlead: { generated: g, published: false } }), {}, sets).rows[0][i], 0);
+  assert.equal(buildEnsemble(doc('CAMS', g, 20, { longlead: { generated: g - H, published: true } }), {}, sets).rows[0][i], 0);   // stale
+});
+test('fit_ensemble --from-logs: CAMS at 25–83 h is rebuilt with ll (llfc, blended by pubW), as published', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ensfit-')), m = path.join(dir, '2026-12'), iss = '2026-12-10T00Z', v = h => `2026-12-${String(10 + Math.floor(h / 24)).padStart(2, '0')}T${String(h % 24).padStart(2, '0')}Z`;
+  fs.mkdirSync(m);
+  fs.writeFileSync(path.join(m, 'climfc-20261210T00.csv'), 'issued_utc,valid_utc,station_id,lead_h,forecast,clim_mean\n' + [24, 36, 48, 96].map(L => [iss, v(L), 's1', L, 10, ''].join(',')).join('\n') + '\n');
+  fs.writeFileSync(path.join(m, 'llfc-20261210T00.csv'), 'issued_utc,valid_utc,station_id,lead_h,forecast,ll,ll0\n' + [iss, v(36), 's1', 36, 10, 30, 25].join(',') + '\n' + [iss, v(24), 's1', 24, 10, 99, 99].join(',') + '\n');
+  const r = await rebuild(dir, {}), at = L => r.get(`${iss}|${v(L)}|s1`)?.cams;
+  assert.equal(at(24), 10); assert.equal(at(36), 30); assert.equal(at(48), undefined); assert.equal(at(96), 10);   // 48 h: no llfc row, left out
+  assert.equal(camsPub(10, 30, 40), 25); assert.equal(camsPub(10, 78, 40), 25); assert.equal(camsPub(10, 84, 40), 10);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 test('scores: high is above 37.5, not at it', () => {

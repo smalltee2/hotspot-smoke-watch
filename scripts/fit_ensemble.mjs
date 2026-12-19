@@ -10,6 +10,13 @@
 // from the chains' own logs: fcst-*.csv for leads below 24 h (correctedPub, else correctedML / correctedA / corrected: what was
 // published) and climfc-*.csv for 24–96 h (the forecast before the climatology blend, blended here with each model's current
 // CFG.climBlend, read from scripts/update.mjs, so CAMS is what is published today), matched by issue hour, valid hour and station.
+// CAMS at 25–83 h is the series as published since 19 Dec 2026 (owner): after the long-lead correction ll of scripts/longlead.mjs,
+// P = (1 − pubW(L))·F + pubW(L)·LL, with LL from the llfc log of the same issue, valid hour and station (`ll`, else `ll0`). The llfc
+// log holds only the leads ll was trained for (36/48/60/72 h, pubW = 1 there), so CAMS climfc rows at other leads inside 25–83 h
+// (none today: climfc is logged at 24, 36, …, 96 h) and rows without an llfc value are left out: CAMS there would not be the member
+// the ensemble now uses. As for CFG.climBlend, ll is applied wherever its llfc row exists (the member as published today), also on
+// issues before ll was first published (17 Dec 2026) or on days its check failed. The ensfc logs without the `cams_ll` column (CAMS
+// before ll) are skipped by rowsFromEnsfc, so their rows come from this rebuild.
 // Chance above 37.5 µg/m³ (ENS.exceed, owner 8 Dec 2026): logistic regression of (measured > 37.5) on ln(member+1) of the set and
 // ln(clim+1) (station climatology, data/static/pm-clim.json, for the valid month and hour), per band and set, CAMS alone included;
 // leave-one-day-out. A band and set keeps coefficients only with ENS.minDays days, ENS.minRows rows and ENS.minHigh high hours,
@@ -20,6 +27,7 @@ import path from 'node:path';
 import { ENS, MEMBERS, loadObs, logFiles, parseCSV, rowsFromEnsfc, lodoStack, lodoExceed, setKey } from './ensemble.mjs';
 import { setClimatology, climFeatures } from './ml2.mjs';
 import { climW, blendLn } from './climblend.mjs';
+import { pubW } from './longlead.mjs';
 
 const H = 3600e3, BKK = 7 * H, ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 export const SETS = [['cams', 'silam'], ['cams', 'geos'], ['cams', 'silam', 'geos']];
@@ -35,17 +43,28 @@ export function climTables(src) {
 }
 const pubOfFcst = r => [r.correctedPub, r.correctedML, r.correctedA, r.corrected].find(v => v !== undefined && v !== '');
 
+/** CAMS as published at lead L from F (after the climatology blend) and LL (ll, else ll0, of the llfc log; null = none):
+ *  -> the value, or null where ll applies (pubW > 0) but there is no LL */
+export function camsPub(F, L, LL) { const w = pubW(L); if (!(w > 0)) return F; if (LL == null || !Number.isFinite(LL)) return null;
+  return Math.max(0, Math.round(((1 - w) * F + w * LL) * 10) / 10); }
+/** the llfc log: Map "issued|valid|station" -> ll (ll0 where ll is empty) */
+export async function loadLL(hist) { const out = new Map();
+  for (const f of await logFiles(hist, /^llfc-\d{8}T\d{2}\.csv$/)) for (const r of parseCSV(await fs.readFile(f, 'utf8'))) {
+    const v = r.ll !== '' && r.ll != null ? +r.ll : r.ll0 !== '' && r.ll0 != null ? +r.ll0 : NaN; if (isFinite(v)) out.set(`${r.issued_utc}|${r.valid_utc}|${r.station_id}`, v); }
+  return out; }
 /** the members' published values rebuilt from the chains' logs: Map "issued|valid|station" -> {L, cams, silam, geos} */
 export async function rebuild(hist, tabs, maxLead = ENS.maxLead) {
-  const rows = new Map(), put = (k, L, m, v) => { let o = rows.get(k); if (!o) rows.set(k, o = { L }); o[m] = v; };
+  const rows = new Map(), put = (k, L, m, v) => { let o = rows.get(k); if (!o) rows.set(k, o = { L }); o[m] = v; }, ll = await loadLL(hist);
   for (const m of MEMBERS) { const dir = path.join(hist, SUB[m]), tab = tabs[m] || [];
     for (const f of await logFiles(dir, /^fcst-\d{8}T\d{2}\.csv$/)) for (const r of parseCSV(await fs.readFile(f, 'utf8'))) {
       const L = +r.lead_h; if (!(L < 24) || r.monitor !== '1' || r.obs_basis !== 'h') continue; const v = pubOfFcst(r); if (v === undefined || !isFinite(+v)) continue;
       put(`${r.issued_utc}|${r.valid_utc}|${r.station_id}`, L, m, +v); }
     for (const f of await logFiles(dir, /^climfc-\d{8}T\d{2}\.csv$/)) for (const r of parseCSV(await fs.readFile(f, 'utf8'))) {
       const L = +r.lead_h, F = +r.forecast, C = +r.clim_mean; if (!(L >= 24 && L <= maxLead) || r.forecast === '' || !isFinite(F)) continue;
-      const w = climW(tab, L), v = w > 0 && r.clim_mean !== '' && isFinite(C) ? Math.max(0, Math.round(blendLn(F, Math.log(C + 1), w) * 10) / 10) : F;
-      put(`${r.issued_utc}|${r.valid_utc}|${r.station_id}`, L, m, v); } }
+      const w = climW(tab, L), k = `${r.issued_utc}|${r.valid_utc}|${r.station_id}`;
+      let v = w > 0 && r.clim_mean !== '' && isFinite(C) ? Math.max(0, Math.round(blendLn(F, Math.log(C + 1), w) * 10) / 10) : F;
+      if (m === 'cams') { v = camsPub(v, L, ll.get(k) ?? null); if (v == null) continue; }   // ll: CAMS only (it corrects the CAMS series)
+      put(k, L, m, v); } }
   return rows;
 }
 

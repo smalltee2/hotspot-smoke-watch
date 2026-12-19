@@ -24,7 +24,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35   # 25 until 19 Dec 2026: slow Open-Meteo answers (met 8.5 min in run 2619) brought runs to ~20 min of work (owner, 19 Dec 2026)
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

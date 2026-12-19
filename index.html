@@ -683,9 +683,9 @@ header.hdr-tighter .brand h1{display:none}
 /* announcements menu (owner, 9 Dec 2026, after NASA FIRMS): announcements, the page tour and the guide under one button */
 .ann-dd{position:fixed;z-index:2500;min-width:220px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:2px}
 .ann-dd[hidden]{display:none}
-.ann-dd>button,.ann-dd>a{all:unset;box-sizing:border-box;display:flex;align-items:center;padding:9px 12px;border-radius:7px;color:var(--fg);cursor:pointer;font-size:.9rem;white-space:nowrap}
+.ann-dd>button,.ann-dd>a{all:unset;box-sizing:border-box;display:block;padding:9px 12px;border-radius:7px;color:var(--fg);cursor:pointer;font-size:.9rem;white-space:nowrap}
 .ann-dd>button:hover,.ann-dd>a:hover,.ann-dd>button:focus-visible,.ann-dd>a:focus-visible{background:color-mix(in srgb,var(--fg) 10%,transparent);outline:none}
-.ann-dd #btnTour{display:flex!important}
+.ann-dd #btnTour{display:block!important}
 @media (max-width:860px){.hdr-txt{display:none}}
 /* header, right side (owner, 9 Dec 2026: fewer buttons): one status group (data state · updated · refresh), the announcements menu
    (announcements, tour, guide, developer page; placed under its button when opened), feedback, language */
@@ -698,30 +698,47 @@ header.hdr-tighter .brand h1{display:none}
 @keyframes hsw-spin{to{transform:rotate(360deg)}}
 .ann-dd hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
 
-/* ---- Soft Clay 3D icons (owner, 19 Dec 2026): a squircle chip with a soft raised gradient by meaning and a white line icon
-   (inline SVG, 24-unit grid, stroke 2.1). The page code draws them with shIc() (same paths, SHIC); the static markup carries
-   copies. White on the middle of every gradient is >= 3:1 (WCAG non-text): sky, teal, amber and green start a little darker
-   than first drawn for that. Decorative: always aria-hidden, the control keeps its text or aria-label. ---- */
-.sh-clay{display:inline-flex;align-items:center;justify-content:center;flex:none;vertical-align:middle;color:#fff;
-  box-shadow:inset 0 1.5px 1px rgba(255,255,255,.42),inset 0 -2px 3px rgba(0,0,0,.18),0 3px 7px rgba(15,23,42,.18)}
-.sh-clay svg{display:block;width:62%;height:62%;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
-.sh-cl-sm{width:22px;height:22px;border-radius:7px}
-.sh-cl-md{width:26px;height:26px;border-radius:8.5px}
-.sh-cl-lg{width:34px;height:34px;border-radius:11px}
-.sh-ember{background:linear-gradient(145deg,#ff9a5c,#c4420f)}
-.sh-sky{background:linear-gradient(145deg,#29b8f7,#0284c7)}
-.sh-blue{background:linear-gradient(145deg,#60a5fa,#2563eb)}
-.sh-teal{background:linear-gradient(145deg,#26b8a5,#0d9488)}
-.sh-red{background:linear-gradient(145deg,#f87171,#c92a2a)}
-.sh-amber{background:linear-gradient(145deg,#d69c04,#ea580c)}
-.sh-indigo{background:linear-gradient(145deg,#818cf8,#4f46e5)}
-.sh-green{background:linear-gradient(145deg,#21b356,#16a34a)}
-.sh-slate{background:linear-gradient(145deg,#94a3b8,#475569)}
-:root[data-theme="dark"] .sh-clay{box-shadow:inset 0 1.5px 1px rgba(255,255,255,.34),inset 0 -2px 3px rgba(0,0,0,.3),0 3px 8px rgba(0,0,0,.5)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sh-clay{box-shadow:inset 0 1.5px 1px rgba(255,255,255,.34),inset 0 -2px 3px rgba(0,0,0,.3),0 3px 8px rgba(0,0,0,.5)}}
-.sh-ln{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.18em;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
-.btn>.sh-clay{margin:-3px 0 -3px -4px}
-.ann-dd .sh-clay{margin-right:9px}
+/* ---- Liquid Glass Frosted icons (owner, 19 Dec 2026; replace the Soft Clay chips of #372): a small translucent glass plate
+   with a light-catching rim over a glowing core of the meaning's colour (::before), and the line icon (inline SVG, 24-unit grid,
+   stroke 1.95) drawn in that colour. The page code draws them with shIc() (same paths, SHIC); the static markup carries copies.
+   Plate, rim and the nine tones are custom properties (--gl-*): light values on :root, the dark ones in the dark theme (and,
+   in the redesign, on the phone's Home sky, which is dark in both themes). Every tone's stroke keeps >= 3:1 against its plate
+   (WCAG 1.4.11, measured on the rendered pages): the glowing core pulls the plate toward the stroke's own colour, so teal
+   (light) is #0f766e for #0d9488, and the dark ember, sky, blue, red, indigo and green are one step lighter than first given
+   (#ff8a52, #38bdf8, #60a5fa, #f87171, #818cf8, #51c26a), which stayed at 2.5-3:1 on dark cards.
+   The plate is not blurred here: on cards, menus and buttons it sits on a flat colour, where a blur shows nothing and only costs frame time; the redesign's tab bar, over moving content, blurs it.
+   Browsers without backdrop-filter and "reduce transparency" get an opaque plate. Decorative: always aria-hidden, the control
+   keeps its text or aria-label. ---- */
+:root{--gl-bg:linear-gradient(145deg,rgba(255,255,255,.82),rgba(255,255,255,.32));--gl-bd:rgba(255,255,255,.72);--gl-sh:inset 0 1.5px 1px rgba(255,255,255,.95),inset 0 -4px 8px -4px rgba(15,23,42,.10),0 3px 8px rgba(15,23,42,.10);--gl-core:.26;--gl-solid:#f1f5f9;--gl-ember:#c4420f;--gl-sky:#0284c7;--gl-blue:#2563eb;--gl-teal:#0f766e;--gl-red:#c92a2a;--gl-amber:#b45309;--gl-indigo:#4f46e5;--gl-green:#2b8a3e;--gl-slate:#475569}
+:root[data-theme="dark"]{--gl-bg:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.04));--gl-bd:rgba(255,255,255,.18);--gl-sh:inset 0 1px 0 rgba(255,255,255,.26),inset 0 -4px 8px -4px rgba(0,0,0,.45),0 4px 10px rgba(0,0,0,.38);--gl-core:.36;--gl-solid:#253247;--gl-ember:#ffa47a;--gl-sky:#7dd3fc;--gl-blue:#93c5fd;--gl-teal:#2dd4bf;--gl-red:#fca5a5;--gl-amber:#fbbf24;--gl-indigo:#a5b4fc;--gl-green:#86d993;--gl-slate:#cbd5e1}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--gl-bg:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.04));--gl-bd:rgba(255,255,255,.18);--gl-sh:inset 0 1px 0 rgba(255,255,255,.26),inset 0 -4px 8px -4px rgba(0,0,0,.45),0 4px 10px rgba(0,0,0,.38);--gl-core:.36;--gl-solid:#253247;--gl-ember:#ffa47a;--gl-sky:#7dd3fc;--gl-blue:#93c5fd;--gl-teal:#2dd4bf;--gl-red:#fca5a5;--gl-amber:#fbbf24;--gl-indigo:#a5b4fc;--gl-green:#86d993;--gl-slate:#cbd5e1}}
+.sh-gl{position:relative;overflow:hidden;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;flex:none;
+  vertical-align:middle;box-sizing:border-box;background:var(--gl-bg);border:1px solid var(--gl-bd);box-shadow:var(--gl-sh)}
+.sh-gl::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(circle at 72% 24%,var(--gl-c) 0%,transparent 72%);opacity:var(--gl-core)}
+.sh-gl svg{display:block;width:62%;height:62%;fill:none;stroke:var(--gl-c);stroke-width:1.95;stroke-linecap:round;stroke-linejoin:round}
+.sh-gl-sm{width:24px;height:24px;border-radius:7.5px}
+.sh-gl-md{width:28px;height:28px;border-radius:9px}
+.sh-gl-lg{width:36px;height:36px;border-radius:11px}
+.sh-ember{--gl-c:var(--gl-ember)}
+.sh-sky{--gl-c:var(--gl-sky)}
+.sh-blue{--gl-c:var(--gl-blue)}
+.sh-teal{--gl-c:var(--gl-teal)}
+.sh-red{--gl-c:var(--gl-red)}
+.sh-amber{--gl-c:var(--gl-amber)}
+.sh-indigo{--gl-c:var(--gl-indigo)}
+.sh-green{--gl-c:var(--gl-green)}
+.sh-slate{--gl-c:var(--gl-slate)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.sh-gl{background:var(--gl-solid)}}
+@media (prefers-reduced-transparency:reduce){.sh-gl{background:var(--gl-solid)}}
+.sh-ln{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.18em;fill:none;stroke:currentColor;stroke-width:1.95;stroke-linecap:round;stroke-linejoin:round}
+.btn>.sh-gl{margin:-4px 0 -4px -4px}
+.ann-dd .sh-gl{margin-right:9px}
+/* Phones only (owner, 19 Dec 2026: "the desktop page keeps its icons, change only the mobile one"): the glass icons show in the
+   phone layout (max-width 860 px, the page's breakpoint between the phone and wide layouts); the wide layout shows the icons it
+   had before (.sh-was: the emoji). Each control carries both, the hidden one is display:none, both aria-hidden. */
+@media (min-width:861px){.sh-gl,.sh-ln{display:none!important}.btn:has(>.sh-was){display:inline-block}}  /* one run of text, as before, not flex items */
+@media (max-width:860px){.sh-was{display:none!important}.ann-dd>button,.ann-dd>a{display:flex;align-items:center}.ann-dd #btnTour{display:flex!important}}
 </style>
 </head>
 <body>
@@ -739,7 +756,7 @@ header.hdr-tighter .brand h1{display:none}
     <span class="st-grp"><span id="modeChip" class="chip">No data</span><span id="updated" class="note"></span><button id="btnRun" class="btn" type="button" title="Reload the latest data · โหลดข้อมูลล่าสุดอีกครั้ง"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span class="vh" data-th="รีเฟรช">Refresh</span></button></span><div id="toast" role="status" aria-live="polite"></div>
     <a class="btn dev-only" href="perf.html" title="Live model performance: scores, charts and maps, updated every 3 hours"><span class="lbl-long" data-th="ผลการประเมินแบบจำลอง">Model performance</span><span class="lbl-short" data-th="ผลประเมิน">Scores</span></a>
     <button id="btnNews" class="btn btn-news" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="annMenu" title="Announcements and help · ประกาศและวิธีใช้งาน"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/></svg> <span class="hdr-txt" data-th="ประกาศ ▾">Announcements ▾</span><i id="newsDot" class="news-dot" hidden></i></button>
-      <div id="annMenu" class="ann-dd" role="menu" hidden><button id="annMenuNews" type="button" role="menuitem"><span class="sh-clay sh-cl-sm sh-ember" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4.2h3.2l7.3 4.5V5.3L7.2 10z"/><path d="M17.6 9.2a3.8 3.8 0 0 1 0 5.6"/><path d="m7.2 14.2 1.3 5.3h2.4l-1-4.3"/></svg></span><span data-th="ประกาศถึงผู้ใช้">Notifications</span></button><button id="btnTour" class="btn-tour" type="button" role="menuitem" title="A short tour of the page · แนะนำการใช้งานหน้านี้ทีละขั้น" ><span class="sh-clay sh-cl-sm sh-sky" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M9.5 9.6a2.6 2.6 0 1 1 3.5 2.4c-.6.3-1 .8-1 1.5v.6"/><path d="M12 16.9v.1"/></svg></span><span data-th="วิธีใช้งาน (แนะนำทีละขั้น)">How to use (step-by-step tour)</span></button><a id="annMenuGuide" href="guide.html" role="menuitem"><span class="sh-clay sh-cl-sm sh-teal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6.6C10 5.1 7 4.6 3.6 5v13.2c3.4-.4 6.4.1 8.4 1.6 2-1.5 5-2 8.4-1.6V5C17 4.6 14 5.1 12 6.6z"/><path d="M12 6.6v13.2"/></svg></span><span data-th="คู่มือการใช้งานฉบับเต็ม">Full user guide</span></a><hr class="public-only"><a class="public-only" href="dev.html" role="menuitem"><span class="sh-clay sh-cl-sm sh-slate" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5.6" y="10.4" width="12.8" height="10" rx="2"/><path d="M8.5 10.4V7.8a3.5 3.5 0 0 1 7 0v2.6"/><path d="M12 14.4v2.2"/></svg></span><span data-th="หน้าสำหรับผู้พัฒนา (ต้องเข้าสู่ระบบ)">Developer page (sign-in)</span></a></div>
+      <div id="annMenu" class="ann-dd" role="menu" hidden><button id="annMenuNews" type="button" role="menuitem"><span class="sh-was" aria-hidden="true">📢 </span><span class="sh-gl sh-gl-sm sh-ember" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4.2h3.2l7.3 4.5V5.3L7.2 10z"/><path d="M17.6 9.2a3.8 3.8 0 0 1 0 5.6"/><path d="m7.2 14.2 1.3 5.3h2.4l-1-4.3"/></svg></span><span data-th="ประกาศถึงผู้ใช้">Notifications</span></button><button id="btnTour" class="btn-tour" type="button" role="menuitem" title="A short tour of the page · แนะนำการใช้งานหน้านี้ทีละขั้น" ><span class="sh-was" aria-hidden="true">❓ </span><span class="sh-gl sh-gl-sm sh-sky" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M9.5 9.6a2.6 2.6 0 1 1 3.5 2.4c-.6.3-1 .8-1 1.5v.6"/><path d="M12 16.9v.1"/></svg></span><span data-th="วิธีใช้งาน (แนะนำทีละขั้น)">How to use (step-by-step tour)</span></button><a id="annMenuGuide" href="guide.html" role="menuitem"><span class="sh-was" aria-hidden="true">📖 </span><span class="sh-gl sh-gl-sm sh-teal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6.6C10 5.1 7 4.6 3.6 5v13.2c3.4-.4 6.4.1 8.4 1.6 2-1.5 5-2 8.4-1.6V5C17 4.6 14 5.1 12 6.6z"/><path d="M12 6.6v13.2"/></svg></span><span data-th="คู่มือการใช้งานฉบับเต็ม">Full user guide</span></a><hr class="public-only"><a class="public-only" href="dev.html" role="menuitem"><span class="sh-was" aria-hidden="true">🔒 </span><span class="sh-gl sh-gl-sm sh-slate" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5.6" y="10.4" width="12.8" height="10" rx="2"/><path d="M8.5 10.4V7.8a3.5 3.5 0 0 1 7 0v2.6"/><path d="M12 14.4v2.2"/></svg></span><span data-th="หน้าสำหรับผู้พัฒนา (ต้องเข้าสู่ระบบ)">Developer page (sign-in)</span></a></div>
     <button id="btnFeedback" class="btn" type="button" title="Send feedback or report a problem · ส่งความคิดเห็นหรือแจ้งปัญหา"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg> <span class="hdr-txt" data-th="ข้อเสนอแนะ">Feedback</span></button>
     <button id="btnLang" class="btn" type="button" lang="th" title="ภาษาไทย / English">ไทย</button>
   </div>
@@ -908,14 +925,14 @@ header.hdr-tighter .brand h1{display:none}
       <img class="aboutlogo dk" src="assets/sea-haf-logo-dark.svg" alt="SEA-HAF · Southeast Asia Hybrid Air Quality Forecast" width="242" height="64">
       <p class="aboutname" data-th="&lt;b&gt;พยากรณ์และเตือนภัยฝุ่น PM&lt;sub&gt;2.5&lt;/sub&gt; ความละเอียด 3 กม. รายชั่วโมง ล่วงหน้า 3 วัน&lt;/b&gt;"><b>Hourly PM<sub>2.5</sub> forecast and warnings at 3 km resolution, 3 days ahead</b></p>
       <h3 data-th="วิธีใช้">How to use it</h3>
-      <p><button id="aboutA2hs" class="btn" type="button"><span class="sh-clay sh-cl-sm sh-ember" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.2"/><path d="M10.8 17.8h2.4"/></svg></span> <span data-th="เพิ่ม SEA-HAF ลงหน้าจอโทรศัพท์">Add SEA-HAF to your phone</span></button></p>
-      <p><button id="aboutTour" class="btn" type="button"><span class="sh-clay sh-cl-sm sh-sky" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.2 12.4V5.6a1.6 1.6 0 0 1 3.2 0v5.6"/><path d="M12.4 10.4a1.6 1.6 0 0 1 3.2 0v1.2"/><path d="M15.6 11.2a1.6 1.6 0 0 1 3.2 0v3.4a6.2 6.2 0 0 1-6.2 6.2h-.7a5 5 0 0 1-4-2l-2.7-3.6a1.5 1.5 0 0 1 2.3-1.9l1.5 1.7"/></svg></span> <span data-th="แนะนำการใช้งานหน้านี้ทีละขั้น">A step-by-step tour of this page</span></button></p>
-      <p><button id="aboutFeedback" class="btn" type="button"><span class="sh-clay sh-cl-sm sh-indigo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 5.5h15v10h-8l-4.5 3.5v-3.5h-2.5z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></svg></span> <span data-th="ส่งความคิดเห็นหรือแจ้งปัญหา">Send feedback or report a problem</span></button></p>
-      <p><button id="aboutNews" class="btn" type="button" hidden><span class="sh-clay sh-cl-sm sh-ember" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4.2h3.2l7.3 4.5V5.3L7.2 10z"/><path d="M17.6 9.2a3.8 3.8 0 0 1 0 5.6"/><path d="m7.2 14.2 1.3 5.3h2.4l-1-4.3"/></svg></span> <span data-th="ประกาศ">Announcements</span></button></p>
-      <p><a id="aboutGuide" class="btn" href="guide.html"><span class="sh-clay sh-cl-sm sh-teal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6.6C10 5.1 7 4.6 3.6 5v13.2c3.4-.4 6.4.1 8.4 1.6 2-1.5 5-2 8.4-1.6V5C17 4.6 14 5.1 12 6.6z"/><path d="M12 6.6v13.2"/></svg></span> <span data-th="คู่มือการใช้งานฉบับเต็ม (คอมพิวเตอร์และมือถือ) · ดาวน์โหลด PDF ได้">Full user guide (computer and phone) · PDF download</span></a></p>
+      <p><button id="aboutA2hs" class="btn" type="button"><span class="sh-was" aria-hidden="true">📱</span><span class="sh-gl sh-gl-sm sh-ember" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.2"/><path d="M10.8 17.8h2.4"/></svg></span> <span data-th="เพิ่ม SEA-HAF ลงหน้าจอโทรศัพท์">Add SEA-HAF to your phone</span></button></p>
+      <p><button id="aboutTour" class="btn" type="button"><span class="sh-was" aria-hidden="true">👆</span><span class="sh-gl sh-gl-sm sh-sky" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.2 12.4V5.6a1.6 1.6 0 0 1 3.2 0v5.6"/><path d="M12.4 10.4a1.6 1.6 0 0 1 3.2 0v1.2"/><path d="M15.6 11.2a1.6 1.6 0 0 1 3.2 0v3.4a6.2 6.2 0 0 1-6.2 6.2h-.7a5 5 0 0 1-4-2l-2.7-3.6a1.5 1.5 0 0 1 2.3-1.9l1.5 1.7"/></svg></span> <span data-th="แนะนำการใช้งานหน้านี้ทีละขั้น">A step-by-step tour of this page</span></button></p>
+      <p><button id="aboutFeedback" class="btn" type="button"><span class="sh-was" aria-hidden="true">💬</span><span class="sh-gl sh-gl-sm sh-indigo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 5.5h15v10h-8l-4.5 3.5v-3.5h-2.5z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></svg></span> <span data-th="ส่งความคิดเห็นหรือแจ้งปัญหา">Send feedback or report a problem</span></button></p>
+      <p><button id="aboutNews" class="btn" type="button" hidden><span class="sh-was" aria-hidden="true">📢</span><span class="sh-gl sh-gl-sm sh-ember" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10v4.2h3.2l7.3 4.5V5.3L7.2 10z"/><path d="M17.6 9.2a3.8 3.8 0 0 1 0 5.6"/><path d="m7.2 14.2 1.3 5.3h2.4l-1-4.3"/></svg></span> <span data-th="ประกาศ">Announcements</span></button></p>
+      <p><a id="aboutGuide" class="btn" href="guide.html"><span class="sh-was" aria-hidden="true">📖</span><span class="sh-gl sh-gl-sm sh-teal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 6.6C10 5.1 7 4.6 3.6 5v13.2c3.4-.4 6.4.1 8.4 1.6 2-1.5 5-2 8.4-1.6V5C17 4.6 14 5.1 12 6.6z"/><path d="M12 6.6v13.2"/></svg></span> <span data-th="คู่มือการใช้งานฉบับเต็ม (คอมพิวเตอร์และมือถือ) · ดาวน์โหลด PDF ได้">Full user guide (computer and phone) · PDF download</span></a></p>
       <ul class="note">
         <li data-th="กดปุ่มเป้าเล็งบนแผนที่ เพื่อดูค่าฝุ่นและไฟใกล้ตำแหน่งของคุณ">Tap the target button on the map to see PM<sub>2.5</sub> and nearby fires where you are.</li>
-        <li data-th="ในกล่อง &quot;ตำแหน่งของฉัน&quot; กด &lt;svg class=&quot;sh-ln&quot; viewBox=&quot;0 0 24 24&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M6.3 16.6V11a5.7 5.7 0 0 1 11.4 0v5.6l1.6 2.1H4.7z&quot;/&gt;&lt;path d=&quot;M10 20.6a2.1 2.1 0 0 0 4 0&quot;/&gt;&lt;/svg&gt; เพื่อให้โทรศัพท์แจ้งเตือนล่วงหน้าเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณถึงระดับสีส้ม (เกิน 37.5 µg/m³) และแจ้งอีกครั้งเมื่อถึงเวลานั้น บน iPhone ต้องเพิ่มเว็บไปยังหน้าจอโฮมแล้วเปิดจากไอคอนก่อน (iOS 16.4 ขึ้นไป)">In the “My location” box, press <svg class="sh-ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.3 16.6V11a5.7 5.7 0 0 1 11.4 0v5.6l1.6 2.1H4.7z"/><path d="M10 20.6a2.1 2.1 0 0 0 4 0"/></svg> to have your phone alert you ahead of time when the forecast for the next 6 hours where you are reaches orange (above 37.5 µg/m³), and again when it gets there. On an iPhone, first add the site to the Home Screen and open it from the icon (iOS 16.4 or newer).</li>
+        <li data-th="ในกล่อง &quot;ตำแหน่งของฉัน&quot; กด &lt;span class=&quot;sh-was&quot; aria-hidden=&quot;true&quot;&gt;🔔&lt;/span&gt;&lt;svg class=&quot;sh-ln&quot; viewBox=&quot;0 0 24 24&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M6.3 16.6V11a5.7 5.7 0 0 1 11.4 0v5.6l1.6 2.1H4.7z&quot;/&gt;&lt;path d=&quot;M10 20.6a2.1 2.1 0 0 0 4 0&quot;/&gt;&lt;/svg&gt; เพื่อให้โทรศัพท์แจ้งเตือนล่วงหน้าเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณถึงระดับสีส้ม (เกิน 37.5 µg/m³) และแจ้งอีกครั้งเมื่อถึงเวลานั้น บน iPhone ต้องเพิ่มเว็บไปยังหน้าจอโฮมแล้วเปิดจากไอคอนก่อน (iOS 16.4 ขึ้นไป)">In the “My location” box, press <span class="sh-was" aria-hidden="true">🔔</span><svg class="sh-ln" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.3 16.6V11a5.7 5.7 0 0 1 11.4 0v5.6l1.6 2.1H4.7z"/><path d="M10 20.6a2.1 2.1 0 0 0 4 0"/></svg> to have your phone alert you ahead of time when the forecast for the next 6 hours where you are reaches orange (above 37.5 µg/m³), and again when it gets there. On an iPhone, first add the site to the Home Screen and open it from the icon (iOS 16.4 or newer).</li>
         <li data-th="เลื่อนแถบเวลาใต้แผนที่ หรือกด ▶ เพื่อดูการพยากรณ์ชั่วโมงถัดไป">Move the time bar under the map, or press ▶, to see the coming hours.</li>
         <li data-th="เลือก &quot;แสดงเป็น&quot; AQI ไทย หรือ AQI สหรัฐฯ ได้ในกล่องชั้นข้อมูล">Choose Thai or US AQI under “Show as” in the layers box.</li>
         <li data-th="เลือกพื้นที่ (ประเทศ ภาค หรือจังหวัด) ได้จากเมนูเหนือแท็บ และคลิกบนแผนที่เพื่อเพิ่มจุดของคุณ เช่น บ้าน โรงเรียน">Pick the area (country, region or province) in the menus above the tabs, and click the map to add your own places, such as home or a school.</li>
@@ -1654,13 +1671,13 @@ let LANG=store.get('hsw.lang')||'th';   // Thai by default; a choice made with t
 const T=(en,th)=>LANG==='th'?th:en;
 const LOC=()=>LANG==='th'?'th-TH':undefined;
 const hm=t=>new Date(t).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'});
-// Soft Clay 3D icons (owner, 19 Dec 2026): white line icons (24-unit grid) on a raised gradient chip, one colour per meaning
+// Liquid Glass Frosted icons (owner, 19 Dec 2026): line icons (24-unit grid) in the colour of their meaning on a small glass plate
 // (ember: home, temperature, PM2.5, places; sky: map, humidity, tour; blue: rain; teal: wind, ventilation, guide; red: heat, smoke,
 // alerts; amber: warnings; indigo: ask, satellite, feedback; green: stations; slate: more, visibility). The static markup carries
-// copies of these paths; the styles are .sh-clay / .sh-cl-sm|md|lg / .sh-<tone> in both pages. Decorative: aria-hidden.
+// copies of these paths; the styles are .sh-gl / .sh-gl-sm|md|lg / .sh-<tone> in both pages. Decorative: aria-hidden.
 const SHIC={"house":"<path d=\"M3.5 11 12 4l8.5 7\"/><path d=\"M5.5 9.5V20h13V9.5\"/><path d=\"M10 20v-5.5h4V20\"/>","map":"<path d=\"M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Z\"/><path d=\"M9 4v13.5M15 6.5V20\"/>","warn":"<path d=\"M12 3.5 2.8 19.5h18.4L12 3.5Z\"/><path d=\"M12 10v4.2M12 16.8v.2\"/>","chat":"<path d=\"M4.5 5.5h15v10h-8l-4.5 3.5v-3.5h-2.5z\"/><path d=\"M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01\"/>","grid":"<rect x=\"4.5\" y=\"4.5\" width=\"6\" height=\"6\" rx=\"1.6\"/><rect x=\"13.5\" y=\"4.5\" width=\"6\" height=\"6\" rx=\"1.6\"/><rect x=\"4.5\" y=\"13.5\" width=\"6\" height=\"6\" rx=\"1.6\"/><rect x=\"13.5\" y=\"13.5\" width=\"6\" height=\"6\" rx=\"1.6\"/>","therm":"<path d=\"M10 4.8a2 2 0 0 1 4 0v8.9a4 4 0 1 1-4 0z\"/><path d=\"M12 9.5v7\"/>","rain":"<path d=\"M7.5 13.5h9.8a3.3 3.3 0 0 0 .2-6.6 5 5 0 0 0-9.6-.9 3.8 3.8 0 0 0-.4 7.5z\"/><path d=\"m8.6 16.8-1 2.7M12.6 16.8l-1 2.7M16.6 16.8l-1 2.7\"/>","drop":"<path d=\"M12 3.6s-5.8 6.4-5.8 10.6a5.8 5.8 0 0 0 11.6 0C17.8 10 12 3.6 12 3.6z\"/><path d=\"M9.4 14.6a2.7 2.7 0 0 0 2.4 2.6\"/>","wind":"<path d=\"M3.5 9h10a2.6 2.6 0 1 0-2.6-2.6\"/><path d=\"M3.5 13h14.2a2.9 2.9 0 1 1-2.9 2.9\"/><path d=\"M3.5 17h6.5\"/>","heat":"<circle cx=\"12\" cy=\"12\" r=\"3.8\"/><path d=\"M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1M5.5 5.5 7 7M17 17l1.5 1.5M5.5 18.5 7 17M17 7l1.5-1.5\"/>","eye":"<path d=\"M2.6 12S6 5.8 12 5.8 21.4 12 21.4 12 18 18.2 12 18.2 2.6 12 2.6 12z\"/><circle cx=\"12\" cy=\"12\" r=\"2.7\"/>","phone":"<rect x=\"6.5\" y=\"2.8\" width=\"11\" height=\"18.4\" rx=\"2.2\"/><path d=\"M10.8 17.8h2.4\"/>","pin":"<path d=\"M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.4\"/>","bell":"<path d=\"M6.3 16.6V11a5.7 5.7 0 0 1 11.4 0v5.6l1.6 2.1H4.7z\"/><path d=\"M10 20.6a2.1 2.1 0 0 0 4 0\"/>","belloff":"<path d=\"M6.3 16.6V11a5.7 5.7 0 0 1 11.4 0v5.6l1.6 2.1H4.7z\"/><path d=\"M10 20.6a2.1 2.1 0 0 0 4 0\"/><path d=\"M3.8 3.8l16.4 16.4\"/>","mega":"<path d=\"M4 10v4.2h3.2l7.3 4.5V5.3L7.2 10z\"/><path d=\"M17.6 9.2a3.8 3.8 0 0 1 0 5.6\"/><path d=\"m7.2 14.2 1.3 5.3h2.4l-1-4.3\"/>","quest":"<circle cx=\"12\" cy=\"12\" r=\"8.8\"/><path d=\"M9.5 9.6a2.6 2.6 0 1 1 3.5 2.4c-.6.3-1 .8-1 1.5v.6\"/><path d=\"M12 16.9v.1\"/>","book":"<path d=\"M12 6.6C10 5.1 7 4.6 3.6 5v13.2c3.4-.4 6.4.1 8.4 1.6 2-1.5 5-2 8.4-1.6V5C17 4.6 14 5.1 12 6.6z\"/><path d=\"M12 6.6v13.2\"/>","lock":"<rect x=\"5.6\" y=\"10.4\" width=\"12.8\" height=\"10\" rx=\"2\"/><path d=\"M8.5 10.4V7.8a3.5 3.5 0 0 1 7 0v2.6\"/><path d=\"M12 14.4v2.2\"/>","tap":"<path d=\"M9.2 12.4V5.6a1.6 1.6 0 0 1 3.2 0v5.6\"/><path d=\"M12.4 10.4a1.6 1.6 0 0 1 3.2 0v1.2\"/><path d=\"M15.6 11.2a1.6 1.6 0 0 1 3.2 0v3.4a6.2 6.2 0 0 1-6.2 6.2h-.7a5 5 0 0 1-4-2l-2.7-3.6a1.5 1.5 0 0 1 2.3-1.9l1.5 1.7\"/>","sat":"<path d=\"m8.6 12 3.4-3.4 3.4 3.4-3.4 3.4z\"/><path d=\"m3.2 6.6 2.6-2.6 3.4 3.4-2.6 2.6z\"/><path d=\"m14.8 16.6 2.6-2.6 3.4 3.4-2.6 2.6z\"/><path d=\"M8.2 8.8 10.3 10.3M13.7 13.7l2.1 1.5\"/><path d=\"M5 15.4a4 4 0 0 0 3.6 3.6\"/>","station":"<circle cx=\"12\" cy=\"8.6\" r=\"1.7\"/><path d=\"M8.3 4.9a5.2 5.2 0 0 0 0 7.4M15.7 4.9a5.2 5.2 0 0 1 0 7.4\"/><path d=\"M12 10.3v10.2M8.3 20.5h7.4\"/>","flame":"<path d=\"M12 21c3.6 0 6-2.4 6-5.8 0-3.5-2.6-5.6-3.6-8.6-.5 1.9-1.4 3-2.4 3.6.2-2.7-1-5.3-3.2-6.6.2 3.3-2.8 5.4-2.8 9.5 0 3.5 2.4 7.9 6 7.9z\"/>","smoke":"<path d=\"M3.5 8.2c2.1-1.6 4.2 1.6 6.3 0s4.2 1.6 6.3 0c1.6-1.2 3-.8 4.4 0\"/><path d=\"M3.5 12.6c2.1-1.6 4.2 1.6 6.3 0s4.2 1.6 6.3 0c1.6-1.2 3-.8 4.4 0\"/><path d=\"M3.5 17c2.1-1.6 4.2 1.6 6.3 0s4.2 1.6 6.3 0c1.6-1.2 3-.8 4.4 0\"/>","dust":"<circle cx=\"7.4\" cy=\"7.6\" r=\"2.1\"/><circle cx=\"15.8\" cy=\"6.4\" r=\"1.5\"/><circle cx=\"12\" cy=\"12.6\" r=\"2.6\"/><circle cx=\"18\" cy=\"14.6\" r=\"1.7\"/><circle cx=\"6.8\" cy=\"17.2\" r=\"1.6\"/><circle cx=\"13.4\" cy=\"19\" r=\"1.1\"/>","radar":"<circle cx=\"12\" cy=\"12\" r=\"8.6\"/><circle cx=\"12\" cy=\"12\" r=\"4.3\"/><path d=\"m12 12 6.1-6.1\"/>","vent":"<path d=\"M3.8 19.5h16.4\"/><path d=\"M8 16V5.6M5.4 8.2 8 5.6l2.6 2.6\"/><path d=\"M16 16V9.4M13.4 12 16 9.4l2.6 2.6\"/>","layers":"<path d=\"m12 3.6 8.8 4.8-8.8 4.8-8.8-4.8z\"/><path d=\"m3.2 12.8 8.8 4.8 8.8-4.8\"/>","chart":"<path d=\"M4 20h16\"/><path d=\"M7 16.5v-4M11.5 16.5V7M16 16.5v-6.5\"/>","info":"<circle cx=\"12\" cy=\"12\" r=\"8.8\"/><path d=\"M12 11v5.4M12 7.7v.2\"/>"};
-const shIc=(n,tone,sz='sm',cls='')=>`<span class="sh-clay sh-cl-${sz} sh-${tone}${cls?' '+cls:''}" aria-hidden="true"><svg viewBox="0 0 24 24">${SHIC[n]}</svg></span>`;
-const shLn=n=>`<svg class="sh-ln" viewBox="0 0 24 24" aria-hidden="true">${SHIC[n]}</svg>`;
+const shIc=(n,tone,sz='sm',cls='',was='')=>`${was?`<span class="sh-was${cls?' '+cls:''}" aria-hidden="true">${was}</span>`:''}<span class="sh-gl sh-gl-${sz} sh-${tone}${cls?' '+cls:''}" aria-hidden="true"><svg viewBox="0 0 24 24">${SHIC[n]}</svg></span>`;
+const shLn=(n,was='')=>`${was?`<span class="sh-was" aria-hidden="true">${was}</span>`:''}<svg class="sh-ln" viewBox="0 0 24 24" aria-hidden="true">${SHIC[n]}</svg>`;
 function applyStaticLang(){
   document.documentElement.lang=LANG;
   // public pages: one PM2.5 forecast (the SILAM layer is admin-only, dev.html), so its label drops the model name
@@ -3391,7 +3408,7 @@ function hereHTML(lat,lon,acc){
       <tr><th>${T('Hotspots','จุดความร้อน')}</th><td class="num">${nHot} ${T('within 20 km','ในรัศมี 20 กม.')}${dHot<1e9?`, ${T('nearest','ใกล้สุด')} ${dHot.toFixed(1)} ${T('km','กม.')}`:''}</td></tr>
     </tbody></table>
     ${hereTrend(lat,lon)}
-    <div class="act"><button class="btn" type="button" id="hereAdd">${T('Add as my point','เพิ่มเป็นจุดของฉัน')}</button>${acc!=null?` <button class="btn" type="button" id="herePush" aria-pressed="${pushOn()}">${shIc(pushOn()?'bell':'belloff',pushOn()?'red':'slate')} ${pushOn()?T('Alerts on · turn off','เปิดแจ้งเตือนอยู่ · ปิด'):T('Alert me when PM₂.₅ here gets high','แจ้งเตือนเมื่อฝุ่นที่นี่เริ่มสูง')}</button>`:''}</div>
+    <div class="act"><button class="btn" type="button" id="hereAdd">${T('Add as my point','เพิ่มเป็นจุดของฉัน')}</button>${acc!=null?` <button class="btn" type="button" id="herePush" aria-pressed="${pushOn()}">${shIc(pushOn()?'bell':'belloff',pushOn()?'red':'slate','sm','','🔔')} ${pushOn()?T('Alerts on · turn off','เปิดแจ้งเตือนอยู่ · ปิด'):T('Alert me when PM₂.₅ here gets high','แจ้งเตือนเมื่อฝุ่นที่นี่เริ่มสูง')}</button>`:''}</div>
     <div class="note" style="font-size:.68rem">${pushOn()?T('Alerts on: a notification ahead of time when the forecast for the next 6 hours at your location goes above 37.5 µg/m³ (orange, starting to affect health), and another when it gets there; again only after it has dropped below. For this, a cell of about 5 km around your location is kept on the server (not the exact position), updated each time you open the page; turning alerts off deletes it. Your saved places (My places, up to 10) get the same alerts, each named, so their cells and names are kept too.','เปิดแจ้งเตือนอยู่: จะแจ้งล่วงหน้าเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณเกิน 37.5 µg/m³ (สีส้ม เริ่มมีผลกระทบต่อสุขภาพ) และแจ้งอีกครั้งเมื่อถึงเวลานั้นจริง จะแจ้งรอบใหม่หลังค่าลดลงต่ำกว่าเกณฑ์ก่อน เพื่อการนี้ระบบเก็บช่องพื้นที่ราว 5 กม. รอบตำแหน่งของคุณไว้บนเซิร์ฟเวอร์ (ไม่ใช่พิกัดจริง) และอัปเดตทุกครั้งที่เปิดเว็บ ลบทิ้งเมื่อปิดการแจ้งเตือน จุดของฉันที่บันทึกไว้ (สูงสุด 10 จุด) ก็ได้รับการแจ้งเตือนแบบเดียวกันพร้อมชื่อจุด จึงเก็บช่องพื้นที่และชื่อของจุดเหล่านั้นไว้ด้วย'):T('Your location stays on this device.','ตำแหน่งของคุณเก็บอยู่ในเครื่องนี้เท่านั้น')}</div></div>`;
 }
 // the readout is a box fixed on the map (#hereBox, class mappop; since 28 Nov 2026, before that in the side panel), not a Leaflet
@@ -5050,7 +5067,7 @@ function goPlace(lat,lon,b,name,feat){ if(window.PHONEUI?.active()) PHONEUI.set(
 function renderMyPts(){ const box=$('myPtsList'); if(!box) return;
   box.innerHTML=S.myPts.length?S.myPts.map((q,i)=>`<div class="plrow"><button type="button" class="pn" data-go="${i}"><b>★ ${esc(townName(q))}</b><span>${q.lat.toFixed(3)}, ${q.lon.toFixed(3)}</span></button><button type="button" class="btn" data-ren="${i}" aria-label="${esc(T('Rename','แก้ชื่อ')+' '+townName(q))}">${T('Rename','แก้ชื่อ')}</button><button type="button" class="btn" data-del="${i}" aria-label="${esc(T('Remove','ลบ')+' '+townName(q))}">${T('Remove','ลบ')}</button></div>`).join('')
     :`<p class="note">${T('No saved places yet.','ยังไม่มีจุดที่บันทึกไว้')}</p>`;
-  if(pushIsOn()&&S.myPts.length) box.insertAdjacentHTML('beforeend',`<p class="note">${shIc('bell','red')} ${T(`PM2.5 alerts are on for these places too (up to ${PUSH.places}).`,`เปิดแจ้งเตือนฝุ่นสำหรับจุดเหล่านี้ด้วย (สูงสุด ${PUSH.places} จุด)`)}</p>`);
+  if(pushIsOn()&&S.myPts.length) box.insertAdjacentHTML('beforeend',`<p class="note">${shIc('bell','red','sm','','🔔')} ${T(`PM2.5 alerts are on for these places too (up to ${PUSH.places}).`,`เปิดแจ้งเตือนฝุ่นสำหรับจุดเหล่านี้ด้วย (สูงสุด ${PUSH.places} จุด)`)}</p>`);
   box.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{ const q=S.myPts[+el.dataset.go]; if(q) goPlace(q.lat,q.lon,null,townName(q)); });
   box.querySelectorAll('[data-del]').forEach(el=>el.onclick=()=>{ S.myPts.splice(+el.dataset.del,1); myPtsSave(); });
   // rename in place: the row becomes a text box with Save (Enter) and Cancel (Esc)
@@ -5954,7 +5971,7 @@ const A2HS=(()=>{
     if(TOUR.active()){ setTimeout(bar,20e3); return; }
     store.set('hsw.a2hsBar','shown');
     const d=document.createElement('div'); d.id='a2hsBar'; d.setAttribute('role','dialog'); d.setAttribute('aria-label',title());
-    d.innerHTML=`${shIc('phone','ember','md','a2hs-ic')}<span class="a2hs-tx">${T('Add SEA-HAF to your home screen: open it like an app and get PM2.5 alerts.','เพิ่ม SEA-HAF ไว้บนหน้าจอโทรศัพท์ เปิดได้ทันทีเหมือนแอปและรับแจ้งเตือนฝุ่นได้')}</span>
+    d.innerHTML=`${shIc('phone','ember','md','a2hs-ic','📱')}<span class="a2hs-tx">${T('Add SEA-HAF to your home screen: open it like an app and get PM2.5 alerts.','เพิ่ม SEA-HAF ไว้บนหน้าจอโทรศัพท์ เปิดได้ทันทีเหมือนแอปและรับแจ้งเตือนฝุ่นได้')}</span>
 <button type="button" class="btn primary" data-a="how">${android&&deferred?T('Install','ติดตั้ง'):T('How','วิธีเพิ่ม')}</button><button type="button" class="btn" data-a="no">${T('Not now','ไม่ใช่ตอนนี้')}</button>`;
     document.body.appendChild(d);
     { const tb=document.getElementById('tabbar'), r=tb&&tb.getBoundingClientRect(); if(r&&r.height>0&&r.top<innerHeight) d.style.bottom=Math.round(innerHeight-r.top+8)+'px'; }   // above the redesign's tab bar
@@ -5965,7 +5982,7 @@ const A2HS=(()=>{
   store.set('hsw.visits',String(visits)); store.set('hsw.lastVisit',String(now));
   const css=`#a2hsBar{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:3000;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
   background:var(--panel,#fff);color:var(--fg,#1d2530);border:1px solid var(--line,#dde2e8);border-radius:16px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:14px;line-height:1.45;max-width:560px;margin:0 auto}
-#a2hsBar .a2hs-tx{flex:1 1 200px;min-width:0}#a2hsBar .btn{flex:none}
+#a2hsBar .a2hs-ic.sh-was{font-size:22px}#a2hsBar .a2hs-tx{flex:1 1 200px;min-width:0}#a2hsBar .btn{flex:none}
 .a2hs-steps{margin:8px 0 4px;padding-left:22px}.a2hs-steps li{margin:4px 0}.a2hs-ico{display:inline-block;padding:0 5px;border:1px solid currentColor;border-radius:5px;font-size:.85em;line-height:1.3}
 .a2hs-go{margin:10px 0 2px}.a2hs-go .btn{width:100%;justify-content:center;padding:10px;font-weight:700}`;
   { const st=document.createElement('style'); st.id='a2hsCss'; st.textContent=css; document.head.appendChild(st); }
@@ -6522,8 +6539,8 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     mark(); document.dispatchEvent(new CustomEvent('hsw:view',{detail:v})); }
   // Alerts: warnings | hotspots | today's summary
   function pushSt(){ const el=$('mPushSt'); if(!el) return; const on=typeof pushIsOn==='function'&&pushIsOn(), n=(S.myPts||[]).length;
-    el.innerHTML=on?shIc('bell','red')+T(`Alerts on: your location and ${n} saved place${n===1?'':'s'} (up to 10) are alerted when PM₂.₅ goes above 37.5 µg/m³.`,`เปิดแจ้งเตือนอยู่: ตำแหน่งของคุณและจุดที่บันทึกไว้ ${n} จุด (สูงสุด 10 จุด) จะได้รับแจ้งเมื่อ PM₂.₅ เกิน 37.5 µg/m³`)
-      :shIc('belloff','slate')+T(`Alerts are off. Turn them on with ${shLn('bell')} on the Home tab.`,`ยังไม่ได้เปิดแจ้งเตือน เปิดได้ที่ปุ่ม ${shLn('bell')} ในหน้าหลัก`); el.hidden=false; }
+    el.innerHTML=on?shIc('bell','red','sm','','🔔 ')+T(`Alerts on: your location and ${n} saved place${n===1?'':'s'} (up to 10) are alerted when PM₂.₅ goes above 37.5 µg/m³.`,`เปิดแจ้งเตือนอยู่: ตำแหน่งของคุณและจุดที่บันทึกไว้ ${n} จุด (สูงสุด 10 จุด) จะได้รับแจ้งเมื่อ PM₂.₅ เกิน 37.5 µg/m³`)
+      :shIc('belloff','slate','sm','','🔕 ')+T(`Alerts are off. Turn them on with ${shLn('bell','🔔')} on the Home tab.`,`ยังไม่ได้เปิดแจ้งเตือน เปิดได้ที่ปุ่ม ${shLn('bell','🔔')} ในหน้าหลัก`); el.hidden=false; }
   function setSeg(s){ H.seg=s; B.dataset.seg=s; $('mSeg').querySelectorAll('[data-seg]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.seg===s)));
     if(s==='sum'){ panes([]); openSummary(); } else { $('sumPop').hidden=true; showTab(s); panes([s]); } segCounts(); }
   $('mSeg').addEventListener('click',e=>{ const b=e.target.closest('[data-seg]'); if(b) setSeg(b.dataset.seg); });
@@ -6583,7 +6600,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     const h=H.here||(typeof hereLL!=='undefined'&&hereLL)||null; return h?{lat:h.lat,lon:h.lon,name:placeLine(h.lat,h.lon)||T('My location','ตำแหน่งของฉัน'),kind:'here'}:null; };
   const bandInk=()=>'#0b1220';   // dark text on every band colour: ≥ 4.5:1 on all five in both themes (white on the orange gave 2.8:1)
   const thDay=t=>new Date(t+7*HR).toISOString().slice(0,10);
-  function renderPlaces(){ const box=$('hPlaces'); const it=[`<button type="button" class="hp${H.sel==='here'?' on':''}" data-p="here" aria-pressed="${H.sel==='here'}">${shIc('pin','ember')}${esc(T('My location','ตำแหน่งของฉัน'))}</button>`];
+  function renderPlaces(){ const box=$('hPlaces'); const it=[`<button type="button" class="hp${H.sel==='here'?' on':''}" data-p="here" aria-pressed="${H.sel==='here'}">${shIc('pin','ember','sm','','📍 ')}${esc(T('My location','ตำแหน่งของฉัน'))}</button>`];
     S.myPts.forEach((q,i)=>it.push(`<button type="button" class="hp${H.sel===i?' on':''}" data-p="${i}" aria-pressed="${H.sel===i}">★ ${esc(townName(q))}</button>`));
     if(S.myPts.length<10) it.push(`<button type="button" class="hp add" data-p="add">＋ ${esc(T('Add','เพิ่ม'))}</button>`);
     box.innerHTML=it.join(''); }
@@ -6634,7 +6651,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     // heat index, visibility and the distance to the monitor stay at the place itself
     const qc=q&&{...q,lat:widgetCell(q.lat),lon:widgetCell(q.lon)}; if(q&&q.kind==='here') q.name=placeLine(qc.lat,qc.lon)||q.name;
     $('hLocate').hidden=!!q; $('hBell').hidden=!q;
-    $('hKind').innerHTML=q?(q.kind==='here'?shLn('pin')+esc(T('My location','ตำแหน่งของฉัน')):'★ '+esc(T('My place','จุดของฉัน')))+` · ${q.lat.toFixed(2)}°N ${q.lon.toFixed(2)}°E`:'';
+    $('hKind').innerHTML=q?(q.kind==='here'?shLn('pin','📍 ')+esc(T('My location','ตำแหน่งของฉัน')):'★ '+esc(T('My place','จุดของฉัน')))+` · ${q.lat.toFixed(2)}°N ${q.lon.toFixed(2)}°E`:'';
     $('hPlaceName').textContent=q?q.name:T('PM2.5 where you are','ฝุ่นตรงที่คุณอยู่');
     const on_=pushOn(); $('hBellTxt').textContent=on_?T('Alerts on','เปิดแจ้งเตือนอยู่'):T('Alerts','แจ้งเตือน'); $('hBell').classList.toggle('on',on_); $('hBell').setAttribute('aria-pressed',String(on_));
     // the number shown (owner, 12 Dec 2026, Thai bands with the US practice): the NowCast of this place's hourly map values of the last
@@ -6650,7 +6667,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
     // the warning of the place's district, as the map and the Warnings tab say it (owner, 13 Dec 2026: Home showed an orange number
     // and no word of the warning); read at the widget cell's centre like the number. Tap = the Warnings tab.
     if($('hWarn')){ const hw=$('hWarn'); let e=null; if(q&&P.data?.grid&&v!=null){ needAdm2(); const WA=warnedAreas(), d=WA.ready?admAt(2,qc.lat,qc.lon):null; e=d?WA.dist.get(d.c)||null:null; }
-      hw.hidden=!e; if(e){ hw.innerHTML=`<b>${shIc('warn','amber')}${T('Air quality warning','คำเตือนคุณภาพอากาศ')} · ${esc(admName(e.p,2))}</b><br>${esc(warnWhen(e.span,e.meas)||T(WLV[e.lv].en,WLV[e.lv].th))}${e.lv==='part'?' · '+T('at some places in the district','เฉพาะบางจุดในอำเภอ'):''}`; hw.onclick=()=>setView('warn'); } }
+      hw.hidden=!e; if(e){ hw.innerHTML=`<b>${shIc('warn','amber','sm','','⚠ ')}${T('Air quality warning','คำเตือนคุณภาพอากาศ')} · ${esc(admName(e.p,2))}</b><br>${esc(warnWhen(e.span,e.meas)||T(WLV[e.lv].en,WLV[e.lv].th))}${e.lv==='part'?' · '+T('at some places in the district','เฉพาะบางจุดในอำเภอ'):''}`; hw.onclick=()=>setView('warn'); } }
     // what state the data is in: failed (with a retry), the time of the run shown, and a clear note when it is more than 3 h old
     if($('hRetry')){ $('hRetry').hidden=!(LOADFAIL&&!P.data); hero.classList.toggle('h-fail',LOADFAIL&&!P.data); }
     if($('hTime')){ const tm=$('hTime'), age=P.data?(Date.now()-P.data.generated)/HR:null; tm.hidden=age==null&&!QK; tm.classList.toggle('stale',age>3);

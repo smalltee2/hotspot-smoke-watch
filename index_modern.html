@@ -2297,6 +2297,10 @@ header.hdr-tighter .brand h1{display:none}
 .h-warn .sh-gl{margin:-3px 6px -2px 0}
 .h-kind .sh-ln{margin-right:3px}
 header .status .h-bell>.sh-gl{width:24px;height:24px}
+/* the header bell is a plain bell, no glass plate (owner, 20 Dec 2026): the round button is its frame; colour from the button */
+header .status .h-bell>.sh-gl{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+header .status .h-bell>.sh-gl::before,header .status .h-bell>.sh-gl::after{display:none!important}
+header .status .h-bell>.sh-gl svg{width:20px;height:20px;stroke:currentColor}
 @media (max-width:860px){.layerpick label:not([hidden]):has(>.sh-gl){display:flex;align-items:center}}
 .layerpick label>.sh-gl{margin:-3px 6px -3px 2px}
 @media (max-width:860px){.showpick .sp-sym{width:22px}}

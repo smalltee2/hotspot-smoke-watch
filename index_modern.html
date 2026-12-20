@@ -1942,7 +1942,8 @@ header.hdr-tighter .brand h1{display:none}
   .h-bell.on{background:color-mix(in srgb,#059669 14%,var(--panel));border-color:#059669}
   .h-bell[hidden]{display:none}
   /* the alert switch sits in the header (owner, 11 Dec 2026), on Home only: a round button like its neighbours; grey bell = off,
-     coloured bell with a green ring = on; the state text (hBellTxt) is kept for screen readers */
+     bell with a green ring = on (wide layout: the emoji in its own colours; phones: a plain line bell in the button's text colour,
+     20 Dec 2026); the state text (hBellTxt) is kept for screen readers */
   body.papp[data-view=home] header .status .h-bell:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;padding:0;border-radius:50%;font-size:1rem}
   header .status .h-bell:not(.on)>span[aria-hidden]{filter:grayscale(1);opacity:.75}
   header .status .h-bell.on{box-shadow:0 0 0 2px #059669}

@@ -740,7 +740,7 @@ async function main() {
     // newest hours (PARDIG runs ~4-5 h behind) and as the fallback; the daily check below can hand the page back to GSMaP
     // (its cache rides inside gsmap-cache.json: a new file in the workflow's cache list would change the cache key and lose the state)
     let pcache = gcache.pardig || null;
-    try { pcache = await updatePardig(pcache, now, { log, deadline: Date.now() + 3 * 60e3 }); /* at most 3 min: the block may start at minute 16 of 25 */ gcache.pardig = pcache; await writeJSON(path.join(DATA, 'gsmap-cache.json'), gcache); }
+    try { pcache = await updatePardig(pcache, now, { log, deadline: Date.now() + 3 * 60e3 }); /* at most 3 min: the block may start late in the job (minute 16 of the 25 it had then; the job limit is 35 min since 19 Dec 2026) */ gcache.pardig = pcache; await writeJSON(path.join(DATA, 'gsmap-cache.json'), gcache); }
     catch (e) { log(`PARDIG failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=PARDIG rain::${e.message}`); }
     // once a day, after yesterday's rainobs file is written (from 06:00 Thai), so the newest day is in the check; from noon regardless
     const ydayRO = thaiDate(now - 24 * HOUR), thHourRO = new Date(now + 7 * HOUR).getUTCHours();

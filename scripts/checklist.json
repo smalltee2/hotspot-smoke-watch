@@ -81,6 +81,16 @@
    "stepId": "cams"
   },
   {
+   "id": "oaqlate",
+   "what": "OpenAQ late hours (owner, 21 Dec 2026): a station whose newest OpenAQ reading skipped the hour before it is asked for that hour's measurement (/sensors/{id}/measurements, about 2 stations in an ordinary run and about 255 after an hour OpenAQ brought in late, at most CFG.budget.lateMin minutes); a reply is used only when it also holds the station's newest reading; the value passes the spike rule, joins state.obsHist at its own hour, updates the Kalman filters before the newest reading and is logged in obs-*.csv with its own time; the SILAM / GEOS-FP runs take the CAMS run's values (state.oaqLate)",
+   "code": [
+    "scripts/oaqlate.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^OpenAQ late hours: (no station|\\d+ stations) skipped an hour",
+   "stepId": "cams"
+  },
+  {
    "id": "wxqc",
    "what": "weather sensor check: Air4Thai temperature, humidity and wind judged daily against ECMWF; a faulty variable is left out until it is normal again",
    "code": [

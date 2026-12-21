@@ -63,7 +63,7 @@ const CFG = {
   met: { refreshH: 12,   // ECMWF HRES full runs are 00/12 UTC; 12 h keeps Open-Meteo use under the free daily limit
           grids: [ { name: 'north', bbox: [96.5, 14.5, 102.5, 21.5], step: 0.25 }, { name: 'domain', bbox: [92, 5, 110, 25], step: 1.0 } ] },
   stationRefreshH: 24,
-  // time budget (min from the start of the run; the job is killed at 25): optional blocks (radar frames, GSMaP/gauges, t2/weather ML)
+  // time budget (min from the start of the run; the job is killed at 35, at 25 until 19 Dec 2026): optional blocks (radar frames, GSMaP/gauges, t2/weather ML)
   // are skipped once passed, so the essential forecast and the state are still written; the per-station OpenAQ fallback stops at fallbackMin
   budget: { optionalMin: 16, fallbackMin: 6 },
   maxStations: 700,              // reference monitors first, then low-cost sensors (the MSEA low-cost networks, e.g. AirGradient in Laos, need room)

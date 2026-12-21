@@ -6,7 +6,7 @@ on:
   workflow_dispatch: {}    # "Run workflow" button for manual runs
   push:
     branches: [main]
-    paths: ['scripts/**', 'index.html', 'index_modern.html', 'map3d.mjs', 'chat/**', 'assets/**', '.github/workflows/update.yml']   # rerun and redeploy when code or page changes
+    paths: ['scripts/**', 'index.html', 'index_modern.html', 'map3d.mjs', 'glass/**', 'guide.html', 'guide/**', 'perf.html', 'widget.html', 'sw.js', 'cloudflare/pages/**', 'chat/**', 'assets/**', '.github/workflows/update.yml']   # rerun and redeploy when code or a published page changes (every file the Build site and deploy steps publish)
 
 # The site is deployed from this workflow to Cloudflare Pages (https://sea-haf.pages.dev) only; the GitHub Pages backup was
 # switched off on 3 Dec 2026 (owner). Large, constantly changing files (latest/met/state JSON) go only to the site and the Actions cache.

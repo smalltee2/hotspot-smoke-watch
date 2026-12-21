@@ -38,6 +38,7 @@ import { scoreAifs } from './aifs_score.mjs';
 import { assimilateFires, assimSummary } from './assim.mjs';
 import { LOWCOST, scaleLowcost, updateDaily, lowcostQC } from './lowcost.mjs';
 import { EXTRA, fetchExtra, updateExtra, extra24 } from './extrasensors.mjs';
+import { lateWanted, fetchLate, lateLine } from './oaqlate.mjs';
 import { EXCL, EXCL_HEADER, refreshMeta, sensorHours, pickHour, exclRows, parseExcl, summarize, fmtSummary } from './exclsensors.mjs';
 import { loadDataset, dailyLearn, mlCorrection, mlActive, FEAT_COLS, storeDay, loadSeasonRows, MLCFG, setHindcastModel } from './ml.mjs';
 import { updateIqair, forPage as iqairForPage } from './iqair.mjs';
@@ -64,8 +65,10 @@ const CFG = {
           grids: [ { name: 'north', bbox: [96.5, 14.5, 102.5, 21.5], step: 0.25 }, { name: 'domain', bbox: [92, 5, 110, 25], step: 1.0 } ] },
   stationRefreshH: 24,
   // time budget (min from the start of the run; the job is killed at 35, at 25 until 19 Dec 2026): optional blocks (radar frames, GSMaP/gauges, t2/weather ML)
-  // are skipped once passed, so the essential forecast and the state are still written; the per-station OpenAQ fallback stops at fallbackMin
-  budget: { optionalMin: 16, fallbackMin: 6 },
+  // are skipped once passed, so the essential forecast and the state are still written; the per-station OpenAQ fallback stops at fallbackMin.
+  // lateMin: the most the recovery of an hour OpenAQ brought in late may take (scripts/oaqlate.mjs: about 255 requests at 1.05 s
+  // after a late hour, 2 in an ordinary run); with a slow met refresh (12 min on 21 Dec 2026 05Z, that run about 22 min) still under 35
+  budget: { optionalMin: 16, fallbackMin: 6, lateMin: 5 },
   maxStations: 700,              // reference monitors first, then low-cost sensors (the MSEA low-cost networks, e.g. AirGradient in Laos, need room)
   obsMaxAgeH: 3,                 // ignore station values older than this
   firmsSources: ['VIIRS_NOAA20_NRT', 'VIIRS_NOAA21_NRT'],   // S-NPP removed 1 Dec 2026: NASA ended its FIRMS products on 2 Nov 2026 (0 detections since)
@@ -534,11 +537,27 @@ async function main() {
   if (C.times[C.times.length - 1] < Math.floor(now / HOUR) * HOUR + 24 * HOUR) throw new Error(`${MNAME} forecast too old (ends ${new Date(C.times[C.times.length - 1]).toISOString()})`);
 
   // 3a. observations (no correction yet: the fire assimilation runs first, and the corrections are then fitted to what it leaves)
-  const obs = await oaqLatest(stations.filter(s => !s.hourly && !s.feed24));
+  const tOaq = Date.now(), obs = await oaqLatest(stations.filter(s => !s.hourly && !s.feed24));
   // how fresh the OpenAQ readings are at this minute (2 Dec 2026: deciding whether a second run each hour would show newer readings):
   // readings stamped in this hour, in the hour before, older
   { const h0 = Math.floor(now / HOUR) * HOUR, c = [0, 0, 0]; for (const o of obs.values()) { if (!o || !isFinite(o.t)) continue; c[o.t >= h0 ? 0 : o.t >= h0 - HOUR ? 1 : 2]++; }
     log(`OpenAQ freshness at minute ${new Date(now).getUTCMinutes()}: ${c[0]} readings stamped ${new Date(h0).toISOString().slice(11, 16)}Z or later, ${c[1]} in the hour before, ${c[2]} older`); }
+  // An hour OpenAQ brought in late (scripts/oaqlate.mjs, owner 21 Dec 2026): a station whose newest reading skipped the hour before
+  // it is asked for that hour's measurement. lateIn: id -> [{t, v}], taken below through the same checks as a newest reading, before
+  // it. The CAMS run asks (not when the per-station fallback above already took its minutes) and keeps the values of this hour in
+  // state.oaqLate; the SILAM / GEOS-FP runs take them from there (the same measurements, the source asked once).
+  const lateIn = new Map();
+  try { const h0 = Math.floor(now / HOUR) * HOUR;
+    if (SIL) { const L = state.oaqLate; if (L?.at === h0) for (const [id, a] of Object.entries(L.vals || {})) lateIn.set(isNaN(+id) ? id : +id, a.map(([t, v]) => ({ t, v })));
+      log(`OpenAQ late hours: ${[...lateIn.values()].reduce((n, a) => n + a.length, 0)} values of the CAMS run taken`); }
+    else { if (state.oaqLate?.at !== h0) state.oaqLate = { at: h0, asked: {}, vals: {} };
+      const L = state.oaqLate, want = Date.now() - tOaq > 2 * 60e3 ? [] : lateWanted(stations.filter(s => !s.hourly && !s.feed24 && !isAvg24(s)), obs, state.obsHist, state.obsPending, now, CFG.obsMaxAgeH, L.asked);
+      const res = want.length ? await fetchLate(want, { get, sleep, oaq: OAQ, headers: oaqHeaders(), budgetMs: CFG.budget.lateMin * 60e3, log }) : { vals: new Map(), asked: [], n: {}, stopped: '' };
+      for (const w of want) if (res.asked.includes(w.s.id)) L.asked[w.s.id] = Math.round(w.o.t / HOUR) * HOUR;
+      for (const [id, a] of res.vals) L.vals[id] = a.map(({ t, v }) => [t, v]);
+      for (const [id, a] of Object.entries(L.vals)) lateIn.set(isNaN(+id) ? id : +id, a.map(([t, v]) => ({ t, v })));   // an earlier run of this hour may have asked already
+      log(lateLine(want, res)); }
+  } catch (e) { log(`OpenAQ late hours: failed (${e.message})`); }
   // Air4Thai direct: the last ~2 days of hourly values in one or a few requests; also kept as a daily archive (one file per Thai day)
   const a4tSt = stations.filter(s => s.hourly), a4tH = new Map(), spikeDrops = [], held = new Map();   // spikeDrops: {id, t} of every value the spike check dropped this run; held: id -> {t, v}, a station's newest reading when the check dropped it (shown on the page as unconfirmed, not used for any correction)
   const qcRows = [], hr = t => new Date(t).toISOString().slice(0, 13) + 'Z';   // qcRows: this run's new decisions of the neighbour spike and stuck-at-zero checks, for the log qc-YYYYMMDD.csv
@@ -627,17 +646,27 @@ async function main() {
   // IQAir real-time AQI at Thai and neighbouring cities (page layer "compared with IQAir"): CAMS run only, 9 cities each hour in
   // groups of 5 a minute apart (free plan), so it runs beside the next steps and is awaited before the outputs
   const iqairP = !SIL && process.env.IQAIR_API_KEY ? updateIqair(state, now, process.env.IQAIR_API_KEY, log).catch(() => 0) : Promise.resolve(0);
-  const spikeLatest = [], pendLog = [];
+  const spikeLatest = [], pendLog = [], lateOK = new Map();
+  // one reading of a station that gives only its latest value, against the spike rule; false = not used (held or dropped).
+  // newest: the reading /latest gave (shown on the page as unconfirmed when not used); a recovered earlier hour is not shown.
+  const vet = (s, o, newest) => { const hk = Math.round(o.t / HOUR) * HOUR, P = (state.obsPending ||= {}), r = latestCheck(state.obsHist[s.id], P[s.id] || null, hk, o.v);
+    // a high value with nothing before it waits for the next hour (obsqc.mjs latestCheck, 30 Nov 2026); a confirmed one joins the history
+    if (r.confirmed) { const Hc = (state.obsHist[s.id] ||= []); if (!Hc.some(([t]) => t === r.confirmed.t)) { Hc.push([r.confirmed.t, r1(r.confirmed.v)]); Hc.sort((a, b) => a[0] - b[0]); } pendLog.push(`${s.id} ${new Date(r.confirmed.t).toISOString().slice(0, 13)}Z ${r.confirmed.v} confirmed`); delete P[s.id]; }
+    if (r.rejected) { pendLog.push(`${s.id} ${new Date(r.rejected.t).toISOString().slice(0, 13)}Z ${r.rejected.v} dropped`); delete P[s.id]; }
+    if (r.action === 'hold') { if (!P[s.id]) { P[s.id] = { t: hk, v: o.v }; pendLog.push(`${s.id} ${new Date(hk).toISOString().slice(0, 13)}Z ${o.v} held`); } if (newest) held.set(s.id, { t: o.t, v: o.v }); return false; }
+    if (r.action === 'drop') { spikeDrops.push({ id: s.id, t: o.t }); if (newest) held.set(s.id, { t: o.t, v: o.v }); spikeLatest.push(`${s.id} ${new Date(o.t).toISOString().slice(0, 13)}Z ${o.v}`); return false; }
+    return true; };
   stations.forEach(s => {
     const o = obs.get(s.id); if (!o || now - o.t > CFG.obsMaxAgeH * HOUR || o.v < 0 || o.v > 1500) return;
     // stations that give only their latest value (OpenAQ, the BMA feed): the same spike rule against their last hours (27 Nov 2026;
     // on the Oct–Nov 2026 logs, 134,452 OpenAQ station-hours, it drops the 5 values above 300 µg/m³ and nothing else)
-    if (!s.hourly) { const hk = Math.round(o.t / HOUR) * HOUR, P = (state.obsPending ||= {}), r = latestCheck(state.obsHist[s.id], P[s.id] || null, hk, o.v);
-      // a high value with nothing before it waits for the next hour (obsqc.mjs latestCheck, 30 Nov 2026); a confirmed one joins the history
-      if (r.confirmed) { const Hc = (state.obsHist[s.id] ||= []); if (!Hc.some(([t]) => t === r.confirmed.t)) { Hc.push([r.confirmed.t, r1(r.confirmed.v)]); Hc.sort((a, b) => a[0] - b[0]); } pendLog.push(`${s.id} ${new Date(r.confirmed.t).toISOString().slice(0, 13)}Z ${r.confirmed.v} confirmed`); delete P[s.id]; }
-      if (r.rejected) { pendLog.push(`${s.id} ${new Date(r.rejected.t).toISOString().slice(0, 13)}Z ${r.rejected.v} dropped`); delete P[s.id]; }
-      if (r.action === 'hold') { if (!P[s.id]) { P[s.id] = { t: hk, v: o.v }; pendLog.push(`${s.id} ${new Date(hk).toISOString().slice(0, 13)}Z ${o.v} held`); } held.set(s.id, { t: o.t, v: o.v }); return; }
-      if (r.action === 'drop') { spikeDrops.push({ id: s.id, t: o.t }); held.set(s.id, { t: o.t, v: o.v }); spikeLatest.push(`${s.id} ${new Date(o.t).toISOString().slice(0, 13)}Z ${o.v}`); return; } }
+    if (!s.hourly) {
+      // the hour before, recovered above: the same checks first, in time order; a kept value joins the history at its own hour and
+      // waits in lateOK for the Kalman update (3e). s.obs, `held` and the page's newest value stay the newest reading's.
+      for (const L of lateIn.get(s.id) || []) { if (!(L.t < o.t) || now - L.t > CFG.obsMaxAgeH * HOUR || L.v < 0 || L.v > 1500 || !vet(s, L, false)) continue;
+        const hk = Math.round(L.t / HOUR) * HOUR, H = (state.obsHist[s.id] ||= []); if (!H.some(([t]) => t === hk)) { H.push([hk, r1(L.v)]); H.sort((a, b) => a[0] - b[0]); }
+        if (!lateOK.has(s.id)) lateOK.set(s.id, []); lateOK.get(s.id).push(L); }
+      if (!vet(s, o, true)) return; }
     s.obs = o;
     if (s.hourly) { state.obsHist[s.id] = (a4tH.get(s.id) || []).filter(([t]) => t > now - 50 * HOUR).map(([t, v]) => [t, r1(v)]); return; }
     const hk = Math.round(o.t / HOUR) * HOUR, H = (state.obsHist[s.id] ||= []);
@@ -1201,7 +1230,14 @@ async function main() {
     if (!(state.kfSlow[s.id] && t <= state.kfSlow[s.id].t) && fireAt(s, t, kind) < 1) state.kfSlow[s.id] = kfStep(state.kfSlow[s.id], y, t, parS);
     obsRows.push([new Date(t).toISOString(), s.id, r1(v), r1(raw), r1(rawA)]);
   };
+  let nLate = 0;
   stations.forEach((s, i) => {
+    // an hour OpenAQ brought in late (lateOK, scripts/oaqlate.mjs): measured before the newest reading and received in this run, so
+    // it updates the filters now, before the newest one; a filter that already holds a newer value does not take it (t <= its time)
+    if (lateOK.has(s.id) && !stuck.has(String(s.id))) for (const L of lateOK.get(s.id)) {
+      if (state.kf[s.id] && L.t <= state.kf[s.id].t && state.kfA[s.id] && L.t <= state.kfA[s.id].t) continue;
+      const raw = interpT(C.times, C.st[i], L.t); if (raw == null) continue;
+      updateAll(s, L.t, L.v, raw, 'h'); nLate++; }
     if (!s.obs) return; const kind = kindOf(s);
     if (s.hourly) {   // every hour not yet used, in time order; the hour-ending mean is compared with CAMS at mid-hour
       for (const [t, v] of (a4tH.get(s.id) || []).filter(([t, v]) => t > now - 12 * HOUR && !stuckZero(s.id, t, v))) {   // not the zeros of a sensor that was stuck (the hours before it recovered)
@@ -1215,7 +1251,7 @@ async function main() {
     const raw = kind === '24' ? mean24T(C.times, C.st[i], o.t) : interpT(C.times, C.st[i], o.t); if (raw == null) return;
     updateAll(s, o.t, o.v, raw, kind);   // 24-h-mean stations: observed 24-h mean vs CAMS (+ increment) 24-h mean
   });
-  log(`Kalman updated at ${new Set(obsRows.map(r => r[1])).size} stations (${obsRows.length} values)`);
+  log(`Kalman updated at ${new Set(obsRows.map(r => r[1])).size} stations (${obsRows.length} values${nLate ? `, ${nLate} of them late hours recovered from OpenAQ` : ''})`);
   { const ids = new Set(stations.map(s => s.id)); let pruned = 0;   // filters of stations that left the list and went quiet
     for (const K of [state.kf, state.kfA, state.kfSlow]) for (const id of Object.keys(K)) if (!ids.has(isNaN(+id) ? id : +id) && !ids.has(id) && now - K[id].t > 14 * 864e5) { delete K[id]; pruned++; }
     for (const F_ of [state.incFc]) for (const id of Object.keys(F_)) if (!ids.has(isNaN(+id) ? id : +id) && !ids.has(id)) delete F_[id];

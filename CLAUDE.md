@@ -182,6 +182,11 @@ See `README.md` for the method and data sources.
 - Sensors left out by hand (`CFG.excludeStations`, owner 12 Dec 2026): `scripts/exclsensors.mjs` logs their raw hourly OpenAQ values (an Air4Thai station, `a4t:…`: its Air4Thai hourly value) beside the
   reference monitors within 30 km (`excl-*.csv`, CAMS run) and reports the last 14 days once a day in the run log. Logging only;
   putting a sensor back is the owner's call.
+- OpenAQ late hours (owner, 21 Dec 2026): `scripts/oaqlate.mjs` asks OpenAQ for the hour a station's newest reading skipped (only the
+  hour directly before it; a reply is used only when it also holds the newest reading), in the CAMS run, at most `CFG.budget.lateMin`
+  minutes. The value goes through the same spike rule, into `state.obsHist` and `obs-*.csv` at its own time, and into the Kalman filters
+  before the newest reading; SILAM / GEOS-FP take the CAMS run's values (`state.oaqLate`). Don't widen it to older hours (the station
+  history of the corrections assumes a value is known one hour later) and don't drop the newest-reading check.
 - Observed visibility and fog (owner, 11 Dec 2026): `scripts/synop.mjs` reads the 3-hourly SYNOP reports of the weather stations (WMO block 48)
   from Ogimet (one request an hour, no key; positions in `data/static/synop-stations.json`), writes `data/visibility.json` (published; the home
   view and the point sheet show the nearest station within 50 km with its name (Thai names of the Thai stations in the station file), distance and time; the weather card of the point sheet says fog when a station within 30 km reported fog in the last 3 h) and logs `synop-*.csv` on the history branch. These are

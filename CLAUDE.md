@@ -182,6 +182,11 @@ See `README.md` for the method and data sources.
 - Sensors left out by hand (`CFG.excludeStations`, owner 12 Dec 2026): `scripts/exclsensors.mjs` logs their raw hourly OpenAQ values (an Air4Thai station, `a4t:…`: its Air4Thai hourly value) beside the
   reference monitors within 30 km (`excl-*.csv`, CAMS run) and reports the last 14 days once a day in the run log. Logging only;
   putting a sensor back is the owner's call.
+- Skip list (owner, 21 Dec 2026: "แก้ไขทุกจุดตามหลักทางวิทยาศาสตร์ได้เลย"): `scripts/skiplist.mjs` with `scripts/skiplist.json` is the one list of measured station-hours that every PM2.5 gate,
+  fit, learning set and score leaves out: each sensor of `CFG.excludeStations` with the period its readings were wrong, and the hours the run's own checks decided
+  against (QC log `qc-*.csv`). Adding an id to `CFG.excludeStations` means adding its period to `skiplist.json` in the same PR (first wrong hour, from its logs;
+  the test fails otherwise); a sensor put back gets its period closed (`to`), not deleted. A new script that pairs logged forecasts with the obs / a4t logs calls
+  `applySkip` on its measured values (tested); no model-only or script-only skip rules. `exclsensors.mjs` is not filtered: it watches these sensors.
 - Observed visibility and fog (owner, 11 Dec 2026): `scripts/synop.mjs` reads the 3-hourly SYNOP reports of the weather stations (WMO block 48)
   from Ogimet (one request an hour, no key; positions in `data/static/synop-stations.json`), writes `data/visibility.json` (published; the home
   view and the point sheet show the nearest station within 50 km with its name (Thai names of the Thai stations in the station file), distance and time; the weather card of the point sheet says fog when a station within 30 km reported fog in the last 3 h) and logs `synop-*.csv` on the history branch. These are

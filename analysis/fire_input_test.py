@@ -15,7 +15,7 @@ season. Not tested here: the fire assimilation itself for these models (it needs
 
 Run: python3 analysis/fire_input_test.py <history dir of the history branch> [silam|geos] [first day YYYY-MM-DD]
 """
-import glob, sys
+import glob, os, sys
 import numpy as np, pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor as GB
 
@@ -32,6 +32,9 @@ O = rd('2*/obs-*.csv', ['time_utc', 'station_id', 'obs_pm25']).drop_duplicates([
 S = S[S.station_id.str.startswith('a4t:') & S.lead_h.between(1, 24) & S.correctedA.notna()]
 for d in (S, C): d['ki'] = d.issued_utc.str[:13]; d['kv'] = d.valid_utc.str[:13]
 O['kv'] = O.time_utc.str[:13]
+# sensors judged faulty (scripts/skiplist.json, owner 21 Dec 2026): the same station-hours the pipeline's gates, fits and scores leave out
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import skiplist
+_n = len(O); O = skiplist.drop(O, 'station_id', 'kv'); print(f'skip list: {_n - len(O)} measured station-hours left out')
 d = S.merge(C[['ki', 'kv', 'station_id', 'fireC']], on=['ki', 'kv', 'station_id']).merge(O[['kv', 'station_id', 'obs_pm25']], on=['kv', 'station_id'])
 d['fireC'] = d.fireC.fillna(0); d['day'] = d.kv.str[:10]; d['y'] = np.log1p(d.obs_pm25) - np.log1p(d.correctedA)
 print(f'{MODEL}: {len(d)} pairs, {d.station_id.nunique()} stations, {d.day.nunique()} days ({d.day.min()} to {d.day.max()})')

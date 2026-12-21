@@ -50,6 +50,9 @@ def _spikes(g):
     return bad
 _bad = [i for _, g in O[O.station_id.isin(O.station_id[O.obs_pm25 > 300].unique())].sort_values('t').groupby('station_id') for i in _spikes(g)]
 if _bad: print(f'{len(_bad)} instrument spike(s) dropped from the measurements', file=sys.stderr); O = O.drop(index=_bad)
+# sensors judged faulty (scripts/skiplist.json, owner 21 Dec 2026): the same station-hours the pipeline's gates, fits and scores leave out
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import skiplist
+_n = len(O); O = skiplist.drop(O, 'station_id', 't'); print(f'skip list: {_n - len(O)} measured station-hours left out', file=sys.stderr)
 m = fc.merge(O.rename(columns={'t': 'tv', 'obs_pm25': 'obs'}), on=['station_id', 'tv'])
 m['preML'] = m.correctedA.fillna(m.corrected); m['page'] = m.correctedML.fillna(m.preML)
 if m.obs_last.isna().all():   # older logs: persistence from the observations themselves

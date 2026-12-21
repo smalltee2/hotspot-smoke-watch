@@ -1,6 +1,7 @@
 // Verification: match logged forecasts to later observations and score them by lead time.
 // Output: data/verify.json  { updated, window_days, leads: [{lead_h, n, raw:{mb,rmse,r}, corrected:{mb,rmse,r}}] }
 import { dropSpikesHourKeys } from './obsqc.mjs';
+import { applySkip, skipLine } from './skiplist.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -43,6 +44,7 @@ for (const f of files.filter(f => path.basename(f).startsWith('obs-'))) for (con
   const k = `${r.station_id}|${hk(t)}`; if (!obs.has(k)) obs.set(k, +r.obs_pm25);
 }
 dropSpikesHourKeys(obs);   // instrument spikes kept in the logs (scripts/obsqc.mjs)
+console.log(`verify: ${skipLine(await applySkip(obs, HIST))}`);   // sensors judged faulty and the hours the run's checks decided against (scripts/skiplist.mjs, owner 21 Dec 2026)
 // observed 24-h mean ending at an hour, from hourly values (≥ 18 of 24, the usual 75 % rule)
 function obs24From(id, hour) { const t1 = Date.parse(hour + ':00:00Z'); let s = 0, n = 0;
   for (let h = 0; h < 24; h++) { const v = obs.get(`${id}|${hk(t1 - h * 3600e3)}`); if (v != null) { s += v; n++; } } return n >= 18 ? s / n : null; }

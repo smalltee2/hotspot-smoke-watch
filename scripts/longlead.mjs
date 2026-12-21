@@ -60,6 +60,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { makeEngine } from './mlcore.mjs';
 import { dropSpikesHourKeys } from './obsqc.mjs';
+import { applySkip, skipLine } from './skiplist.mjs';
 import { highScore, setClimatology, climFeatures } from './ml2.mjs';
 import { shiftFc24 } from './climblend.mjs';
 
@@ -152,6 +153,7 @@ export async function loadObs(hist) {
   for (const f of await files(hist, /^obs-\d{8}T\d{2}\.csv$/)) for (const r of parse(await fs.readFile(f, 'utf8'))) { const v = +r.obs_pm25, t = Date.parse(r.time_utc);
     if (r.obs_pm25 === '' || !isFinite(v) || !isFinite(t)) continue; const k = `${r.station_id}|${k13(Math.round(t / H) * H)}`; if (!obs.has(k)) obs.set(k, v); }
   dropSpikesHourKeys(obs);
+  await applySkip(obs, hist);   // sensors judged faulty and the hours the run's checks decided against (scripts/skiplist.mjs, owner 21 Dec 2026)
   return obs;
 }
 /** the SILAM climfc rows: Map "issued|valid|station|lead" -> row (read once, shared by ll and the days 4–5 shadow) */
@@ -260,7 +262,8 @@ async function main() {
   if (process.argv[2] === '--check5') { const h = process.argv[3] || hist; return console.log(check5Line(await ll5Check(h, thaiMidnight(Date.now()), await loadObs(h)))); }
   const now = Date.now(), iso = new Date(now).toISOString(), stamp = iso.slice(0, 13).replace(/[-:]/g, ''), hdir = path.join(hist, iso.slice(0, 7));
   const outF = path.join(hdir, `llfc-${stamp}.csv`), issued = iso.slice(0, 13) + ':00Z', lines = [], say = m => { lines.push(m); console.log(m); };
-  const obs = await loadObs(hist), sil = await loadSilam(hist), rows = await loadRows(hist, obs, sil), M = trainLL(rows.filter(r => r.y != null && r.tValid < now && r.tValid > now - LL.days * 864e5));
+  const obs = await loadObs(hist); console.log(`long-lead: ${skipLine(obs.skip)}`);
+  const sil = await loadSilam(hist), rows = await loadRows(hist, obs, sil), M = trainLL(rows.filter(r => r.y != null && r.tValid < now && r.tValid > now - LL.days * 864e5));
   // 1. the log (every 3 h, the runs that wrote a climfc log)
   let cur = [];
   const climfcNow = await fs.access(path.join(hdir, `climfc-${stamp}.csv`)).then(() => true, () => false);

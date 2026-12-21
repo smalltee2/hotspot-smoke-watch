@@ -28,6 +28,7 @@ import { ENS, MEMBERS, loadObs, logFiles, parseCSV, rowsFromEnsfc, lodoStack, lo
 import { setClimatology, climFeatures } from './ml2.mjs';
 import { climW, blendLn } from './climblend.mjs';
 import { pubW } from './longlead.mjs';
+import { skipLine } from './skiplist.mjs';
 
 const H = 3600e3, BKK = 7 * H, ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 export const SETS = [['cams', 'silam'], ['cams', 'geos'], ['cams', 'silam', 'geos']];
@@ -84,7 +85,7 @@ export function fitAll(rows, blend = ENS.blend, f = ENS) {
 
 async function main() {
   const args = process.argv.slice(2), hist = args.find(a => !a.startsWith('--')) || 'data/history', fromLogs = args.includes('--from-logs');
-  const obs = await loadObs(hist), keyed = new Map();
+  const obs = await loadObs(hist), keyed = new Map(); console.log(skipLine(obs.skip));
   const nClim = setClimatology(JSON.parse(await fs.readFile(path.join(ROOT, 'data', 'static', 'pm-clim.json'), 'utf8').catch(() => 'null')));
   if (fromLogs) { const tabs = climTables(await fs.readFile(path.join(ROOT, 'scripts', 'update.mjs'), 'utf8'));
     console.log('climatology blend applied to the climfc forecasts (CFG.climBlend): ' + JSON.stringify(tabs));

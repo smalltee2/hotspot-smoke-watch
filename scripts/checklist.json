@@ -432,6 +432,17 @@
    ]
   },
   {
+   "id": "skiplist",
+   "what": "skip list (owner, 21 Dec 2026): the measured station-hours of sensors judged faulty (scripts/skiplist.json: each id of CFG.excludeStations with the period its readings were wrong) and the hours the run's own checks decided against (qc-*.csv: neighbour spikes dropped, zeros of a stuck sensor), left out the same way of every PM2.5 gate, fit, learning set and score that reads the logs (applySkip in the loaders of the measurements)",
+   "code": [
+    "scripts/skiplist.mjs",
+    "analysis/skiplist.py"
+   ],
+   "step": "Public accuracy summary",
+   "joblog": "^accuracy: skip list: \\d+ measured station-hours left out",
+   "stepId": "accuracy"
+  },
+  {
    "id": "exclsensors",
    "what": "sensors left out by hand (CFG.excludeStations), silent log (owner, 12 Dec 2026): each one's raw hourly OpenAQ value (an Air4Thai station: its Air4Thai hourly value) beside the hourly reference monitors within 30 km, and a daily 14-day report line; logging only, putting a sensor back is the owner's call",
    "code": [

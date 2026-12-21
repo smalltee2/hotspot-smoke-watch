@@ -16,6 +16,7 @@
 //          published = after learning (pr_ml); reference = same-hour persistence as for temperature; also daily totals per lead
 // Run: node scripts/perf.mjs [--force]   (skips when data/perf.json is younger than 3 h)
 import { dropSpikesHourKeys } from './obsqc.mjs';
+import { applySkip, skipLine } from './skiplist.mjs';
 import { dropFromStateFile } from './wxqc.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -82,6 +83,7 @@ async function main() {
     const v = num(r.obs_pm25), t = Date.parse(r.time_utc); if (v == null || !Number.isFinite(t)) continue;
     const k = `${r.station_id}|${k13(Math.round(t / H) * H)}`; if (!obs.has(k)) obs.set(k, v); }
   dropSpikesHourKeys(obs);   // instrument spikes kept in the logs (scripts/obsqc.mjs)
+  console.log(`perf: ${skipLine(await applySkip(obs, HIST))}`);   // sensors judged faulty and the hours the run's checks decided against (scripts/skiplist.mjs, owner 21 Dec 2026)
   const obs24 = (id, t) => { let s = 0, n = 0; for (let i = 0; i < 24; i++) { const v = obs.get(`${id}|${k13(t - i * H)}`); if (v != null) { s += v; n++; } } return n >= 18 ? s / n : null; };
   const pmGroup = new Map();   // station id → group, from the logs
   const PM = collector({ raw: 'cams', published: 'system', ref: 'persistence', allGroup: '__none__', thrMetric: '24h', thresholds: [37.5, 75], above: true, stationMetric: '24h',

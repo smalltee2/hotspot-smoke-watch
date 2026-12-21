@@ -16,6 +16,7 @@
 // The replay used one boosted-tree model, not this ensemble, so the live log is the real test: pmHighCheck compares v2 with the
 // live correction on the last 14 days and v2 reaches the page only while it is at least as good on all three counts.
 import { dropSpikes } from './obsqc.mjs';
+import { applySkip } from './skiplist.mjs';
 import fs from 'node:fs/promises'; import path from 'node:path';
 import { makeEngine, CORECFG } from './mlcore.mjs';
 import { NAMES, featureVector } from './ml.mjs';
@@ -59,6 +60,9 @@ export async function loadObsHourly(histDir, from = 0, extra = null) {
   // the logs keep what was measured, instrument spikes included: the same spike check as at intake (scripts/obsqc.mjs)
   const ser = new Map(); for (const [k, v] of obs) { const i = k.lastIndexOf('|'), id = k.slice(0, i); if (!ser.has(id)) ser.set(id, []); ser.get(id).push([+k.slice(i + 1), v]); }
   for (const [id, rows] of ser) for (const [t] of dropSpikes(rows.sort((a, b) => a[0] - b[0])).dropped) obs.delete(`${id}|${t}`);
+  // the hours of sensors judged faulty (scripts/skiplist.mjs, owner 21 Dec 2026): out of v2's learning and of every check that reads this Map
+  // (pmHighCheck, pmNowCheck, diurnalCheck and its fit, warnScore); the counts are left on obs.skip
+  await applySkip(obs, histDir);
   return obs;
 }
 

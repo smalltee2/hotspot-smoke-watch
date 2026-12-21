@@ -19,6 +19,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { dropSpikesHourKeys } from './obsqc.mjs';
+import { applySkip, skipLine } from './skiplist.mjs';
 
 export const FIT = { thr: 37.5, minRows: 2000, minHigh: 50, step: 0.05, minDays: 7 };
 const H = 3600e3;
@@ -63,6 +64,7 @@ async function main() {
   for (const f of await files(obsDir, /^obs-\d{8}T\d{2}\.csv$/)) for (const r of parse(await fs.readFile(f, 'utf8'))) { const v = +r.obs_pm25, t = Date.parse(r.time_utc);
     if (r.obs_pm25 === '' || !isFinite(v) || !isFinite(t)) continue; const k = `${r.station_id}|${new Date(Math.round(t / H) * H).toISOString().slice(0, 13)}`; if (!obs.has(k)) obs.set(k, v); }
   dropSpikesHourKeys(obs);   // instrument spikes kept in the logs (scripts/obsqc.mjs), as accuracy.mjs, perf.mjs and verify.mjs do: a real run never sees them
+  console.log(skipLine(await applySkip(obs, obsDir)));   // sensors judged faulty and the hours the run's checks decided against (scripts/skiplist.mjs, owner 21 Dec 2026)
   const byLead = new Map();
   for (const f of await files(hist, /^climfc-\d{8}T\d{2}\.csv$/)) for (const r of parse(await fs.readFile(f, 'utf8'))) {
     const O = obs.get(`${r.station_id}|${r.valid_utc.slice(0, 13)}`), F = +r.forecast, C = +r.clim_mean; if (O == null || !isFinite(F) || !isFinite(C)) continue;

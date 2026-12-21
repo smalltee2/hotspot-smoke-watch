@@ -24,6 +24,7 @@ import fs from 'node:fs/promises'; import path from 'node:path';
 import { solve } from './rk.mjs';
 import { hcExpert } from './hindcast.mjs';
 import { dropSpikes } from './obsqc.mjs';
+import { applySkip, skipStation } from './skiplist.mjs';
 // hindcast expert (scripts/hindcast.mjs): a fixed model trained once on three burning seasons of archived CAMS forecasts; set by
 // update.mjs from data/static/hc-model.json (CAMS run only), never stored in the state; scored and weighted like the others
 let HCM = null;
@@ -58,7 +59,7 @@ export async function storeDay(dir, rows, dayStart, gzip) {
 }
 // rows of the current season (to date) and of the same season in earlier years
 export async function loadSeasonRows(dir, t, gunzip, before = Infinity) {
-  const cur = seasonOf(t), rows = []; const days = new Set();
+  const cur = seasonOf(t), rows = []; const days = new Set(); let nSkip = 0;
   for (const e of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
     if (!e.isDirectory() || !e.name.startsWith(cur.name + '-')) continue;
     for (const f of await fs.readdir(path.join(dir, e.name))) {
@@ -66,10 +67,11 @@ export async function loadSeasonRows(dir, t, gunzip, before = Infinity) {
       const txt = gunzip(await fs.readFile(path.join(dir, e.name, f))).toString('utf8'), [head, ...lines] = txt.trim().split('\n'), h = head.split(',');
       const col = NAMES.map(nm => h.indexOf(nm));   // by name: files written before a feature was added give NaN for it
       for (const l of lines) { const v = l.split(','), tV = +v[0]; if (!(tV < before)) continue;
+        if (skipStation(v[1], tV)) { nSkip++; continue; }   // days stored before the sensor was judged faulty (scripts/skiplist.mjs)
         rows.push({ tValid: tV, id: v[1], lead: +v[2], hloc: +v[3], y: +v[4], x: col.map(c => c < 0 || v[c] === '' || v[c] === undefined ? NaN : +v[c]) }); days.add(f); }
     }
   }
-  return { rows, days: days.size, season: cur.id };
+  return { rows, days: days.size, season: cur.id, skipped: nSkip };
 }
 const HOUR = 3600e3;
 
@@ -115,6 +117,7 @@ export async function loadDataset(histDir, meta, { from = 0, to = Infinity, lowc
   // owner, 1 Dec 2026: a4t:19t's 998 µg/m³ of 1 Dec 05Z would otherwise be learned as a target)
   const ser = new Map(); for (const [k, v] of obs) { const i = k.lastIndexOf('|'), id = k.slice(0, i); if (!ser.has(id)) ser.set(id, []); ser.get(id).push([+k.slice(i + 1), v]); }
   for (const [id, sr] of ser) for (const [t] of dropSpikes(sr.sort((a, b) => a[0] - b[0])).dropped) obs.delete(`${id}|${t}`);
+  const skip = await applySkip(obs, histDir);   // the hours of sensors judged faulty (scripts/skiplist.mjs, owner 21 Dec 2026): no training rows
   const rows = [];
   for (const f of files.filter(f => /fcst-\d{8}T\d{2}\.csv$/.test(f)).sort()) {
     const txt = await fs.readFile(f, 'utf8'); if (!txt.slice(0, 400).includes(',hloc')) continue;   // logs with ML features only
@@ -130,7 +133,7 @@ export async function loadDataset(histDir, meta, { from = 0, to = Infinity, lowc
     }
   }
   for (const r of rows) { r.x = featureVector(r); r.y = ln1(r.obs) - ln1(r.F); }
-  return rows.filter(r => isFinite(r.y));
+  const out = rows.filter(r => isFinite(r.y)); out.skip = skip; return out;
 }
 
 // ---------------------------------------------------------------- experts

@@ -36,6 +36,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { dropSpikesHourKeys } from './obsqc.mjs';
+import { applySkip, skipLine } from './skiplist.mjs';
 import { setClimatology, climFeatures } from './ml2.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -186,6 +187,7 @@ export async function loadObs(dir, from = 0) {
   for (const f of (await logFiles(dir, /^obs-\d{8}T\d{2}\.csv$/)).filter(keep)) for (const r of parseCSV(await fs.readFile(f, 'utf8'))) { const v = +r.obs_pm25, t = Date.parse(r.time_utc);
     if (r.obs_pm25 === '' || r.obs_pm25 == null || !isFinite(v) || !isFinite(t)) continue; const k = `${r.station_id}|${new Date(Math.round(t / H) * H).toISOString().slice(0, 13)}`; if (!obs.has(k)) obs.set(k, v); }
   dropSpikesHourKeys(obs);
+  await applySkip(obs, dir);   // sensors judged faulty and the hours the run's checks decided against (scripts/skiplist.mjs, owner 21 Dec 2026)
   return obs;
 }
 export const ENSFC_HEAD = 'issued_utc,valid_utc,station_id,lead_h,cams,cams_run_h,silam,silam_run_h,geos,geos_run_h,ens,ens_set,clim_mean,p_exceed,cams_ll';
@@ -289,6 +291,7 @@ async function main() {
   let check = state?.ens?.check || null;
   if (state && state.ens?.checkDay !== today) try {
     const obs = await loadObs(HIST, dayEnd - (ENS.checkDays + 1) * 864e5);
+    console.log(`ensemble (test): ${skipLine(obs.skip)}`);
     check = await ensCheck(HIST, dayEnd, obs); say(`daily check: ${checkText(check)}`); say(`chance above ${ENS.thr}, daily check: ${exceedText(check.exceed)}`);
     // the CAMS run's state may have been rewritten meanwhile: read it again, add only this key
     const cur = (await readJSON(path.join(DATA, 'state.json'))) || state; cur.ens = { checkDay: today, check }; await writeJSON(path.join(DATA, 'state.json'), cur);

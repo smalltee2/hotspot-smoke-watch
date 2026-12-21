@@ -4,9 +4,10 @@
 # predictor of the PM2.5 at the alert's place at the current hour T, when the newest published hour ends at T-lag.
 # (a) self: truth = the same station at T (a cell close to the station); (b) neighbour: truth = another station within 20 km at T.
 # Spikes: the pipeline's dropped values are not available here, so values > 500 or < 0 are discarded. Paired day-block bootstrap.
-import glob, csv, json, math, random, sys
+import glob, csv, json, math, os, random, sys
 from collections import defaultdict
 H = sys.argv[1]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import skiplist
 st = json.load(open(H + '/stations.json')); st = st.get('stations', st)
 pos = {k: (v['lat'], v['lon']) for k, v in st.items() if k.startswith('a4t:')}
 obs = defaultdict(dict)
@@ -15,7 +16,8 @@ for f in sorted(glob.glob(H + '/20*/a4t-*.csv')):
         try: v = float(r['pm25'])
         except: continue
         if 0 <= v <= 500:
-            t = r['hour_end_utc'][:13]; obs[r['station_id']][t] = v
+            t = r['hour_end_utc'][:13]
+            if not skiplist.skipped(r['station_id'], t): obs[r['station_id']][t] = v   # sensors judged faulty (scripts/skiplist.json, owner 21 Dec 2026)
 import datetime as dt
 def T(s): return dt.datetime.strptime(s, '%Y-%m-%dT%H')
 def S(t): return t.strftime('%Y-%m-%dT%H')

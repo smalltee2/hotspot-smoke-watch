@@ -25,6 +25,7 @@
 //      node scripts/accuracy.mjs silam|geos   the same for a second model's chain (developer page): its forecast logs
 //      (data/history/<model>/), the same measurements, its page file data/<model>/latest.json; writes data/<model>/accuracy.json
 import { dropSpikesHourKeys } from './obsqc.mjs';
+import { applySkip, skipLine } from './skiplist.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -160,6 +161,7 @@ async function main() {
     const v = num(r.obs_pm25), t = Date.parse(r.time_utc); if (v == null || !Number.isFinite(t) || t > now) continue;
     const k = `${r.station_id}|${k13(Math.round(t / H) * H)}`; if (!obs.has(k)) obs.set(k, v); }
   dropSpikesHourKeys(obs);   // instrument spikes kept in the logs (scripts/obsqc.mjs)
+  console.log(`accuracy: ${skipLine(await applySkip(obs, HIST))}`);   // sensors judged faulty and the hours the run's checks decided against (scripts/skiplist.mjs, owner 21 Dec 2026)
   for (const k of obs.keys()) { const t = Date.parse(k.split('|')[1] + ':00Z'); if (t > tEnd) tEnd = t; }
   if (!tEnd) { console.log('accuracy: no measurements in the logs'); return; }
   const isMon = id => meta.get(id)?.monitor !== false, out = new Map(), fc1 = new Map(), outLc = new Map(), outCams = new Map();

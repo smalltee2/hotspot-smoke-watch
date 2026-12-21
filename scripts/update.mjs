@@ -14,6 +14,7 @@ import fs from 'node:fs/promises';
 import { mergeStations } from './stationlist.mjs';
 import { PMNOW, errNow, nowcastSeries, storeForecast, pmNowCheck } from './pmnow.mjs';
 import { warnScore } from './warnscore.mjs';
+import { skipLine } from './skiplist.mjs';
 import { DIURNAL, diurnalCheck, loadRows as diurnalRows, fitAt as diurnalFit, applyShape } from './diurnal.mjs';
 import path from 'node:path';
 import { buildDEM, sampleGrid } from './dem.mjs';
@@ -124,6 +125,8 @@ const CFG = {
   // (spike, neighbour, stuck-at-zero, low-cost QC) do not catch because they read plausible values most hours, so their station
   // forecasts (Kalman, learning) followed the fault. Remove an id once the sensor is repaired and agrees with its neighbours again.
   // An OpenAQ location id, or an Air4Thai station as a4t:<code>. The list is rebuilt once a day: bump stationListVer with a change here.
+  // With a new id, add the period its readings were wrong to scripts/skiplist.json (owner, 21 Dec 2026): the rows it logged before it
+  // was left out stay in the windows of the gates, fits and scores otherwise (scripts/skiplist.test.mjs fails without it).
   excludeStations: {
     '1236013': 'AirGradient, Some-Ngam, Lampang: daily median 105-143 ug/m3 since 30 Nov (52-64 on 14-18 Nov) against 19-24 at the 4 reference monitors within 40 km; peaks 599 and 893',
     '6301503': 'AirGradient, Ban Doi Chang, Chiang Rai: daily median 0.3-1.1 ug/m3 on 6-8 Dec (2-4 on 2-3 Dec) against 15-23 at the reference monitor within 40 km',
@@ -1333,13 +1336,14 @@ async function main() {
       const dayStart = Date.parse(yday + 'T00:00:00+07:00'), dayEnd = dayStart + 864e5;
       const lcOK = new Set(stations.filter(lcIn).map(s => String(s.id)));   // low-cost sensors passing today's rolling check
       const rows = await loadDataset(path.join(DATA, 'history'), meta, { from: dayEnd - 36 * 864e5, to: dayEnd, lowcost: id => lcOK.has(id) });
+      log(`PM2.5 learning and daily checks, ${skipLine(rows.skip)}`);   // scripts/skiplist.mjs (owner, 21 Dec 2026): the same station-hours are left out of every gate, fit and score
       // long-term training store (branch "mltrain", 2 years): the verified day's rows, then the season expert's data
       const nStored = await storeDay(path.join(DATA, 'mltrain'), rows, dayStart, zlib.gzipSync);
       // rebuilt days take today's low-cost sensor check (lcOK), not the one of their own day: the only difference from the original
       const nBackPM = await backfillStore(path.join(DATA, 'mltrain'), dayStart, d0 => storeDay(path.join(DATA, 'mltrain'), rows, d0, zlib.gzipSync));
       if (nBackPM) log(`ML store: ${nBackPM} missing day(s) rebuilt from the logs`);
       const seasonRows = await loadSeasonRows(path.join(DATA, 'mltrain'), dayStart + 12 * HOUR, zlib.gunzipSync, dayEnd);
-      log(`ML store: ${nStored} rows for ${yday}; season ${seasonRows.season}: ${seasonRows.days} days, ${seasonRows.rows.length} rows`);
+      log(`ML store: ${nStored} rows for ${yday}; season ${seasonRows.season}: ${seasonRows.days} days, ${seasonRows.rows.length} rows${seasonRows.skipped ? ` (${seasonRows.skipped} stored rows of sensors on the skip list left out)` : ''}`);
       mlRec = dailyLearn(state, rows, { now, dayStart, dayEnd, season, seasonRows, log });
       await writeJSON(path.join(DATA, 'history', yday.slice(0, 7), `ml-${yday.replace(/-/g, '')}.json`), mlRec);
       // candidate correction v2 (scripts/ml2.mjs): the same rows with station history added and the error on the concentration

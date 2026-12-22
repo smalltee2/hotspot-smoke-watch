@@ -40,8 +40,10 @@
 //    SILAM climfc reaches 108 h), lead an input, measured past hours of the last LL.days days only, LL5.minRows / minDays (the cams5
 //    log only started on 3 Dec 2026). Applied to this run's cams5 rows and written to data/history/YYYY-MM/ll5fc-<stamp>.csv
 //    (`forecast` = the cams5 value before any correction). The daily check line ("long-lead days 4-5 (shadow) check") scores ll5fc of
-//    the last 14 days at 72–96 h by highScore, log only (state.longlead5 only remembers the day). Judged when it has >= 20,000 measured
-//    rows (highScore's minimum); using it on any page goes to the owner.
+//    the last LL5.checkDays days at 72–96 h by highScore, log only (state.longlead5 only remembers the day). Judged when it has
+//    >= 20,000 measured rows (highScore's minimum); using it on any page goes to the owner. The window is 21 days, not the 14 of the
+//    ll check (22 Dec 2026): the log gets about 1,375 rows a day (8 issues, 19-21 Dec 2026: 1,372-1,379), so 14 days hold at most
+//    about 19,250 rows and the check could never have reached its 20,000; the minimum itself is unchanged.
 //    Walk-forward backtest (issued 3–16 Dec 2026, 14,888 measured station-hours at 72–96 h, against the cams5 forecast): ETS 0.050 →
 //    0.154 (95 % lower bound of the difference 0.041), RMSE 19.6 → 14.8 µg/m³, hours above 37.5 caught 340 → 1034 of 3519,
 //    false-alarm share 48 → 44 %, frequency bias 0.19 → 0.52; highScore "better" but not decided (n < 20,000).
@@ -67,7 +69,7 @@ import { shiftFc24 } from './climblend.mjs';
 export const LL = { leads: [36, 48, 60, 72], days: 30, minDays: 7, minRows: 3000, thr: 37.5, checkDays: 14,
   gbm: { nTrees: 200, depth: 4, lr: 0.06, minLeaf: 150, bins: 32, subsample: 0.8, lambda: 1, maxRows: 200000 } };
 // days 4–5 shadow (cams5 rows): its leads, and fewer rows and days to train on (the cams5 log started on 3 Dec 2026)
-export const LL5 = { ...LL, leads: [72, 84, 96], minRows: 1000, minDays: 3 };
+export const LL5 = { ...LL, leads: [72, 84, 96], minRows: 1000, minDays: 3, checkDays: 21 };   // checkDays: see above (14 days cannot hold 20,000 rows)
 // the published weight of ll by lead (h): 0 to `from`, linear to 1 at `full`, 1 to `to`, linear to 0 at `end`
 export const PUB = { from: 24, full: 36, to: 72, end: 84 };
 export const NAMES = ['lnF', 'lnRaw', 'lnFs', 'lnRawS', 'lnClim', 'lnP90', 'lead', 'sinH', 'cosH'], NAMES0 = NAMES.filter(n => !/S$|Fs$/.test(n));
@@ -210,7 +212,7 @@ export async function llCheck(hist, dayEnd, obs, days = LL.checkDays, name = 'll
   return { days, dayEnd, ...highScore(checkPairs(rows, obs, dayEnd, days, leads), LL.thr) };
 }
 /** the days 4–5 shadow check over the ll5fc logs (log only) */
-export const ll5Check = (hist, dayEnd, obs, days = LL.checkDays) => llCheck(hist, dayEnd, obs, days, 'll5fc', LL5.leads);
+export const ll5Check = (hist, dayEnd, obs, days = LL5.checkDays) => llCheck(hist, dayEnd, obs, days, 'll5fc', LL5.leads);
 export const check5Line = k => `long-lead days 4-5 (shadow) check (${k.days} days to ${new Date(k.dayEnd + 7 * H).toISOString().slice(0, 10)} Thai midnight, leads ${LL5.leads[0]}–${LL5.leads[LL5.leads.length - 1]} h, ${k.n} station-hours, ${k.nDays} days): ` +
   `forecast → ll5: ETS ${k.ets1} → ${k.ets2} (95 % lower bound of the difference ${k.etsLo ?? '–'}), RMSE ${k.rmse1} → ${k.rmse2}, frequency bias ${k.bias1} → ${k.bias2}, ` +
   `caught ${k.hit1} → ${k.hit2} of ${k.high}, false alarms ${Math.round(100 * k.fa1)} → ${Math.round(100 * k.fa2)} %: ${k.ok ? 'better' : k.decided ? 'not better' : 'too few rows to judge'} (log only, nothing published)`;

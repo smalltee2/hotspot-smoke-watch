@@ -100,7 +100,7 @@ test('SILAM pairing (owner, 18 Dec 2026): the same issue hour or 1 h newer, neve
 const c5row = (iss, L, st = 'a4t:x', f = 20) => { const tI = Date.parse(iss.replace('Z', ':00Z')), tv = new Date(tI + L * HR).toISOString().slice(0, 13) + ':00Z';
   return { issued_utc: iss, valid_utc: tv, station_id: st, lead_h: String(L), forecast: String(f), raw: '15', clim_mean: '30', clim_p90: '50' }; };
 test('days 4-5 shadow: pooled training rows are climfc at 36-72 h plus cams5 at 72-96 h, measured and past only, within LL.days', () => {
-  assert.deepEqual(LL5.leads, [72, 84, 96]); assert.equal(LL5.minRows, 1000); assert.equal(LL5.minDays, 3); assert.deepEqual(LL5.gbm, LL.gbm); assert.deepEqual(LL.leads, [36, 48, 60, 72]);
+  assert.deepEqual(LL5.leads, [72, 84, 96]); assert.equal(LL5.minRows, 1000); assert.equal(LL5.minDays, 3); assert.equal(LL5.checkDays, 21); assert.equal(LL.checkDays, 14);   // 14 days of ll5fc (about 1,375 rows a day) cannot hold highScore's 20,000 rows assert.deepEqual(LL5.gbm, LL.gbm); assert.deepEqual(LL.leads, [36, 48, 60, 72]);
   const now = Date.UTC(2026, 11, 19, 3, 40), obs = new Map(), sil = new Map();
   const mk = (iss, L) => { const c = c5row(iss, L); const r = joinRow(c, obs, sil); return r; };
   for (const L of [24, 36, 72, 84, 96, 108]) { const c = c5row('2026-12-10T00:00Z', L); obs.set(`a4t:x|${c.valid_utc.slice(0, 13)}`, 33); }

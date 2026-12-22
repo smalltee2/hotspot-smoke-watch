@@ -103,6 +103,15 @@ test('calendar-day means: rows valid at 17 UTC, leads 24 and 48, >= 18 measured 
   assert.equal(a.m2[0], 1); assert.equal(a.m2[2], 5);       // 25 vs 20
   assert.equal(m.get('b'), undefined);
 });
+test('daily means: without the blend of the station (no fresh value at issue) the mean of the published hourly series is scored', async () => {
+  const { scoreDays } = await import('./accuracy.mjs');
+  const H = 3600e3, day = Date.parse('2026-12-23T17:00Z'), obs = new Map();
+  for (const id of ['a', 'b', 'c']) for (let q = 0; q < 24; q++) obs.set(`${id}|${new Date(day - q * H).toISOString().slice(0, 13)}`, 20);
+  const row = (id, x) => ({ station_id: id, lead_h: '24', valid_utc: '2026-12-23T17:00Z', obs_basis: 'h', monitor: '1', blend24: '', blend24A: '', blend24ML: '', blend24Pub: '', ...x });
+  const m = scoreDays([row('a', { mean24Pub: '23' }), row('b', { blend24ML: '25', mean24Pub: '23' }), row('c', {})], obs, day + 5 * H);
+  assert.equal(m.get('a').m1[2], 3); assert.equal(m.get('b').m1[2], 5);   // the blend comes first
+  assert.equal(m.get('c'), undefined);                                     // rows before 22 Dec 2026: no forecast, no score
+});
 test('NRMSE from the sums', async () => {
   const { nrmseOf } = await import('./accuracy.mjs');
   const a = NEW(); const P = [[10, 12], [22, 18], [30, 33], [41, 38]]; P.forEach(([f, o]) => addPair(a, f, o));

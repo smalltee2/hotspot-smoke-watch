@@ -4517,7 +4517,7 @@ function accTable(g){ if(g?.out) return `<p class="note">${T('The forecast is ch
     (PUBLIC?'':row(T('Days above 37.5 warned in time','วันที่ฝุ่นเกิน 37.5 ที่เตือนทัน'),accHighD)+
     row(T('Warnings that did not happen','เตือนแล้วไม่เกินจริง'),accFAD))+
     row(T('Tendency','แนวโน้ม'),accTend)+'</tbody></table></div>'+
-    `<p class="note accd2">${T('Daily mean PM₂.₅ (00–24 h, the Thai AQI basis), last 30 days. Accuracy = 100 − NRMSE (RMSE ÷ the mean measured value × 100). Further ahead (days 3–4) is not scored yet: use it for the trend.','ค่าเฉลี่ย PM₂.₅ รายวัน (00–24 น. ฐานของ AQI ไทย) 30 วันล่าสุด ความแม่นยำ = 100 − NRMSE (RMSE ÷ ค่าเฉลี่ยที่วัดได้ × 100) ไกลกว่านี้ (วันที่ 3–4) ยังไม่มีผลตรวจ ใช้ดูแนวโน้ม')}</p>`; }
+    `<p class="note accd2">${T('Daily mean PM₂.₅ (00–24 h, the Thai AQI basis), last 30 days. A day counts when the station measured at least 18 hours and a daily forecast was logged, so some stations have fewer than 30 days. Accuracy = 100 − NRMSE (RMSE ÷ the mean measured value × 100). Further ahead (days 3–4) is not scored yet: use it for the trend.','ค่าเฉลี่ย PM₂.₅ รายวัน (00–24 น. ฐานของ AQI ไทย) 30 วันล่าสุด นับเฉพาะวันที่สถานีมีค่าวัดอย่างน้อย 18 ชั่วโมงและมีค่าพยากรณ์รายวันบันทึกไว้ บางสถานีจึงมีไม่ครบ 30 วัน ความแม่นยำ = 100 − NRMSE (RMSE ÷ ค่าเฉลี่ยที่วัดได้ × 100) ไกลกว่านี้ (วันที่ 3–4) ยังไม่มีผลตรวจ ใช้ดูแนวโน้ม')}</p>`; }
 function accWhere(){ if(ACC_AT) return {...ACC_AT,mine:false,st:true}; if(hereLL) return {lat:hereLL.lat,lon:hereLL.lon,mine:true}; const c=map.getCenter(); return {lat:c.lat,lon:c.lng,mine:false}; }
 function renderAcc(){
   renderRefSum(); renderLcSum(); const box=$('accBox'); if(!box) return; box.hidden=!ACCD; if(!ACCD) return;

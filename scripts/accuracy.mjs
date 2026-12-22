@@ -21,6 +21,10 @@
 // fcst log by scripts/longlead.mjs), else the learned correction, else the assimilated chain, else the Kalman one.
 // On 30 Nov - 7 Dec 2026 the 48-h forecast before the blend scored RMSE 13.9, 84 of 717 high hours caught, false alarms 61 %; the
 // published one RMSE 11.0, 77 of 717, 54 %: without these columns "two days ahead" was not the forecast the page showed.
+// Daily means at a station with no fresh 24-h mean of its own at issue (Air4Thai sends some stations no values in the evening, so at
+// 00 h Thai time their newest value is too old): the page then shows the plain mean of the published hourly series, logged as
+// mean24Pub since 22 Dec 2026 and scored here where the blend24 columns are empty. Until then such days had no forecast to score:
+// 507 of the 3,150 station-days of 22 Nov - 21 Dec 2026, about 15 monitors with 0-2 days (rows logged before keep that gap).
 // Run: node scripts/accuracy.mjs   (after update.mjs; reads data/latest.json for the station names and places)
 //      node scripts/accuracy.mjs silam|geos   the same for a second model's chain (developer page): its forecast logs
 //      (data/history/<model>/), the same measurements, its page file data/<model>/latest.json; writes data/<model>/accuracy.json
@@ -72,6 +76,8 @@ export function scores(a, minN = 1) {
  *  Returns Map id -> { s: next hours, l: next day, d2: two days ahead, y1 / y2: daily mean 24 h / 48 h ahead } (sums) over the last ACC.days days. */
 const getSt = (out, id) => { let s = out.get(id); if (!s) out.set(id, s = { s: NEW(), l: NEW(), d2: NEW(), y1: NEW(), y2: NEW(), m1: NEW(), m2: NEW() }); return s; };
 const MONTH = Object.fromEntries(Object.entries(ACC.month.leads).map(([k, L]) => [L, k]));
+/** the forecast 24-h mean the page showed: the blend with the station's own 24-h mean, else the mean of the published hourly series */
+export const day24 = r => first(r.blend24Pub, r.blend24ML, r.blend24A, r.blend24, r.mean24Pub);
 /** Calendar-day means over the last ACC.month.days days: rows valid at 17 UTC (24:00 Thai time) with lead 24 or 48 h (they are in
  *  the logs of the runs issued at 17 UTC), the published 24-h mean forecast against the mean of the 24 measured hours of that Thai
  *  day (>= 18 hours). Adds to out (Map id -> sums) under m1 (24 h ahead) and m2 (48 h ahead). */
@@ -82,7 +88,7 @@ export function scoreDays(rows, obs, tEnd, isMonitor = () => true, out = new Map
     const mon = r.monitor === '0' ? false : r.monitor === '1' ? true : isMonitor(r.station_id); if (mon !== want) continue;
     const tv = Date.parse(r.valid_utc); if (!(tv > t0 && tv <= tEnd)) continue;
     const key = `${r.station_id}|${L}|${r.valid_utc.slice(0, 13)}`; if (seen.has(key)) continue; seen.add(key);
-    const f24 = first(r.blend24Pub, r.blend24ML, r.blend24A, r.blend24); if (f24 == null) continue;
+    const f24 = day24(r); if (f24 == null) continue;
     let su = 0, n = 0; for (let q = 0; q < 24; q++) { const v = obs.get(`${r.station_id}|${k13(tv - q * H)}`); if (v != null) { su += v; n++; } }
     if (n >= ACC.minHours24) addPair(getSt(out, r.station_id)[k], f24, su / n);
   }
@@ -98,7 +104,7 @@ export function scoreRows(rows, obs, tEnd, isMonitor = () => true, out = new Map
     const get = () => getSt(out, r.station_id);
     const o = obs.get(`${r.station_id}|${r.valid_utc.slice(0, 13)}`), f = first(r.correctedPub, r.correctedML, r.correctedA, r.corrected);
     if (hz && o != null && f != null) addPair(get()[hz], f, o);
-    if (dz) { const f24 = first(r.blend24Pub, r.blend24ML, r.blend24A, r.blend24); let su = 0, n = 0;
+    if (dz) { const f24 = day24(r); let su = 0, n = 0;
       for (let q = 0; q < 24; q++) { const v = obs.get(`${r.station_id}|${k13(tv - q * H)}`); if (v != null) { su += v; n++; } }
       if (f24 != null && n >= ACC.minHours24) addPair(get()[dz], f24, su / n); }
   }

@@ -1762,9 +1762,13 @@ async function main() {
       // what the page shows where the climatology blend changed the series (7 Dec 2026): the columns before these keep the forecast
       // before the blend (the fits, the learning and the gates read those); the scores of the published forecast (accuracy.mjs,
       // perf.mjs, warnscore.mjs) read these first. Empty for a station the blend does not touch.
-      pubOf.get(s.id)?.corr?.[j] ?? '', pubOf.get(s.id)?.fc24?.[j] ?? '']); }   // the live correction and the candidate v2, whichever is published (correctedML); the series without / with the nowcast
+      pubOf.get(s.id)?.corr?.[j] ?? '', pubOf.get(s.id)?.fc24?.[j] ?? '',
+      // the plain mean of the published hourly series over the 24 h ending there (22 Dec 2026), at leads >= 24 h only (all 24 hours are
+      // forecast): the daily mean the page shows at a station without a fresh 24-h mean of its own, where the blend24 columns are
+      // empty; before, such days had no forecast to score (accuracy.mjs). Last column: longlead.mjs updates it with correctedPub.
+      L >= 24 && !s.avg24 ? m24(pubOf.get(s.id)?.corr || s.corrM || s.corrA || s.corr, j) : '']); }   // the live correction and the candidate v2, whichever is published (correctedML); the series without / with the nowcast
   const fcstFile = path.join(hdir, `fcst-${stamp}.csv`);   // one file per issue hour: a second run in the same hour must not double-count it
-  if (logSlot && await fs.access(fcstFile).then(() => false, () => true)) await appendCSV(fcstFile, 'issued_utc,valid_utc,station_id,lead_h,cams_raw,corrected,cams24,corr24,blend24,obs_basis,correctedA,blend24A,correctedML,blend24ML,' + FEAT_COLS.join(',') + ',monitor,correctedML1,correctedML2,correctedPre,correctedNC,correctedPreDS,correctedPub,blend24Pub', fRows);
+  if (logSlot && await fs.access(fcstFile).then(() => false, () => true)) await appendCSV(fcstFile, 'issued_utc,valid_utc,station_id,lead_h,cams_raw,corrected,cams24,corr24,blend24,obs_basis,correctedA,blend24A,correctedML,blend24ML,' + FEAT_COLS.join(',') + ',monitor,correctedML1,correctedML2,correctedPre,correctedNC,correctedPreDS,correctedPub,blend24Pub,mean24Pub', fRows);
   else if (logSlot) log(`forecast log for ${stamp} already written this hour`);
   // long-lead forecasts beside the station climatology, to fit CFG.climBlend (scripts/fit_clim_blend.mjs): the hourly forecast F
   // before the climatology blend (outStations, not the published copy: the fit must not learn from its own output) and the

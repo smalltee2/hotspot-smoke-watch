@@ -218,13 +218,15 @@ export const checkLine = k => `long-lead check (${k.days} days to ${new Date(k.d
   `forecast → ll: ETS ${k.ets1} → ${k.ets2} (95 % lower bound of the difference ${k.etsLo ?? '–'}), RMSE ${k.rmse1} → ${k.rmse2}, frequency bias ${k.bias1} → ${k.bias2}, ` +
   `caught ${k.hit1} → ${k.hit2} of ${k.high}, false alarms ${Math.round(100 * k.fa1)} → ${Math.round(100 * k.fa2)} %: ${k.ok ? 'passes, ll published' : k.decided ? 'fails, ll not published' : 'too few rows, ll not published'}`;
 
-/** the fcst log of this issue: the published value at the leads ll changed (correctedPub, blend24Pub) -> rows changed */
+/** mean of the hourly series over the 24 h ending at index j (>= 18 values), as the mean24Pub column of update.mjs; '' where there is none */
+export const mean24 = (arr, j) => { let s = 0, n = 0; for (let q = Math.max(0, j - 23); q <= j; q++) if (arr?.[q] != null) { s += arr[q]; n++; } return n >= 18 ? Math.round(s / n * 10) / 10 : ''; };
+/** the fcst log of this issue: the published value at the leads ll changed (correctedPub, blend24Pub, mean24Pub) -> rows changed */
 export function patchFcst(txt, issued, pub, jNow) {
-  const L = txt.split('\n'), h = L[0].split(','), ci = k => h.indexOf(k), iI = ci('issued_utc'), iS = ci('station_id'), iL = ci('lead_h'), iM = ci('monitor'), iP = ci('correctedPub'), iB = ci('blend24Pub');
+  const L = txt.split('\n'), h = L[0].split(','), ci = k => h.indexOf(k), iI = ci('issued_utc'), iS = ci('station_id'), iL = ci('lead_h'), iM = ci('monitor'), iP = ci('correctedPub'), iB = ci('blend24Pub'), iD = ci('mean24Pub');
   if ([iI, iS, iL, iM, iP, iB].some(i => i < 0)) return { txt, n: 0 }; let n = 0;
   for (let q = 1; q < L.length; q++) { if (!L[q]) continue; const v = L[q].split(','); if (v.length !== h.length || v[iI] !== issued || v[iM] !== '1') continue;
     const p = pub.get(v[iS]), lead = +v[iL]; if (!p || !(pubW(lead) > 0)) continue; const j = jNow + lead;
-    if (p.corr[j] == null) continue; v[iP] = p.corr[j]; v[iB] = p.fc24?.[j] ?? v[iB]; L[q] = v.join(','); n++; }
+    if (p.corr[j] == null) continue; v[iP] = p.corr[j]; v[iB] = p.fc24?.[j] ?? v[iB]; if (iD >= 0) v[iD] = mean24(p.corr, j); L[q] = v.join(','); n++; }
   return { txt: L.join('\n'), n };
 }
 

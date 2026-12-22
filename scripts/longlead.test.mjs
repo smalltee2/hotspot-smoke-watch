@@ -71,6 +71,11 @@ test('fcst log: correctedPub / blend24Pub of this issue at the leads ll changed,
   const r = patchFcst(txt, 'I', pub, 24); assert.equal(r.n, 1);
   assert.deepEqual(r.txt.split('\n').slice(1, 5), ['I,V,a4t:x,24,1,,', 'I,V,a4t:x,48,1,72,72.5', 'I,V,ls:1,48,0,,', 'J,V,a4t:x,48,1,,']);
 });
+test('fcst log: mean24Pub follows the published hourly series where ll changed it', () => {
+  const txt = 'issued_utc,valid_utc,station_id,lead_h,monitor,correctedPub,blend24Pub,mean24Pub\nI,V,a4t:x,24,1,,,9\nI,V,a4t:x,48,1,,,9\n';
+  const r = patchFcst(txt, 'I', new Map([['a4t:x', { corr: hours.map((_, j) => j), fc24: null }]]), 24);
+  assert.deepEqual(r.txt.split('\n').slice(1, 3), ['I,V,a4t:x,24,1,,,9', 'I,V,a4t:x,48,1,72,,60.5']);   // mean of 49 … 72; no blend: that column stays empty
+});
 test('SILAM pairing (owner, 18 Dec 2026): the same issue hour or 1 h newer, never older or 2 h newer; same valid hour, CAMS lead', () => {
   const I = Date.UTC(2026, 11, 18, 5), m = 60e3; assert.equal(SIL_NEWER_H, 1);
   assert.equal(silamOffset(I + 31 * m, I + 58 * m), 0);                            // CAMS run 05:31, SILAM chain 05:58

@@ -1,7 +1,7 @@
 // Unit tests of the glass menu frames: node --test glass/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pillBox, placePill, nextCompact } from './nav.mjs';
+import { pillBox, placePill, nextCompact, watchCompact } from './nav.mjs';
 import { cssRgb, paneOf, measurePanes, MAX_PANES, PANE_SELECTOR } from './water.mjs';
 
 /** The few element features placePill uses. */
@@ -56,6 +56,25 @@ test('bottom bar: small on the way down, full on the way up, never near the top'
   assert.equal(nextCompact(false, 197, 200), false);
   assert.equal(nextCompact(true, 150, 200), false);
   assert.equal(nextCompact(false, 207, 200), true);
+});
+
+test('bottom bar: small again on the way down after the sheet was lowered and raised (sync)', () => {
+  let scroll = null, enabled = true; const seen = [];
+  const scroller = { scrollTop: 0, addEventListener: (_, f) => { scroll = f; }, removeEventListener: () => { scroll = null; } };
+  const stop = watchCompact(scroller, (c) => seen.push(c), () => enabled);
+  const to = (y) => { scroller.scrollTop = y; scroll(); };
+  to(120); to(220);
+  assert.deepEqual(seen, [true]);
+  enabled = false; stop.sync();          // the sheet is lowered to its peek: full, and the watcher knows
+  assert.deepEqual(seen, [true, false]);
+  enabled = true; stop.sync();           // raised again, nothing read yet
+  assert.deepEqual(seen, [true, false]);
+  to(320);                               // read on downwards: small again (it stayed full before 23 Dec 2026)
+  assert.deepEqual(seen, [true, false, true]);
+  stop();
+  assert.deepEqual(seen, [true, false, true, false]);
+  assert.equal(scroll, null);
+  assert.equal(typeof watchCompact(null, () => {}, () => true).sync, 'undefined');   // no scroller: the caller's ?.() does nothing
 });
 
 test('colours: computed colours in the forms browsers return', () => {

@@ -189,7 +189,7 @@ function renderSummary(){
   const ssR=ref?1-pub.mse/ref.mse:null, ssW=raw?1-pub.mse/raw.mse:null, u=unitOf(m);
   const T=(v,l,cls='')=>`<div class="tile"><b class="${cls}">${v}</b><span>${esc(l)}</span></div>`;
   $('tiles').innerHTML=T(fmt(pub.rmse),`RMSE, ${lab(P.published)} (${u})`)+T(fmt(raw?.rmse),`RMSE, ${lab(P.raw)}`)+T(fmt(ref?.rmse),`RMSE, ${lab(P.ref)}`)+
-    T(sgn(ssR),`skill vs ${lab(P.ref)}`,ssR>0?'pos':'neg')+T(sgn(ssW),`skill vs ${lab(P.raw)}`,ssW>0?'pos':'neg')+
+    T(sgn(ssR),`skill vs ${lab(P.ref)}`,ssR==null?'':ssR>0?'pos':'neg')+T(sgn(ssW),`skill vs ${lab(P.raw)}`,ssW==null?'':ssW>0?'pos':'neg')+   // no red on a dash (no reference or raw pairs)
     T(sgn(pub.bias),`mean bias (${u})`)+T(fmt(pub.r),'correlation r (mean of days)')+
     T(`${pub.n}`,`pairs over ${pub.days} day(s); observed mean ${fmt(pub.obsMean,P.decimals)} ${u}`)+
     T(st.length?`${Math.round(100*better/st.length)} %`:'–',`stations beating ${lab(P.ref)} (all days, ${st.length} stations)`);

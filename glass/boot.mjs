@@ -16,9 +16,9 @@ watchPill(document.getElementById('tabbar'), '[aria-current="page"]');
 const aside = document.querySelector('main > aside');
 const compactOn = () => phone.matches && B.dataset.sheet !== 'peek';
 const stopCompact = watchCompact(aside, (c) => B.classList.toggle('bar-compact', c), compactOn);
-new MutationObserver(() => { if (!compactOn()) B.classList.remove('bar-compact'); }).observe(B, { attributes: true, attributeFilter: ['data-sheet'] });
-phone.addEventListener('change', () => B.classList.remove('bar-compact'));
-void stopCompact;
+// the sheet lowered or raised, the layout changed: through the watcher, so that its own state follows (stopCompact.sync)
+new MutationObserver(() => stopCompact.sync?.()).observe(B, { attributes: true, attributeFilter: ['data-sheet'] });
+phone.addEventListener('change', () => stopCompact.sync?.());
 
 // Water: the wide layout only, not when transparency is turned down, and only where the CSS glass works too.
 const wide = matchMedia('(min-width: 861px)');

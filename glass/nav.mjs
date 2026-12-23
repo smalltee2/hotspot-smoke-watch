@@ -49,7 +49,9 @@ export function nextCompact(prev, y, lastY) {
 }
 
 /** Calls onChange(compact) as the scroller is read down or up (see nextCompact) while enabled() is true; false otherwise.
- *  Returns the stop function. */
+ *  Returns the stop function; its `sync` reads the scroller once more without a scroll (for a change of enabled(): before 23 Dec
+ *  2026 the caller took the mark off the page itself, the state kept here stayed "small", and the bar then stayed full on the
+ *  way down until the reader had scrolled up once). */
 export function watchCompact(scroller, onChange, enabled) {
   if (!scroller) return () => {};
   let compact = false, last = scroller.scrollTop;
@@ -61,5 +63,7 @@ export function watchCompact(scroller, onChange, enabled) {
     if (Math.abs(y - last) > 6) last = y;
   };
   scroller.addEventListener('scroll', on, { passive: true });
-  return () => { scroller.removeEventListener('scroll', on); set(false); };
+  const stop = () => { scroller.removeEventListener('scroll', on); set(false); };
+  stop.sync = on;
+  return stop;
 }

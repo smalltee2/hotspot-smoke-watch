@@ -1716,7 +1716,8 @@ const TOWN_TH={'Aranyaprathet':'อรัญประเทศ','Bua Yai':'บ�
   'Tachileik':'ท่าขี้เหล็ก','Kengtung':'เชียงตุง','Taunggyi':'ตองยี','Mandalay':'มัณฑะเลย์','Yangon':'ย่างกุ้ง','Hanoi':'ฮานอย','Phnom Penh':'พนมเปญ','Siem Reap':'เสียมราฐ',
   'My location':'ตำแหน่งของฉัน'};
 const _townTH=new Map();
-function townName(r){ const mp=/^(?:My point|จุดของฉัน) (\d+)$/.exec(r.name); if(mp) return T('My point','จุดของฉัน')+' '+mp[1];
+function townName(r){ const ml=/^My location( \d+)?$/.exec(r.name); if(ml) return T('My location','ตำแหน่งของฉัน')+(ml[1]||'');
+  const mp=/^(?:My point|จุดของฉัน) (\d+)$/.exec(r.name); if(mp) return T('My point','จุดของฉัน')+' '+mp[1];
   if(LANG!=='th') return r.name; if(TOWN_TH[r.name]) return TOWN_TH[r.name];
   if(r.kind==='cap'&&r.cc==='TH'&&typeof provinceOf==='function'){ if(!_townTH.has(r.name)){const p=provinceOf(r.lat,r.lon); _townTH.set(r.name,p&&p.th||r.name);} return _townTH.get(r.name); }
   return r.name; }
@@ -1917,12 +1918,13 @@ let gibsLayer=null;
 function setGibs(){
   let on=false; try{ on=layerMode()==='nasa'; }catch(e){} const gd=$('gibsDate');   // its own layer: no PM2.5, smoke, rain or temperature colours over it
   if(!on){ if(gibsLayer){map.removeLayer(gibsLayer);gibsLayer=null;} if(gd) gd.hidden=true; return; }
-  const day=gibsDate(); if(gibsLayer&&gibsLayer._day===day) return; if(gibsLayer) map.removeLayer(gibsLayer);
+  const day=gibsDate(); if(gd) gd.textContent=T('NASA image of ','ภาพ NASA วันที่ ')+new Date(day+'T12:00:00Z').toLocaleDateString(LOC(),{day:'numeric',month:'short',year:'numeric'});   // before the return below: it follows the language too
+  if(gibsLayer&&gibsLayer._day===day) return; if(gibsLayer) map.removeLayer(gibsLayer);
   gibsLayer=L.tileLayer(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/${day}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`,
     {maxZoom:16,maxNativeZoom:9,zIndex:5,attribution:'Imagery: NASA GIBS / EOSDIS, VIIRS true colour '+day})
     .on('tileerror',e=>{ const im=e.tile, k=+(im.dataset.alt||0), alt=['VIIRS_NOAA21','VIIRS_SNPP'][k]; if(alt){ im.dataset.alt=k+1; im.src=im.src.replace(/VIIRS_(NOAA20|NOAA21|SNPP)/,alt); } })
     .addTo(map); gibsLayer._day=day;
-  if(gd){ gd.hidden=false; gd.textContent=T('NASA image of ','ภาพ NASA วันที่ ')+new Date(day+'T12:00:00Z').toLocaleDateString(LOC(),{day:'numeric',month:'short',year:'numeric'}); }
+  if(gd) gd.hidden=false;
 }
 // day of the NASA image: the day of the slider time, never after today; today's image only from 17:00 Thai time (overpass ≈13:30 + latency)
 function gibsDate(){ const now=Date.now(); let ct=null; try{ ct=curT(); }catch(e){} const t=Math.min(ct??now,now), dk=x=>Math.floor((x+BKK_)/864e5);
@@ -2038,7 +2040,7 @@ function setTiles(){
   $('bmSel').value=bm;
 }
 // phones: the credits line is cut to one line; a tap shows it in full, another tap folds it again
-{ const c=map.attributionControl.getContainer(); c.title=T('Map credits (tap to show all)','เครดิตแผนที่ (แตะเพื่อดูทั้งหมด)');
+{ const c=map.attributionControl.getContainer(); c.dataset.ten='Map credits (tap to show all)'; c.dataset.tth='เครดิตแผนที่ (แตะเพื่อดูทั้งหมด)'; c.title=T(c.dataset.ten,c.dataset.tth);
   c.addEventListener('click',e=>{ if(!e.target.closest('a')) c.classList.toggle('open'); }); }
 function setBasemap(k){bm=k;store.set('hsw.basemap2',k);setTiles();}
 $('bmSel').onchange=e=>setBasemap(e.target.value);
@@ -2536,7 +2538,7 @@ const aOn=()=>!!$('useAssim')&&$('useAssim').checked;
 const useA=()=>aOn()&&!!(P.data&&P.data.assim&&P.data.assim.status==='ok');
 const curRK=()=>P.data?(aOn()&&P.data.rkA?P.data.rkA:P.data.rk):null;
 // the self-learning correction (corrM/fc24M) is present only once a learned expert has earned weight; it sits on top of the assimilated chain
-// learned map correction r̂(lat,lon,t): kriged station corrections every 3 h to 48 h (pipeline), bilinear in space, linear in time,
+// learned map correction r̂(lat,lon,t): kriged station corrections every 3 h to 24 h (pipeline), bilinear in space, linear in time,
 // zero beyond the last field; applied as (C+1)·e^r̂ − 1 on top of the assimilated, kriged map
 // the field is a separate file (data/ml-field.json, 0.1°, integers ×scale stored as differences along x); older runs kept it inside latest.json
 let MLF=null;
@@ -2558,7 +2560,8 @@ function mlAt(lat,lon,t){ const M=MLF; if(!M||!aOn()) return 0;
   const L=(t-M.t0)/HR; if(L<=0) return 0; const Ls=M.leads; if(L>Ls[Ls.length-1]) return 0;
   let k=0; while(k<Ls.length-1&&Ls[k+1]<L) k++; const a=k<Ls.length-1?(L-Ls[k])/(Ls[k+1]-Ls[k]):0;
   const g=(vals)=>sampleRegular({lon0:M.lon0,lat0:M.lat0,step:M.step,nx:M.nx,ny:M.ny,values:vals},lat,lon)??0;
-  const v0=g(M.values[k]), v1=k<Ls.length-1?g(M.values[k+1]):v0; const r=(L<Ls[0]?L/Ls[0]:1)*((1-a)*v0+a*v1);   // ramps from 0 at now to the first field
+  const v0=g(M.values[k]), v1=k<Ls.length-1?g(M.values[k+1]):v0; const r=(L<Ls[0]?L/Ls[0]:1)*((1-a)*v0+a*v1);   // ramps from 0 at now to the first field; before it a < 0, so the field carries on the trend of the first two.
+  // Kept on a test (17 Nov - 23 Dec 2026, 1 h ahead at the monitors, 78,323 pairs): the plain ramp (L/3 of the first field) had a larger RMSE (10.77 against 10.70) and more false alarms (32.3 against 30.9 %)
   return Math.max(-Math.LN2,Math.min(Math.LN2,r)); }
 const sCorr=s=>aOn()&&s.corrM?s.corrM:aOn()&&s.corrA?s.corrA:s.corr, sFc24=s=>aOn()&&s.corrM?s.fc24M:aOn()&&s.corrA?s.fc24A:s.fc24;
 function rkX(c,lat,lon,t){
@@ -2957,7 +2960,7 @@ function bandFor(v){ if(usScale()){const b=US_BANDS.find(b=>v<=b.max); return {c
 const MS_BANDS=[{max:15,color:'#3b9fd9'},{max:25,color:'#5ec26a'},{max:37.5,color:'#f2d33c'},{max:50,color:'#f5a623'},{max:75,color:'#e8541b'},
   {max:100,color:'#c62828'},{max:150,color:'#8e24aa'},{max:200,color:'#5d1f6b'},{max:Infinity,color:'#2b0f33'}];
 const msScale=()=>unitMode()==='ug'||unitMode()==='ug24';
-// µg/m³ views of the total map use MAP_BANDS, the same as the fire-smoke layer (see rampColor)
+// µg/m³ views of the total map use THAI_STOPS, the same as the fire-smoke layer (see rampColor)
 // map scale for µg/m³ (total and fire smoke): rainbow colours on uneven bands, fine where most values lie and aligned with the Thai
 // PCD 24-h categories (15 / 25 / 37.5 / 75) and the WHO 24-h guideline (15): warm colours start at the Thai standard of 37.5
 const MAP_BANDS=[{max:10,color:'#d6f0fb'},{max:15,color:'#94d6f4'},{max:25,color:'#3fb3e6'},{max:37.5,color:'#45bf8f'},{max:50,color:'#b5dc45'},
@@ -3040,7 +3043,6 @@ function drawGrid(){
   let so=G.lat0, w=G.lon0, n=G.lat0+(G.ny-1)*G.step, e=G.lon0+(G.nx-1)*G.step;
   if(R){so=Math.max(so,R.bbox[1]-.2); w=Math.max(w,R.bbox[0]-.2); n=Math.min(n,R.bbox[3]+.2); e=Math.min(e,R.bbox[2]+.2);}
   const fine=layerMode()==='fine', avg=avg24(), ms=msScale();
-  // 24-h means cost 24 fields per frame, so they run on a coarser grid
   const cell=0.025;   // every view is drawn at the 0.025° grid of the map correction (no coarsening for large views or 24-h means)
   const fx=Math.ceil((e-w)/cell), fy=Math.ceil((n-so)/cell);
   let F;
@@ -3332,8 +3334,7 @@ function a4tPair(s,i){
   const model=want24?meanBack(mapAt,i):mapAt(i), raw=want24?meanBack(rawAt,i):rawAt(i); if(model==null) return null;
   return {meas,model,raw,basis:want24?'24':'1',t:H[i]};
 }
-// the newest hour with an Air4Thai measurement at any station in the region (index into P.data.hours), or -1
-// the newest hour that most stations have (owner, 2 Dec 2026): the hourly stations only (the Bangkok feed's 24-h means carry the live
+// index into P.data.hours, or -1: the newest hour that most stations have (owner, 2 Dec 2026): the hourly stations only (the Bangkok feed's 24-h means carry the live
 // feed's time, an hour ahead), and an hour that at least half of the stations reporting in the last 6 h have, so "Show" does not
 // open an hour where only a few early stations are measured
 function a4tLatestIdx(){ const cnt=new Map(); let n=0, last=-1;
@@ -3345,9 +3346,10 @@ function a4tLatestIdx(){ const cnt=new Map(); let n=0, last=-1;
 // obsWhen (owner, 2 Dec 2026): every place that reports a measured value also says when it was measured. Air4Thai hourly
 // values are means of the hour ending at their time (a range); 24-h means say the hour they run to; other readings their time.
 // short=true leaves the date out (same-day texts).
-const obsWhen=(s,t,is24,short)=>{ if(t==null) return ''; const h=x=>hm(x), day=short?'':fmtT(t).replace(/\s*\S+$/,'')+' ';
+const fmtDay=t=>new Date(t).toLocaleDateString(LOC(),{weekday:'short',day:'numeric',month:'short',timeZone:'Asia/Bangkok'});   // the day alone: cutting the hour off fmtT() left "01:00" on a 12-hour clock
+const obsWhen=(s,t,is24,short)=>{ if(t==null) return ''; const h=x=>hm(x), day=short?'':fmtDay(t)+' ';
   return is24?`${T('24-h mean to','เฉลี่ย 24 ชม. ถึง')} ${short?h(t):fmtT(t)}`:(s&&s.hourly&&isA4t(s))?`${T('1-h mean','เฉลี่ย 1 ชม.')} ${day}${h(t-HR)}–${h(t)}`:`${T('at','เมื่อ')} ${short?h(t):fmtT(t)}`; };
-const fmtHourEnd=t=>{ const h=x=>new Date(x).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'}); return `${fmtT(t-HR).replace(/\s*\S+$/,'')} ${h(t-HR)}–${h(t)}`; };
+const fmtHourEnd=t=>{ const h=x=>new Date(x).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'}); return `${fmtDay(t-HR)} ${h(t-HR)}–${h(t)}`; };
 let a4tNote=null;   // map note when the slider hour has no measurement yet (public and developer pages)
 function a4tNoteSet(html){ if(!html){ if(a4tNote){ a4tNote.remove(); a4tNote=null; } return; }
   if(!a4tNote){ a4tNote=L.control({position:'bottomleft'}); a4tNote.onAdd=()=>{ const d=L.DomUtil.create('div','a4tnote'); L.DomEvent.disableClickPropagation(d); return d; }; a4tNote.addTo(map); }
@@ -3377,9 +3379,9 @@ function drawA4t(){
 }
 const latestNote={a4t:null,oaq:null};
 function drawLatestNote(t){
-  const parts=[];
-  if(latestNote.oaq!=null) parts.push(`${T('Latest OpenAQ readings','ค่าตรวจวัด OpenAQ ล่าสุด')}: ${fmtT(latestNote.oaq)} <button type="button" data-t="${latestNote.oaq}">${T('Show','ดู')}</button>`);
-  if(latestNote.a4t!=null) parts.push(`${T('Latest Air4Thai measurement','ค่าตรวจวัด Air4Thai ล่าสุด')}: ${fmtHourEnd(latestNote.a4t)} <button type="button" data-t="${latestNote.a4t}">${T('Show','ดู')}</button>`);
+  const parts=[], show=x=>S.times.includes(x)?` <button type="button" data-t="${x}">${T('Show','ดู')}</button>`:'';   // no button for an hour before today 00:00: the time bar does not hold it
+  if(latestNote.oaq!=null) parts.push(`${T('Latest OpenAQ readings','ค่าตรวจวัด OpenAQ ล่าสุด')}: ${fmtT(latestNote.oaq)}${show(latestNote.oaq)}`);
+  if(latestNote.a4t!=null) parts.push(`${T('Latest Air4Thai measurement','ค่าตรวจวัด Air4Thai ล่าสุด')}: ${fmtHourEnd(latestNote.a4t)}${show(latestNote.a4t)}`);
   a4tNoteSet(parts.length?parts.join('<br>')+`<br><span class="note">${T('The map shows','แผนที่แสดง')} ${fmtT(t)}${T('. Dashed circles: no reading for this hour yet.','. วงเส้นประ: ยังไม่มีค่าตรวจวัดของชั่วโมงนี้')}${latestNote.a4t!=null?T(' Air4Thai web pages show 24-h means.',' เว็บ Air4Thai แสดงค่าเฉลี่ย 24 ชม.'):''}</span>`:null);
 }
 
@@ -3441,7 +3443,8 @@ function renderHereBox(){
   {const a=$('hereAcc'); if(a) a.onclick=()=>openAcc('here');}
   if(ACC_LEVEL==='here'&&$('accBox')?.open) renderAcc();
   const b=$('hereAdd'); if(b) b.onclick=()=>{
-    S.myPts.push({name:'My location',lat:+hereLL.lat.toFixed(4),lon:+hereLL.lon.toFixed(4),cc:'★'}); ptsStore(JSON.stringify(S.myPts));
+    if(!S.myPts.some(q=>Math.abs(q.lat-hereLL.lat)<0.001&&Math.abs(q.lon-hereLL.lon)<0.001))   // the box is rebuilt with every step of the time bar: the same place (about 100 m) is kept once
+    S.myPts.push({name:ptUniq('My location'),lat:+hereLL.lat.toFixed(4),lon:+hereLL.lon.toFixed(4),cc:'★'}); ptsStore(JSON.stringify(S.myPts));
     computeReceptors(); drawTowns(); renderWarnings(); b.textContent=T('Added','เพิ่มแล้ว'); b.disabled=true;};
   const pb=$('herePush'); if(pb) pb.onclick=async()=>{ pb.disabled=true;
     try{ if(pushOn()){ await pushUnsubscribe(); toast(T('Alerts turned off.','ปิดการแจ้งเตือนแล้ว')); }
@@ -3484,7 +3487,7 @@ async function pushSubscribe(lat,lon){
 // my places for the alerts: a cell and the name shown on the page, one a cell, at most PUSH.places
 function pushPlaces(){ const seen=new Set(), out=[];
   for(const q of S.myPts){ const [la,lo]=pushCell(q.lat,q.lon), k=la+','+lo; if(seen.has(k)) continue; seen.add(k);
-    out.push({name:String(q.name==='My location'?T('My location','ตำแหน่งของฉัน'):townName(q)).slice(0,40),lat:la,lon:lo}); if(out.length>=PUSH.places) break; }
+    out.push({name:String(townName(q)).slice(0,40),lat:la,lon:lo}); if(out.length>=PUSH.places) break; }
   return out; }
 function pushIsOn(){ try{ return pushOn(); }catch(e){ return false; } }   // safe before the PUSH block has run
 function ptsStore(v){ store.set('hsw.points',v); pushPlacesSoon(); }
@@ -3549,7 +3552,7 @@ function showHere(lat,lon,acc,fly){
   if(hereLayer) map.removeLayer(hereLayer);
   const col=cssVar('--focus');
   const mk=L.circleMarker([lat,lon],{radius:7,color:'#fff',weight:2,fillColor:col,fillOpacity:1})
-    .bindTooltip(T('My location','ตำแหน่งของฉัน')).on('click',()=>openHere());
+    .bindTooltip(()=>T('My location','ตำแหน่งของฉัน')).on('click',()=>openHere());
   hereLayer=L.layerGroup([L.circle([lat,lon],{radius:Math.max(acc||0,30),color:col,weight:1,fillColor:col,fillOpacity:.12,interactive:false}),mk]).addTo(map);
   const inside=!map.options.maxBounds||map.options.maxBounds.contains([lat,lon]);
   if(fly&&inside) map.setView([lat,lon],Math.max(map.getZoom(),10),{animate:true});
@@ -5295,7 +5298,7 @@ function renderSources(){renderProvinces();
   const srcIdx=S.sources.map((s,i)=>i).filter(i=>inRegion(S.sources[i].lat,S.sources[i].lon)).slice(0,60);
   tb.innerHTML=srcIdx.map(i=>{const s=S.sources[i];const n=nearestTown(s.lat,s.lon);
     const pv=provinceOf(s.lat,s.lon);
-    return `<tr data-i="${i}" style="cursor:pointer"><td>${esc(townName(n.t))} <span class="note">${n.d.toFixed(0)} ${T('km','กม.')}${pv?' · '+esc(pv.th||pv.n):''}${s.fuel&&FINN_NAME[s.fuel]?' · '+FINN_NAME[s.fuel]:''}</span></td><td class="num">${s.n}</td><td class="num">${fmtN(s.frp)}</td><td class="num">${fmtN((s.ef??ef)*KG_PER_MJ*s.frp)}</td><td>${fmtT(s.t0)}</td></tr>`;}).join('')
+    return `<tr data-i="${i}" style="cursor:pointer"><td>${esc(townName(n.t))} <span class="note">${n.d.toFixed(0)} ${T('km','กม.')}${pv?' · '+esc(provName(pv)):''}${s.fuel&&FINN_NAME[s.fuel]?' · '+FINN_NAME[s.fuel]:''}</span></td><td class="num">${s.n}</td><td class="num">${fmtN(s.frp)}</td><td class="num">${fmtN((s.ef??ef)*KG_PER_MJ*s.frp)}</td><td>${fmtT(s.t0)}</td></tr>`;}).join('')
     || `<tr><td colspan="5" class="note">${T('No clusters.','ไม่มีกลุ่มไฟ')}</td></tr>`;
   tb.querySelectorAll('tr[data-i]').forEach(tr=>tr.onclick=()=>{const s=S.sources[+tr.dataset.i];map.flyTo([s.lat,s.lon],10);showMapOnPhone();});
 }
@@ -5542,7 +5545,7 @@ function wxSvg(H,wx){
   const rl=[prMax,prMax/2].map(v=>`<line x1="${pad}" x2="${W-padR}" y1="${Yr(v).toFixed(1)}" y2="${Yr(v).toFixed(1)}" stroke="#3a86d6" stroke-opacity=".25" stroke-dasharray="1 3"/><text x="${W-padR-1}" y="${(Yr(v)-1.5).toFixed(1)}" text-anchor="end" font-size="9" font-weight="600" fill="#3a86d6">${rf(v)} ${T('mm/h','มม./ชม.')}</text>`).join('');
   let ticks=''; H.forEach((t,i)=>{if(((t+BKK)%(24*HR))===0) ticks+=`<line x1="${X(i)}" x2="${X(i)}" y1="${bot}" y2="${bot+4}" stroke="var(--muted)"/>`+(X(i)<W-40?`<text x="${X(i)+2}" y="${Ht-5}" font-size="7.5" fill="var(--muted)">${esc(new Date(t).toLocaleDateString(LOC(),{weekday:'short',timeZone:'Asia/Bangkok'}))}</text>`:'');});   // no day name for a day that starts at the right edge: it would run off the chart
   const iNow=H.findIndex(h=>h>=now);
-  const k=WXSTORE.push({H,wx,W,pad,padR})-1;
+  const k=WXSTORE.push({H,wx,W,pad,padR})-1; delete WXSTORE[k-300];   // redrawn at every step of the time bar: old series are dropped
   return `<div class="wxblock"><div class="wxhead">${T('Temperature and rain','อุณหภูมิและฝน')}</div><div class="tablewrap"><svg class="wxsvg" data-k="${k}" style="cursor:crosshair" viewBox="0 0 ${W} ${Ht}" width="100%" role="img" aria-label="${esc(T('Temperature and rain trend','แนวโน้มอุณหภูมิและฝน'))}">
     <rect width="${W}" height="${Ht}" fill="var(--panel)"/>${tl}${bars}<path d="${d}" fill="none" stroke="#c0504d" stroke-width="1.8"/>${rl}
     ${iNow>=0?`<line x1="${X(iNow)}" x2="${X(iNow)}" y1="4" y2="${bot}" stroke="var(--fg)"/>`:''}
@@ -5561,7 +5564,7 @@ function trendBlock(H,v,opt={}){
 }
 const AREA_CACHE={key:null}, INC_FIELDS={sim:null,map:new Map()};
 function areaSeries(){
-  const k=$('region').value, key=regKey()+'|'+(ADM[2]?'D':'')+'|'+(P.data?P.data.generated:'')+'|'+(S.simInc?S.assimApplied:0)+'|'+(aOn()?'A':'-')+'|'+(T2D?T2D.key:'')+'|'+(RAINOBS?RAINOBS.key:'')+'|'+(MET?MET.fetched:'')+'|'+(WXML?WXML.t0:'')+'|'+Object.keys(RFAC).filter(k=>RFAC[k]).join(',');
+  const k=$('region').value, key=regKey()+'|'+(ADM[2]?'D':'')+'|'+(P.data?P.data.generated+(P.data.alt||''):'')+'|'+(S.simInc?S.assimApplied:0)+'|'+(aOn()?'A':'-')+'|'+(T2D?T2D.key:'')+'|'+(RAINOBS?RAINOBS.key:'')+'|'+(MET?MET.fetched:'')+'|'+(WXML?WXML.t0:'')+'|'+Object.keys(RFAC).filter(k=>RFAC[k]).join(',');
   if(AREA_CACHE.key===key) return AREA_CACHE;
   // provinces: 0.1° lattice inside Thai provinces. Area average: the same points, or on the whole-domain map a 0.25° lattice
   // over everything (so Thailand's denser lattice does not dominate the domain mean)
@@ -5643,7 +5646,7 @@ function buildSummary(){
     if(wd&&wd.vent!=null){ const c=ventCat(wd.vent); bits.push(T(`ventilation ${c.en} (day mean ${Math.round(wd.vent).toLocaleString()} m²/s)`,`การระบายอากาศ${c.th} (เฉลี่ยทั้งวัน ${Math.round(wd.vent).toLocaleString()} ม.²/วินาที)`)); }
     if(!bits.length) return null; let s=T('Weather: ','สภาพอากาศ: ')+bits.join(th?' ':', ')+(th?'':'.');
     if(w&&w.rain>=10) s+=T(' Rain helps wash particles out of the air.',' ฝนช่วยชะล้างฝุ่นออกจากอากาศ');
-    else if((wd&&wd.vent!=null&&wd.vent<2000)||(wd&&wd.spd<1.5&&(!w||w.rain<0.1))) s+=T(' Poor ventilation: smoke and dust build up near the ground.',' การระบายอากาศไม่ดี ควันและฝุ่นสะสมใกล้พื้น');
+    else if(wd&&(wd.vent!=null?wd.vent<2000:wd.spd<1.5&&(!w||w.rain<0.1))) s+=T(' Poor ventilation: smoke and dust build up near the ground.',' การระบายอากาศไม่ดี ควันและฝุ่นสะสมใกล้พื้น');
     return s; };
   // spread over the area (owner, 27 Nov 2026): an area mean takes in sea and clean hills, so it can read "very good" while parts of
   // the map are high. Each day is also judged over sub-areas — the districts of a province, else the provinces of any country in
@@ -5798,7 +5801,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
   const sc=document.querySelector('.scrub'), hb=$('scrubHide');
   const setMin=on=>{ if(!sc||!hb) return; sc.classList.toggle('min',on); hb.setAttribute('aria-expanded',String(!on));
     hb.textContent=on?T('SHOW ▴','แสดง ▴'):T('HIDE ▾','ซ่อน ▾'); store.set('hsw.scrubMin',on?'1':'0'); };
-  if(hb&&tbar()){ hb.onclick=()=>setMin(!sc.classList.contains('min')); setMin(store.get('hsw.scrubMin')==='1'); }
+  if(hb&&tbar()){ hb.onclick=()=>setMin(!sc.classList.contains('min')); setMin(store.get('hsw.scrubMin')==='1'); S.scrubRelabel=()=>setMin(sc.classList.contains('min')); }
   const bar=$('dayBar');
   if(tbar()&&bar){ let drag=false;
     const at=e=>{ const b=document.elementFromPoint(e.clientX,Math.max(bar.getBoundingClientRect().top+2,Math.min(e.clientY,bar.getBoundingClientRect().bottom-2)))?.closest('#dayBar button');
@@ -5875,14 +5878,15 @@ function bandKey(el,u){ if(!el) return; let rows;
   el.innerHTML=rows.map(w=>`<div><i style="background:linear-gradient(to right,${w.cols.join(',')})"></i><span>${esc(w.name)}</span><b>${w.range}</b></div>`).join(''); }
 function renderLegend(){
   const u=unitMode(), bar=$('legBar'), ticks=$('legTicks'); epaBar($('fireBar'),$('fireTicks'),'1'); bandKey($('legKey'),u); bandKey($('fireKey'),'ug');
-  if(u.startsWith('us')){ gradBar(bar,[[0,0],[9,9/285.4],[35.4,35.4/285.4],[55.4,55.4/285.4],[125.4,125.4/285.4],[225.4,225.4/285.4],[325.4,1]],US_STOPS);
-    ticks.innerHTML=['0','50','100','150','200','300','500'].map(t=>`<span>${t}</span>`).join(''); }
-  else if(u==='ug'||u==='ug24') epaBar(bar,ticks,'0');   // same colour bar and scale as the fire-smoke layer
-  else { gradBar(bar,[[0,0],[15,.15],[25,.25],[37.5,.375],[75,.75],[100,1]],THAI_STOPS);
-    ticks.innerHTML=(u.startsWith('th')?['0','25','50','100','200','']:['0','15','25','37.5','75','']).map(t=>`<span>${t}</span>`).join(''); }
+  // AQI views: equal blocks between the band limits (as the µg/m³ bar), each label at its colour
+  const aqiBar=(lims,labels,S_)=>{ const n=lims.length-1; gradBar(bar,lims.map((v,k)=>[v,k/n]),S_);
+    ticks.innerHTML='<span style="position:relative;display:block;width:100%;height:1.1em">'+labels.map((t,k)=>`<span style="position:absolute;left:${k/n*100}%;transform:translateX(${k===0?'0':k===n?'-100%':'-50%'})">${t}</span>`).join('')+'</span>'; };
+  if(u.startsWith('us')) aqiBar([0,9,35.4,55.4,125.4,225.4,325.4],['0','50','100','150','200','300','500'],US_STOPS);
+  else if(u.startsWith('th')) aqiBar([0,15,25,37.5,75,100],['0','25','50','100','200'],THAI_STOPS);
+  else epaBar(bar,ticks,'0');   // same colour bar and scale as the fire-smoke layer
   $('legNote').textContent=LANG==='th'
     ? ({ug:'PM₂.₅ รายชั่วโมง (µg/m³)',ug24:'PM₂.₅ เฉลี่ย 24 ชม. (µg/m³)',th:'AQI ไทยจากค่าเฉลี่ย 24 ชม. (คพ. 2566)',thH:'AQI ไทยจากค่ารายชั่วโมง (เกณฑ์ คพ. กำหนดไว้สำหรับค่าเฉลี่ย 24 ชม.)',us:'AQI สหรัฐฯ จากค่าเฉลี่ย 24 ชม. (EPA 2024)',usH:'AQI สหรัฐฯ จากค่ารายชั่วโมง (แบบแอปเรียลไทม์; เกณฑ์ EPA กำหนดไว้สำหรับค่าเฉลี่ย 24 ชม.)'})[u]+
-      ($('legKey')?'':' · สีไล่ต่อเนื่อง: ฟ้าต่ำกว่า ~15 เขียว ~20 เหลืองจาก ~31 ส้ม ~50 แดง ~90 แดงเข้มถึง 300 (คำบอกระดับใช้เกณฑ์ คพ. 15 / 25 / 37.5 / 75)')+(PUBLIC?' · ':' · CAMS + สถานีตรวจวัด + ภูมิประเทศ ')+'ค่า 24 ชม. คือค่าเฉลี่ย 24 ชั่วโมงที่สิ้นสุด ณ เวลาที่เลือก กรอบเส้นประคือพื้นที่พยากรณ์'
+      ($('legKey')?'':' · สีไล่ต่อเนื่อง: ฟ้าต่ำกว่า ~15 เขียว ~20 เหลืองจาก ~31 ส้ม ~50 แดง ~90 แดงเข้มถึง 300 (คำบอกระดับใช้เกณฑ์ คพ. 15 / 25 / 37.5 / 75)')+(PUBLIC?' · ':' · CAMS + สถานีตรวจวัด + เซนเซอร์ราคาประหยัด + ภูมิประเทศ 0.025° · ')+'ค่า 24 ชม. คือค่าเฉลี่ย 24 ชั่วโมงที่สิ้นสุด ณ เวลาที่เลือก กรอบเส้นประคือพื้นที่พยากรณ์'
     : ({ug:'PM₂.₅ hourly, µg/m³',ug24:'PM₂.₅ 24-h mean, µg/m³',th:'Thai AQI from the 24-h mean (PCD 2023)',thH:'Thai AQI from the hourly value (the PCD scale is set for 24-h means)',us:'US AQI from the 24-h mean (EPA 2024)',usH:'US AQI from the hourly value (as real-time apps show it; the EPA scale is set for 24-h means)'})[u]+
     ($('legKey')?'':' · a continuous scale: blue below ~15, green ~20, yellow from ~31, orange ~50, red ~90, dark red up to 300 (the category words follow the Thai PCD levels 15 / 25 / 37.5 / 75)')+(PUBLIC?' · ':' · CAMS + monitors + low-cost sensors + terrain, 0.025°. ')+'24-h values are the mean of the 24 hours ending at the slider time. Dashed box: forecast area.';
 }
@@ -5895,7 +5899,7 @@ function relabelPhone(){ const g=$('sheetGrip'), c=$('legClose'); if(g) g.setAtt
   for(const [q,en,th] of [['.leaflet-control-zoom-in','Zoom in','ขยายแผนที่'],['.leaflet-control-zoom-out','Zoom out','ย่อแผนที่']]){ const z=document.querySelector(q); if(z){ z.title=T(en,th); z.setAttribute('aria-label',z.title); } }
   const pf=document.querySelector('a[href="perf.html"]'); if(pf) pf.title=T('Live model performance: scores, charts and maps, updated every 3 hours','ผลการประเมินแบบจำลองล่าสุด: คะแนน กราฟ และแผนที่ อัปเดตทุก 3 ชั่วโมง'); }   // the header button's hover text follows the language too
 relabelPhone();
-$('btnLang').onclick=()=>{ LANG=LANG==='th'?'en':'th'; store.set('hsw.lang',LANG); scaleCtl._update(); scaleCtl.getContainer().title=T('Scale at the latitude of the map centre','มาตราส่วนที่ละติจูดกลางแผนที่'); { const n_=northCtl.getContainer(); n_.title=T('North is up','ทิศเหนืออยู่ด้านบน'); n_.setAttribute('aria-label',n_.title); } applyStaticLang(); chatRelabel(); S.saveRelabel?.(); relabelPhone(); homeSync(); initLegToggle.relabel?.(); initSideToggle.relabel?.(); refreshClickInfo();
+$('btnLang').onclick=()=>{ LANG=LANG==='th'?'en':'th'; store.set('hsw.lang',LANG); scaleCtl._update(); scaleCtl.getContainer().title=T('Scale at the latitude of the map centre','มาตราส่วนที่ละติจูดกลางแผนที่'); { const n_=northCtl.getContainer(); n_.title=T('North is up','ทิศเหนืออยู่ด้านบน'); n_.setAttribute('aria-label',n_.title); } applyStaticLang(); chatRelabel(); S.saveRelabel?.(); S.scrubRelabel?.(); pushPlacesSoon();   /* alerts follow the page's language */ relabelPhone(); homeSync(); initLegToggle.relabel?.(); initSideToggle.relabel?.(); refreshClickInfo();
   {const lb=document.querySelector('.locate-btn'); if(lb){lb.title=T('Show PM2.5 at my location','ดูค่าฝุ่นที่ตำแหน่งของฉัน'); lb.setAttribute('aria-label',lb.title);}} if(S.mode) setMode(S.mode); else $('modeChip').textContent=T('No data','ไม่มีข้อมูล');
   renderLegend(); renderAll(); renderHereBox(); if(LOCPOP) renderLocPop(); drawStations?.(); redrawTime();
   if(BANNER) banner(BANNER.f,BANNER.cls); if(LOADFAIL) loadFail(true); provLabels?.eachLayer(m=>m.setTooltipContent(provLabelText(m.feature))); drawAdm.relabel?.(); provSelFill(); declutterSoon(); };
@@ -5984,7 +5988,7 @@ const A2HS=(()=>{
     b.parentNode.innerHTML=store.get('hsw.a2hs')==='installed'?`✓ ${T('Installed: SEA-HAF is on your home screen.','ติดตั้งแล้ว: SEA-HAF อยู่บนหน้าจอหลักของคุณ')}`
       :T('Not installed. You can add it later from the browser’s menu ⋮ or from the About tab.','ยังไม่ได้ติดตั้ง เพิ่มภายหลังได้จากเมนู ⋮ ของเบราว์เซอร์ หรือแท็บเกี่ยวกับ'); }; };
   const step={t:title,d:html,wire,when:()=>!done()};
-  const open=()=>TOUR.start(null,[step]);
+  const open=()=>done()?toast(T('SEA-HAF is already on this device.','เครื่องนี้มี SEA-HAF อยู่แล้ว')):TOUR.start(null,[step]);
   // the bar: phones only, once; after the tour or from the second visit (a visit = an opening at least 2 min after the last)
   function bar(){
     if(!(ios||android)||done()||store.get('hsw.a2hsBar')||document.documentElement.dataset.mode!=='public'&&!/[?&]a2hs=1/.test(location.search)) return;
@@ -6071,7 +6075,8 @@ const TOUR=(()=>{
     card.querySelector('[data-a=skip]')?.addEventListener('click',()=>end(false));
     card.querySelector('[data-a=off]')?.addEventListener('change',e=>store.set('hsw.tour',e.target.checked?'off':''));
     s.wire?.(card);
-    place(); setTimeout(()=>{ if(el) place(); },350);   // the card may be closed within that time card.querySelector('[data-a=next]').focus({preventScroll:true});
+    place(); setTimeout(()=>{ if(el) place(); },350);   // the card may be closed within that time
+    card.querySelector('[data-a=next]').focus({preventScroll:true});
   }
   function end(done){
     if(!el) return; if(done&&store.get('hsw.tour')!=='off') store.set('hsw.tour','done');
@@ -6084,6 +6089,7 @@ const TOUR=(()=>{
     if(el) return; onEnd=then||null;
     if(!document.getElementById('tourCss')){ const st=document.createElement('style'); st.id='tourCss'; st.textContent=css; document.head.appendChild(st); }
     steps=(list||STEPS).filter(s=>(!s.q||pick(s))&&(!s.when||s.when()));   // a part this layout does not show is left out
+    if(!steps.length){ onEnd=null; then?.(); return; }   // nothing to show: no empty overlay
     el=document.createElement('div'); el.innerHTML='<div class="tour-block"></div><div class="tour-hole"></div><div class="tour-card" role="dialog" aria-modal="true"></div>'; document.body.appendChild(el);
     addEventListener('resize',loop); addEventListener('scroll',loop,true);
     keyH=e=>{ if(e.key==='Escape') end(false); else if(e.key==='ArrowRight') steps[i+1]&&show(i+1); else if(e.key==='ArrowLeft') show(i-1); }; document.addEventListener('keydown',keyH);
@@ -6143,9 +6149,15 @@ window.addEventListener('online',()=>autoCheck());
 const CHAT={open:false,loc:null,prov:new Map(),started:false};
 const CHAT_ALIAS={'กทม':'Bangkok','กรุงเทพ':'Bangkok','bkk':'Bangkok','โคราช':'Nakhon Ratchasima','korat':'Nakhon Ratchasima'};
 const chatThai=()=>PROV_IDX.filter(q=>q.p.c==='THA');
-function chatFindProv(q){ const s=q.toLowerCase().replace(/จังหวัด|จ\.\s*/g,'').replace(/\s+/g,'');
+// a name must stand as a name: English names as whole words ("take", "than an" and "concentration" hold Tak, Nan and Trat); Thai has no
+// spaces between words, so the names that are also everyday words (เลย, ตาก, แพร่) need จังหวัด / จ. / ที่ / เมือง / ใน before them, or stand alone or first
+const CHAT_WORDY={'เลย':'','ตาก':'(?!ผ้า|แดด|ลม|อากาศ|แห้ง)','แพร่':'(?!กระจาย|เชื้อ|หลาย|ไป|มา)'};
+const CHAT_NAME=new Map();
+function chatNameRe(nm){ let re=CHAT_NAME.get(nm); if(!re){ re=/^[a-z]/.test(nm)?new RegExp('(^|[^a-z])'+nm.replace(/\s+/g,'\\s*')+'($|[^a-z])')
+    :nm in CHAT_WORDY?new RegExp(`(จังหวัด|จ\\.|ที่|เมือง|ใน)\\s*${nm}${CHAT_WORDY[nm]}|^\\s*${nm}${CHAT_WORDY[nm]}|\\s${nm}(\\s|$)`):new RegExp(nm.replace(/\s+/g,'\\s*')); CHAT_NAME.set(nm,re); } return re; }
+function chatFindProv(q){ const s=q.toLowerCase();
   for(const [a,n] of Object.entries(CHAT_ALIAS)) if(s.includes(a)){ const x=chatThai().find(x=>x.p.n===n); if(x) return x; }
-  let best=null,bl=0; for(const x of chatThai()){ for(const nm of [x.p.th,x.p.n.toLowerCase().replace(/\s+/g,'')]) if(nm&&nm.length>bl&&s.includes(nm)){best=x;bl=nm.length;} } return best; }
+  let best=null,bl=0; for(const x of chatThai()){ for(const nm of [x.p.th,x.p.n.toLowerCase()]) if(nm&&nm.length>bl&&chatNameRe(nm).test(s)){best=x;bl=nm.length;} } return best; }
 function chatProvPts(x){ const k=x.p.n; if(CHAT.prov.has(k)) return CHAT.prov.get(k); const pts=[];
   for(const st of [0.1,0.05,0.025]){ for(let la=Math.ceil(x.b[1]/st)*st;la<=x.b[3];la+=st) for(let lo=Math.ceil(x.b[0]/st)*st;lo<=x.b[2];lo+=st)
     if(x.polys.some(pg=>inRing(lo,la,pg[0])&&!pg.slice(1).some(h=>inRing(lo,la,h)))) pts.push([la,lo]); if(pts.length>=6) break; }
@@ -6211,8 +6223,8 @@ function chatAnsAcc(){ const g=typeof accGroup==='function'?accGroup('th'):null;
   return T(`Over the last ${accMonN()} days, at the reference monitors in Thailand, the next-day forecast of the daily mean PM2.5 has an accuracy of <b>${accAccT(g.m1.nrmse)}</b> (typically ±${fmtN(g.m1.mae)} µg/m³)${g.m2?`, and <b>${accAccT(g.m2.nrmse)}</b> two days ahead`:''}. It is 100 − NRMSE (RMSE ÷ the mean measured value × 100); tick “Forecast accuracy” on the map to see each monitor.`,
     `ถ้าดู ${accMonN()} วันที่ผ่านมา เทียบกับสถานีวัดฝุ่นมาตรฐานในไทย พยากรณ์ค่าเฉลี่ยรายวันของวันพรุ่งนี้มีความแม่นยำ <b>${accAccT(g.m1.nrmse)}</b> (คลาดเคลื่อนราว ±${fmtN(g.m1.mae)} µg/m³)${g.m2?` ล่วงหน้า 2 วันแม่นยำ <b>${accAccT(g.m2.nrmse)}</b>`:''} คิดจาก 100 − NRMSE (RMSE ÷ ค่าเฉลี่ยที่วัดได้ × 100) อยากดูรายสถานีก็เปิด “ความแม่นยำของพยากรณ์” บนแผนที่ได้เลย`); }
 const CHAT_FAQ={
-  how:()=>T('In short: we start from the CAMS forecast (Copernicus/ECMWF), add smoke from satellite fire hotspots (NASA FIRMS), then correct it with the monitors every hour — a Kalman filter at each station, a self-learning correction that learns from the past days, and a map correction (regression kriging) that spreads the station corrections over a 0.025° grid (about 2.5 km) with terrain and weather. Then hour by hour 3–5 days ahead.',
-    'เล่าแบบสั้น ๆ นะ: เราเริ่มจากพยากรณ์ของ CAMS (Copernicus/ECMWF) แล้วเติมควันจากจุดไฟที่ดาวเทียม NASA FIRMS เห็น จากนั้นก็เอาค่าที่สถานีวัดได้จริงมาปรับทุกชั่วโมง มีทั้ง Kalman filter ที่ปรับรายสถานี ระบบที่เรียนรู้จากความคลาดเคลื่อนของวันก่อน ๆ เอง แล้วก็ตัวปรับแผนที่ (regression kriging) ที่เกลี่ยค่าแก้จากสถานีไปทั่วแผนที่ ละเอียด 0.025° (ราว 2.5 กม.) โดยดูภูมิประเทศกับสภาพอากาศประกอบด้วย ออกมาเป็นพยากรณ์รายชั่วโมงล่วงหน้า 3–5 วัน'),
+  how:()=>T('In short: we start from the CAMS forecast (Copernicus/ECMWF), add smoke from satellite fire hotspots (NASA FIRMS), then correct it with the monitors every hour — a Kalman filter at each station, a self-learning correction that learns from the past days, and a map correction (regression kriging) that spreads the station corrections over a 0.025° grid (about 3 km) with terrain and weather. Then hour by hour 3–5 days ahead.',
+    'เล่าแบบสั้น ๆ นะ: เราเริ่มจากพยากรณ์ของ CAMS (Copernicus/ECMWF) แล้วเติมควันจากจุดไฟที่ดาวเทียม NASA FIRMS เห็น จากนั้นก็เอาค่าที่สถานีวัดได้จริงมาปรับทุกชั่วโมง มีทั้ง Kalman filter ที่ปรับรายสถานี ระบบที่เรียนรู้จากความคลาดเคลื่อนของวันก่อน ๆ เอง แล้วก็ตัวปรับแผนที่ (regression kriging) ที่เกลี่ยค่าแก้จากสถานีไปทั่วแผนที่ ละเอียด 0.025° (ราว 3 กม.) โดยดูภูมิประเทศกับสภาพอากาศประกอบด้วย ออกมาเป็นพยากรณ์รายชั่วโมงล่วงหน้า 3–5 วัน'),
   src:()=>T('Data: CAMS (Copernicus Atmosphere Monitoring Service) for the base forecast, ECMWF weather, Air4Thai (Pollution Control Department) and OpenAQ monitors and low-cost sensors, NASA FIRMS fire hotspots, weather radar and satellite rain. Updated every hour.',
     'ข้อมูลหลัก ๆ มาจาก: พยากรณ์ตั้งต้นของ CAMS (Copernicus), ข้อมูลอากาศจาก ECMWF, สถานีวัดฝุ่นของกรมควบคุมมลพิษ (Air4Thai) กับ OpenAQ รวมถึงเซนเซอร์ราคาประหยัด, จุดความร้อนจาก NASA FIRMS แล้วก็เรดาร์กับฝนจากดาวเทียม ทั้งหมดอัปเดตทุกชั่วโมงนะ'),
   whatpm:()=>T('PM2.5 are particles smaller than 2.5 micrometres, small enough to reach deep into the lungs. The Thai bands for the 24-h mean: 0–15 very good, 15–25 good, 25–37.5 moderate, 37.5–75 starting to affect health, above 75 affects health (µg/m³).',

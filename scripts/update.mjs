@@ -27,7 +27,7 @@ import { updatePardig, obsRain } from './pardig.mjs';
 import { dropSpikes, isSpike, latestCheck, resetAfterSpikes, neighbourSpikes, stuckNow, flatNow, STUCK, SPIKE } from './obsqc.mjs';
 import { judgeDays, loadA4tw, loadEcLead1, wxqcDrop, cleanWx, prune as wxqcPrune, WXQC_REF, wxqcSeasonDrop } from './wxqc.mjs';
 import { ENG2, ML2, NAMES2, loadObsHourly, rows2From, predict2, pmHighCheck, setClimatology, climFeatures } from './ml2.mjs';
-import { climActive, climBlendSeries } from './climblend.mjs';
+import { climActive, climBlendSeries, persistW } from './climblend.mjs';
 import { loadSilam, seriesAt } from './silam.mjs';
 import { WXML, T2_NAMES, PR_NAMES, T2ENG, PRENG, t2Features, prFeatures, loadWxDataset, storeWxDay, loadWxSeason, RH_NAMES, WS_NAMES, RHENG, WSENG, rhFeatures, wsFeatures, wxCandCheck } from './mlwx.mjs';
 import { downscaleT2, packDEM, T2CFG, t2SeaLevel, t2Bin, t2Down } from './t2down.mjs';
@@ -136,16 +136,8 @@ const CFG = {
     // spike check by design, and 182, 183, 182 ... is not one repeated value for the stuck-at-a-value check
     'a4t:47t': 'Air4Thai 47t, Nakhon Ratchasima: back after 4 silent hours on 14 Dec 13Z at 169 ug/m3 (16-18 before; highest of the 35 days before 51), then 182-185 in each of the 12 hours reported to 15 Dec 03Z, day and night alike; AirGradient 5851170 62 km away 35-41 (66 at most), CAMS 8-17; no reference monitor within 60 km; Kalman bias +2.7 (x15), station forecast 88-255',
   },
-  // station 24-h forecast = w(L)·persistence + (1−w(L))·corrected forecast, L = lead in hours. Least-squares weights fitted on the
-  // 2024–26 hindcast replay (all monitors, 24-h means; replay/fit_blend.py) and checked by leave-one-season-out: 1 h 0.97, 3 h 0.94,
-  // 6 h 0.89, 12 h 0.78, 24 h 0.68; at 48 h the fitted 0.59 did not beat 0.5 out of season, so 0.5 is kept from 48 h on.
-  // Linear in ln(L) between the fitted leads.
-  blendByLead: [[1, 0.97], [3, 0.94], [6, 0.89], [12, 0.78], [24, 0.68], [48, 0.5]],
-  // SEA-HAF v1.0 (6 Oct 2026): inside the northern fire belt (17.5–22.5°N, 97–105.5°E) persistence carries more weight at 24 and 48 h.
-  // Weights refitted on the belt's reference monitors of the 2024–26 replay (replay/belt_v1.py): 0.74 at 24 h, 0.65 at 48 h; leads up to
-  // 12 h keep the weights above (the 6-h refit, pure persistence, lost to them). Leave-one-season-out over the belt (all sites, 24-h
-  // means): 48-h MSE −12 % [7, 17], sites beating persistence at 48 h 55 % → 87 %; 24 h unchanged; outside the belt nothing changes.
-  blendBelt: { box: [97, 17.5, 105.5, 22.5], byLead: [[1, 0.97], [3, 0.94], [6, 0.89], [12, 0.78], [24, 0.74], [48, 0.65]] },
+  // station 24-h forecast = w(L)·persistence + (1−w(L))·corrected forecast: weights, their fit and the northern fire belt in PERSIST24
+  // (scripts/climblend.mjs, shared with the steps that move the 24-h mean after this program)
   // rain forecast, the PM2.5 way (scripts/radar.mjs rainDiag; page rainBlend): weights by lead (h) of the members blended with ECMWF on
   // ln(R + 0.2): ECMWF read shiftH later (timing), ECMWF × the 72-h radar/ECMWF factor (amount), the radar of the same hour on the
   // latest observed day (diurnal persistence), and the radar nowcast (fitted weights replace the page's provisional ones; null = page
@@ -161,9 +153,7 @@ const CFG = {
   rainLogLeads: [1, 2, 3, 6, 9, 12, 18, 24, 30, 36, 42, 48],   // leads (h) logged every 3 h at the hourly stations
 };
 const PM25_ID = 2; // OpenAQ parameter id for pm25
-const inBelt = (lat, lon) => { const B = CFG.blendBelt.box; return lon >= B[0] && lon <= B[2] && lat >= B[1] && lat <= B[3]; };
-const blendW = (L, s = null) => { const T = s && inBelt(s.lat, s.lon) ? CFG.blendBelt.byLead : CFG.blendByLead; if (L <= T[0][0]) return T[0][1]; if (L >= T[T.length - 1][0]) return T[T.length - 1][1];
-  let k = 0; while (T[k + 1][0] < L) k++; const a = (Math.log(L) - Math.log(T[k][0])) / (Math.log(T[k + 1][0]) - Math.log(T[k][0])); return T[k][1] + a * (T[k + 1][1] - T[k][1]); };
+const blendW = persistW;
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 // SILAM mode (scripts/silam_chain.mjs runs this same program a second time): HSW_MODEL=silam takes the SILAM forecast in the place
 // of CAMS, so SILAM goes through every step CAMS does except the fire assimilation (switched off below: SILAM has its own fire
@@ -1632,7 +1622,7 @@ async function main() {
   { const cTab = CFG.climBlend[MODEL];
     if (climActive(cTab)) { let nSt = 0, nH = 0;
       pubStations = outStations.map(o => { if (!o.monitor || o.avg24) return o; const k = o.corrM ? 'M' : o.corrA ? 'A' : '';
-        const r = climBlendSeries(o['corr' + k], o['fc24' + k], hours, jNow, cTab, t => climFeatures(String(o.id), t)[0]); if (!r) return o;
+        const r = climBlendSeries(o['corr' + k], o['fc24' + k], hours, jNow, cTab, t => climFeatures(String(o.id), t)[0], o); if (!r) return o;
         nSt++; nH += r.n; pubOf.set(o.id, { corr: r.corr, fc24: r.fc24 || o['fc24' + k] }); return { ...o, ['corr' + k]: r.corr, ...(r.fc24 ? { ['fc24' + k]: r.fc24 } : {}) }; });
       log(`climatology blend: ${nSt} monitors, ${nH} forecast hours pulled toward the station climatology (weights ${JSON.stringify(cTab)})`); } }
   const pageOut = {

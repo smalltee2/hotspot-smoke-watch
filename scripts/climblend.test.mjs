@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { climW, climActive, climBlendSeries, blendLn } from './climblend.mjs';
+import { climW, climActive, climBlendSeries, blendLn, shiftFc24, persistW } from './climblend.mjs';
 import { blend } from './fit_clim_blend.mjs';
 
 const H = 3600e3, hours = Array.from({ length: 100 }, (_, i) => i * H), jNow = 3;
@@ -19,6 +19,15 @@ test('same formula as the fit, only on forecast hours with a weight and a climat
   assert.equal(r.corr[jNow + 24], Math.round(blend(50, 10, 0.5) * 10) / 10); assert.equal(r.corr[jNow + 24], Math.round(blendLn(50, Math.log(11), 0.5) * 10) / 10);
   assert.equal(corr[jNow + 24], 50);                                                         // the input is not touched (it goes to the logs)
   assert.equal(r.fc24[jNow + 23], 50); assert.ok(r.fc24[jNow + 24] < 50 && r.fc24[jNow + 24] > r.corr[jNow + 24]);   // one changed hour of 24
-  assert.equal(r.fc24[jNow + 60], r.corr[jNow + 60]);                                        // a window of changed hours only
+  assert.ok(Math.abs(r.fc24[jNow + 60] - (50 + r.corr[jNow + 60]) / 2) <= 0.051);              // a window of changed hours only: half of it is persistence at 48 h and more
   assert.equal(climBlendSeries(corr, fc24, hours, jNow, tab, () => NaN), null);              // no climatology for the station
+});
+test('24-h mean: moved as if it had been built from the changed hourly series (persistence keeps its share, more of it in the fire belt)', () => {
+  const now = 30, P = 40, a = Array.from({ length: 100 }, (_, i) => 20 + i % 7), b = a.map((v, i) => i > now + 24 ? v + 12 : v);
+  for (const s of [{ lat: 13.7, lon: 100.5 }, { lat: 18.8, lon: 99 }]) {
+    const build = c => c.map((_, j) => { if (j <= now) return null; let m = 0; for (let k = j - 23; k <= j; k++) m += c[k] / 24; const w = persistW(j - now, s); return w * P + (1 - w) * m; });
+    const f = shiftFc24(build(a), b.map((v, i) => v - a[i]), now, s), want = build(b);
+    for (let j = now + 25; j < 100; j++) assert.ok(Math.abs(f[j] - want[j]) <= 0.051, `${j}: ${f[j]} ${want[j]}`);
+  }
+  assert.equal(persistW(48), 0.5); assert.equal(persistW(80, { lat: 18.8, lon: 99 }), 0.65); assert.equal(persistW(24), 0.68); assert.equal(persistW(0), 0.97);
 });

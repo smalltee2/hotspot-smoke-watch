@@ -1973,7 +1973,8 @@ function nasaEvidence(lat,lon,tOv,IC,IA){
   const m=MET?sampleMet(MET,lat,lon,tOv):null; ev.cc=m&&isFinite(m.cc)?m.cc:null;
   if(m){ ev.wdir=windFrom(m.u,m.v); ev.ws=Math.hypot(m.u,m.v); }
   ev.pm=totalAt(lat,lon,tOv); ev.fire=fireAt(lat,lon,tOv);
-  const km=+$('warnkm').value||20; let n=0,up=0; for(const h of S.hots){ if(h.t>tOv||h.t<=tOv-24*HR) continue; const d=haversineKm(lat,lon,h.lat,h.lon); if(d>km) continue; n++;
+  // S.hots holds UTC today + yesterday only; the 24 h before the overpass of yesterday's image start a day earlier (HOT_OLD)
+  const km=+$('warnkm').value||20, minc=$('minconf').value; let n=0,up=0; for(const h of (S.mode==='live'?S.hots.concat(HOT_OLD.filter(q=>confOK(q,minc))):S.hots)){ if(h.t>tOv||h.t<=tOv-24*HR) continue; const d=haversineKm(lat,lon,h.lat,h.lon); if(d>km) continue; n++;
     if(ev.wdir!=null){ const brg=(Math.atan2((h.lon-lon)*Math.cos(lat*DEG),h.lat-lat)/DEG+360)%360, dd=Math.abs(((brg-ev.wdir)+540)%360-180); if(dd<=45) up++; } }
   ev.hot=n; ev.hotUp=up; ev.km=km; return ev; }
 function nasaClassify(ev){
@@ -2235,10 +2236,14 @@ async function refreshClick(){
 }
 async function runAuto(quiet){ try{ return await runAuto_(quiet); }catch(e){ busy(null); console.error(e);
   if(!quiet){ if(PUBLIC&&!P.data) loadFail(true); else banner(()=>`<b>${T('Update failed.','อัปเดตไม่สำเร็จ')}</b> ${PUBLIC?T('Part of the latest data could not be loaded, so some layers may be missing. Try Refresh again in a few minutes.','โหลดข้อมูลล่าสุดได้ไม่ครบ บางชั้นข้อมูลอาจหายไป ลองกดรีเฟรชอีกครั้งในอีกไม่กี่นาที'):esc(e.message)}`); } return false; } }   // false: the load failed (refreshClick then skips its "updated" message)
+// two loads can run at once (a data set chosen on the developer page while the first is still loading, Refresh during the hourly
+// auto-refresh): the one that started earlier but ends later must not put its data back over the newer one's
+let RUNSEQ=0, RUNDONE=0;
 async function runAuto_(quiet){
   if(!quiet) busy(T('Loading the latest hourly data…','กำลังโหลดข้อมูลรายชั่วโมงล่าสุด…'));
-  const d=await loadPipeline();
-  if(d){P.data=d; setTagline(); busy(T('Loading meteorology…','กำลังโหลดข้อมูลอุตุนิยมวิทยา…')); await Promise.all([loadDEM(),loadMet(),loadEcpr(),loadMlField(),loadRkFine(),loadWxml()]); let mErr=null; try{ await runModel(pipelineHotspots(d),'live',null,quiet); }catch(e){ mErr=e; }   // the smoke model failing (no met file and Open-Meteo out of reach) must not take the accuracy, the freshness line and the map correction with it
+  const seq=++RUNSEQ, d=await loadPipeline();
+  if(d&&seq<RUNDONE) return;   // a later load already has its data on the page
+  if(d){P.data=d; RUNDONE=seq; setTagline(); busy(T('Loading meteorology…','กำลังโหลดข้อมูลอุตุนิยมวิทยา…')); await Promise.all([loadDEM(),loadMet(),loadEcpr(),loadMlField(),loadRkFine(),loadWxml()]); if(seq<RUNDONE) return; let mErr=null; try{ await runModel(pipelineHotspots(d),'live',null,quiet); }catch(e){ mErr=e; }   // the smoke model failing (no met file and Open-Meteo out of reach) must not take the accuracy, the freshness line and the map correction with it
     showFreshness(); loadVerify(); loadAccuracy(); loadLongRange(); drawIq(); renderRK(); renderAssim(); renderML(); if(mErr) throw mErr;}
   else if(!quiet){ if(PUBLIC&&P.data){ busy(null); toast(T('The latest data could not be loaded; the page keeps the data it had.','โหลดข้อมูลล่าสุดไม่สำเร็จ หน้าเว็บยังแสดงข้อมูลเดิมอยู่')); return false; }
     if(PUBLIC){ busy(null); loadFail(true); return false; }   // public: reading FIRMS from the browser needs a key and a proxy the public page does not have
@@ -2388,7 +2393,8 @@ let RAINOBS=null;
 // the newest of each station; the home view shows the nearest station within VIS_KM, never a value spread over the map (fog is local)
 let VIS=null; const VIS_KM=50, VIS_KIND={fog:['fog','หมอก'],mist:['mist','หมอกบาง'],haze:['haze','ฟ้าหลัว'],smoke:['smoke','ควัน'],dust:['dust','ฝุ่นละออง'],precip:['rain','ฝน']};
 async function loadVis(){ const g=P.data?.generated; if(!g||loadVis.g===g) return false; loadVis.g=g;
-  try{ const r=await fetch('data/visibility.json?g='+g); if(!r.ok) return false; const o=await r.json(); if(!Array.isArray(o.stations)) return false; VIS=o; return true; }catch(e){ return false; } }
+  const again=()=>{ setTimeout(()=>{ if(loadVis.g===g) loadVis.g=null; },60e3); return false; };   // a failed load is tried again after a minute (it used to wait for the next hourly run)
+  try{ const r=await fetch('data/visibility.json?g='+g); if(!r.ok) return again(); const o=await r.json(); if(!Array.isArray(o.stations)) return again(); VIS=o; return true; }catch(e){ return again(); } }
 function visNear(lat,lon,now){ if(!VIS) return null; let best=null,dk=VIS_KM; const old=(VIS.maxAgeH||6)*HR;
   for(const s of VIS.stations){ if(s.vis==null||now-s.t>old) continue; const d=haversineKm(lat,lon,s.lat,s.lon); if(d<dk){dk=d;best=s;} } return best?{s:best,d:dk}:null; }
 const visName=s=>T(s.name,s.nameTH||s.name);
@@ -4222,12 +4228,17 @@ function explainPM(f){
       :T(`Net result: ${b.en.toLowerCase()} air.`,`สรุป: อากาศ${b.th}`)); }
   return s.join(' ');
 }
+// the wind of a day: the mean of the hourly speeds, from the direction of the mean vector. Before 24 Dec 2026 the speed was the length
+// of the mean vector, which a wind that turns during the day (sea breeze, valley wind) cancels: ECMWF 10-m wind at the SYNOP stations,
+// Dec 2026, 3,757 station-days: "calm" (< 0.5 m/s) on 18 % of the days that way, on 4 % by the mean speed. vr: the direction
+// turned so much that the mean vector is under 0.3 of the mean speed (worded as variable wind)
+const dayWind=(u,v,spd)=>({spd,dir:windFrom(u,v),vr:spd>=0.5&&Math.hypot(u,v)<0.3*spd});
 // factors for one calendar day at a point or over an area (series v on hours H; wx from wxSeries; centre for wind/vent/trajectory)
 function dayFactors(d,H,v,wx,la,lo,prev,isArea,inA){
   const now=Date.now(), o={pm:null,pmPrev:prev?prev.pm:null,peakT:null,firesLocal:0,frpLocal:0,upwind:null,wind:null,vent:null,rain:null,fireTrend:null,ventPrev:prev?.vent?.mean??null,rainPrev:prev?.rain?.mm??null,originChange:null};
   let s=0,n=0,pk=-1; H.forEach((t,i)=>{ if(bkkDay(t-HR)!==d||v[i]==null) return; s+=v[i]; n++; if(v[i]>pk){pk=v[i];o.peakT=t;} }); if(n>=18) o.pm=s/n;   // a day with fewer than 18 hours in the data (yesterday, the last forecast day) gives no mean
-  if(MET){ let u=0,vv=0,m=0,vs=0,vn=0,vmin=Infinity; for(const t of H){ if(bkkDay(t-HR)!==d) continue; const w=sampleMet(MET,la,lo,t); if(w&&isFinite(w.u10)){u+=w.u10;vv+=w.v10;m++;} const vi=ventAt(la,lo,t); if(vi!=null){vs+=vi;vn++;vmin=Math.min(vmin,vi);} }
-    if(m) o.wind={spd:Math.hypot(u/m,vv/m),dir:windFrom(u/m,vv/m)}; if(vn>=6) o.vent={mean:vs/vn,min:vmin}; }
+  if(MET){ let u=0,vv=0,sp=0,m=0,vs=0,vn=0,vmin=Infinity; for(const t of H){ if(bkkDay(t-HR)!==d) continue; const w=sampleMet(MET,la,lo,t); if(w&&isFinite(w.u10)){u+=w.u10;vv+=w.v10;sp+=Math.hypot(w.u10,w.v10);m++;} const vi=ventAt(la,lo,t); if(vi!=null){vs+=vi;vn++;vmin=Math.min(vmin,vi);} }
+    if(m) o.wind=dayWind(u/m,vv/m,sp/m); if(vn>=6) o.vent={mean:vs/vn,min:vmin}; }
   if(wx){ let mm=0,k=0; H.forEach((t,i)=>{ if(bkkDay(t-HR)===d&&wx.pr[i]!=null){mm+=wx.pr[i];k++;} }); o.rain={mm:k>=12?mm:null,nowMax:null};
     if(d===bkkDay(now)){ let mx=0; const tNow=Math.floor(now/HR)*HR; for(let q=1;q<=3;q++){const nc=radarNowAt(la,lo,tNow+q*HR); if(nc&&nc.v>mx) mx=nc.v;} o.rain.nowMax=mx||null; } }
   for(const h of S.hots){ if(h.t<now-24*HR) continue; if(isArea?inA(h.lat,h.lon):haversineKm(la,lo,h.lat,h.lon)<=30){o.firesLocal++;o.frpLocal+=h.frp||0;} }
@@ -4257,7 +4268,7 @@ function trendTxt(tr,kind){ if(!tr) return ''; const M={
 function plainWx(w,wd,nowMax){ const th=LANG==='th', b=[]; if(w&&isFinite(w.tmin)) b.push(`${Math.round(w.tmin)}–${Math.round(w.tmax)} °C`);
   if(nowMax!=null&&nowMax>=0.5) b.push(T('rain on the way within the next few hours (radar)','ฝนกำลังมาในไม่กี่ชั่วโมงข้างหน้า (เรดาร์)'));
   else if(w&&w.n) b.push(rainDayCat(w.rain));
-  if(wd) b.push(wd.spd<1?T('calm','ลมสงบ'):wd.spd<4?T(`light wind from the ${compass(wd.dir)}`,`ลมอ่อนจากทิศ${compass(wd.dir)}`):wd.spd<8?T(`breezy from the ${compass(wd.dir)}`,`ลมปานกลางจากทิศ${compass(wd.dir)}`):T(`windy from the ${compass(wd.dir)}`,`ลมแรงจากทิศ${compass(wd.dir)}`));
+  if(wd) b.push(wd.spd<1?T('calm','ลมสงบ'):wd.vr?T(`${wd.spd<4?'light':'moderate'} wind of variable direction`,`ลม${wd.spd<4?'อ่อน':'ปานกลาง'}ทิศแปรปรวน`):wd.spd<4?T(`light wind from the ${compass(wd.dir)}`,`ลมอ่อนจากทิศ${compass(wd.dir)}`):wd.spd<8?T(`breezy from the ${compass(wd.dir)}`,`ลมปานกลางจากทิศ${compass(wd.dir)}`):T(`windy from the ${compass(wd.dir)}`,`ลมแรงจากทิศ${compass(wd.dir)}`));
   return b.length?T('Weather: ','อากาศ: ')+b.join(th?' ':', ')+(th?'':'.'):''; }
 // one day in two or three short sentences. f: dayFactors; w: dailyWx entry; label: Today/Tomorrow/weekday; prev: previous day's mean
 function plainDay(f,w,label,prev,extra,lv){ if(f.pm==null) return null; const th=LANG==='th', b=lv?.band||pcdBand(f.pm), lvl=(lv?.mostly?T('mostly ','ส่วนใหญ่'):'')+T(b.en,b.th), tr=plainTrend(f.pm,prev);
@@ -5501,11 +5512,13 @@ function trendSvg(H,v,opt={}){
 // weather alongside PM2.5: area-mean 2-m temperature (0.025° downscaled) and rain (mm in the hour; observed rain where observed,
 // ECMWF forecast after) at the same points as the PM2.5 series; at most ~300 points per area (evenly thinned) to stay fast
 function wxSeries(H,pts){ if(!MET||!pts||!pts.length) return null; const st=Math.max(1,Math.ceil(pts.length/300)), q=pts.filter((_,i)=>i%st===0);
-  const t2=[],pr=[],cc=[], stc=Math.max(1,Math.ceil(q.length/30)); for(const t of H){ let st2=0,n2=0,sp=0,np=0,sc=0,nc=0;
+  const t2=[],pr=[],cc=[],ob=[], stc=Math.max(1,Math.ceil(q.length/30)), now=Date.now(); for(const t of H){ let st2=0,n2=0,sp=0,np=0,sc=0,nc=0,so=0,no=0;
     q.forEach((p,k)=>{ const a=t2At(p.la,p.lo,t); if(a!=null){st2+=a;n2++;} const r=rainAt(p.la,p.lo,t); if(r!=null){sp+=r;np++;}
-      if(k%stc===0){ const c=sampleMet(MET,p.la,p.lo,t)?.cc; if(c!=null&&isFinite(c)){sc+=c;nc++;} } });   // cloud cover is smooth: ≤ 30 points
-    t2.push(n2?st2/n2:null); pr.push(np?sp/np:null); cc.push(nc?sc/nc:null); }
-  return {t2,pr,cc}; }
+      if(k%stc===0){ const c=sampleMet(MET,p.la,p.lo,t)?.cc; if(c!=null&&isFinite(c)){sc+=c;nc++;} if(t<=now){ no++; if(rainIsObs(p.la,p.lo,t)) so++; } } });   // cloud cover is smooth: ≤ 30 points
+    t2.push(n2?st2/n2:null); pr.push(np?sp/np:null); cc.push(nc?sc/nc:null); ob.push(no>0&&so*2>=no); }
+  // ob: the hour's rain is observed (radar / satellite) at half the points or more. The newest past hours are not observed yet
+  // (radar about 1 h behind, the satellite field 5-8 h): they are ECMWF and were labelled "observed" before 24 Dec 2026
+  return {t2,pr,cc,ob}; }
 function ensureRainObs(after){ const info=P.data?.rainObs; if(!info) return; const key=rainObsKey(info);
   if(RAINOBS&&RAINOBS.key===key) return; const Q=(loadRainObs.cbs||=new Set()); if(after) Q.add(after);
   if(loadRainObs.busy||loadRainObs.tried===key) return; loadRainObs.busy=1; loadRainObs.tried=key; loadRainObs().then(()=>{loadRainObs.busy=0; const cb=[...Q]; Q.clear(); if(RAINOBS) cb.forEach(f=>f());}); }
@@ -5527,7 +5540,7 @@ document.addEventListener('click',ev=>{ const svg=ev.target.closest&&ev.target.c
   const o=WXSTORE[+svg.dataset.k]; if(!o) return; const b=svg.getBoundingClientRect(), vx=(ev.clientX-b.left)/b.width*o.W;
   const i=Math.max(0,Math.min(o.H.length-1,Math.round((vx-o.pad)/((o.W-o.pad-o.padR)/(o.H.length-1||1))))), t=o.H[i], tv=o.wx.t2[i], rv=o.wx.pr[i];
   let out=svg.closest('.tablewrap')?.nextElementSibling; while(out&&!out.classList.contains('wxread')) out=out.nextElementSibling; if(!out) return;   // the legend sits between chart and readout
-  out.textContent=`${fmtT(t)} · ${tv!=null?tv.toFixed(1)+' °C':'–'} · ${T('rain','ฝน')} ${rv!=null?rv.toFixed(1)+' '+T('mm in that hour','มม. ในชั่วโมงนั้น'):'–'} (${t<=Date.now()?T('observed','ตรวจวัด'):T('forecast','พยากรณ์')})`;
+  out.textContent=`${fmtT(t)} · ${tv!=null?tv.toFixed(1)+' °C':'–'} · ${T('rain','ฝน')} ${rv!=null?rv.toFixed(1)+' '+T('mm in that hour','มม. ในชั่วโมงนั้น'):'–'} (${(o.wx.ob?o.wx.ob[i]:t<=Date.now())?T('observed','ตรวจวัด'):T('forecast','พยากรณ์')})`;
   const m=svg.querySelector('.wxmark'); if(m){ const x=(o.pad+i*(o.W-o.pad-o.padR)/(o.H.length-1||1)).toFixed(1); m.setAttribute('x1',x); m.setAttribute('x2',x); m.style.display=''; } });
 function wxSvg(H,wx){
   { const i0=fromToday(H); if(i0>0){ H=H.slice(i0); wx={t2:wx.t2.slice(i0),pr:wx.pr.slice(i0),cc:wx.cc?wx.cc.slice(i0):null}; } }
@@ -5537,7 +5550,7 @@ function wxSvg(H,wx){
   const prMax=Math.max(2,...wx.pr.filter(x=>x!=null)), top=8, bot=Ht-18, Yt=c=>bot-(c-tmin)/(tmax-tmin)*(bot-top), Yr=r=>bot-Math.min(1,r/prMax)*(bot-top)*0.85;
   const bw=Math.max(0.6,(W-pad-padR)/(H.length||1)*0.8);
   // each bar = rain in that hour (mm, area mean); hovering a bar shows its time and value
-  const bars=wx.pr.map((r,i)=>r!=null&&r>=0.05?`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${Yr(r).toFixed(1)}" width="${Math.max(bw,1.2).toFixed(1)}" height="${(bot-Yr(r)).toFixed(1)}" fill="#3a86d6" fill-opacity="${H[i]<=now?0.75:0.45}"><title>${esc(fmtT(H[i]))}: ${r.toFixed(1)} ${T('mm in the hour','มม. ในชั่วโมงนั้น')} (${H[i]<=now?T('observed','ตรวจวัด'):T('forecast','พยากรณ์')})</title></rect>`:'').join('');
+  const bars=wx.pr.map((r,i)=>r!=null&&r>=0.05?`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${Yr(r).toFixed(1)}" width="${Math.max(bw,1.2).toFixed(1)}" height="${(bot-Yr(r)).toFixed(1)}" fill="#3a86d6" fill-opacity="${(wx.ob?wx.ob[i]:H[i]<=now)?0.75:0.45}"><title>${esc(fmtT(H[i]))}: ${r.toFixed(1)} ${T('mm in the hour','มม. ในชั่วโมงนั้น')} (${(wx.ob?wx.ob[i]:H[i]<=now)?T('observed','ตรวจวัด'):T('forecast','พยากรณ์')})</title></rect>`:'').join('');
   let d='',pen=false; wx.t2.forEach((x,i)=>{if(x==null){pen=false;return;} d+=`${pen?'L':'M'}${X(i).toFixed(1)},${Yt(x).toFixed(1)}`; pen=true;});
   const tl=[tmin,(tmin+tmax)/2,tmax].map(c=>`<text x="${pad-4}" y="${Yt(c)+3}" text-anchor="end" font-size="8" fill="#c0504d">${Math.round(c)}°</text><line x1="${pad}" x2="${W-padR}" y1="${Yt(c)}" y2="${Yt(c)}" stroke="var(--line)" stroke-dasharray="2 3"/>`).join('');
   // rain scale on the right edge: 0, half and full height in mm per hour (the bar scale changes with the wettest hour shown)
@@ -5624,9 +5637,9 @@ function sumDays(H,v){ const m=new Map();
   H.forEach((t,i)=>{ if(v[i]==null) return; const d=bkkDay(t-HR); let o=m.get(d); if(!o) m.set(d,o={s:0,n:0,max:-1,tmax:null,t0:t,t1:t}); o.s+=v[i]; o.n++; o.t1=t;
     if(v[i]>o.max){o.max=v[i];o.tmax=t;} });
   for(const o of m.values()) o.mean=o.s/o.n; return m; }
-function sumWind(R,H,d){ if(!MET) return null; const b=R?R.bbox:REGIONS.msea.bbox, la=(b[1]+b[3])/2, lo=(b[0]+b[2])/2; let u=0,v=0,n=0,vs=0,nv=0,vmin=Infinity;
-  for(const t of H){ if(bkkDay(t-HR)!==d) continue; const w=sampleMet(MET,la,lo,t); if(w&&isFinite(w.u10)){u+=w.u10;v+=w.v10;n++;} const vi=ventAt(la,lo,t); if(vi!=null){vs+=vi;nv++;vmin=Math.min(vmin,vi);} }
-  if(!n) return null; u/=n; v/=n; return {spd:Math.hypot(u,v),dir:windFrom(u,v),vent:nv>=12?vs/nv:null,ventMin:nv>=12?vmin:null}; }   // the day mean needs at least half the day
+function sumWind(R,H,d){ if(!MET) return null; const b=R?R.bbox:REGIONS.msea.bbox, la=(b[1]+b[3])/2, lo=(b[0]+b[2])/2; let u=0,v=0,sp=0,n=0,vs=0,nv=0,vmin=Infinity;
+  for(const t of H){ if(bkkDay(t-HR)!==d) continue; const w=sampleMet(MET,la,lo,t); if(w&&isFinite(w.u10)){u+=w.u10;v+=w.v10;sp+=Math.hypot(w.u10,w.v10);n++;} const vi=ventAt(la,lo,t); if(vi!=null){vs+=vi;nv++;vmin=Math.min(vmin,vi);} }
+  if(!n) return null; u/=n; v/=n; return {...dayWind(u,v,sp/n),vent:nv>=12?vs/nv:null,ventMin:nv>=12?vmin:null}; }   // the day mean needs at least half the day
 function buildSummary(){
   if(!P.data||!P.data.grid) return null;
   const A=areaSeries(), H=A.H, now=Date.now(), R=regionShape(); if(!A.groups.has(SUMAREA)) SUMAREA='__all';
@@ -5642,7 +5655,7 @@ function buildSummary(){
   const wxText=d=>{ const w=WX.get(d), wd=sumWind(R,H,d), bits=[]; if(w&&w.n<12) return null;
     if(w&&isFinite(w.tmin)) bits.push(`${Math.round(w.tmin)}–${Math.round(w.tmax)} °C`);
     if(w&&w.n) bits.push(rainDayCat(w.rain)+(w.rain>=0.1?T(` (area mean ${w.rain<10?w.rain.toFixed(1):Math.round(w.rain)} mm)`,` (เฉลี่ยทั้งพื้นที่ ${w.rain<10?w.rain.toFixed(1):Math.round(w.rain)} มม.)`):''));
-    if(wd) bits.push(wd.spd<0.5?T('calm','ลมสงบ'):T(`wind from the ${compass(wd.dir)} at ${wd.spd.toFixed(1)} m/s`,`ลมจากทิศ${compass(wd.dir)} ${wd.spd.toFixed(1)} ม./วินาที`));
+    if(wd) bits.push(wd.spd<0.5?T('calm','ลมสงบ'):wd.vr?T(`wind of variable direction at ${wd.spd.toFixed(1)} m/s`,`ลมทิศแปรปรวน ${wd.spd.toFixed(1)} ม./วินาที`):T(`wind from the ${compass(wd.dir)} at ${wd.spd.toFixed(1)} m/s`,`ลมจากทิศ${compass(wd.dir)} ${wd.spd.toFixed(1)} ม./วินาที`));
     if(wd&&wd.vent!=null){ const c=ventCat(wd.vent); bits.push(T(`ventilation ${c.en} (day mean ${Math.round(wd.vent).toLocaleString()} m²/s)`,`การระบายอากาศ${c.th} (เฉลี่ยทั้งวัน ${Math.round(wd.vent).toLocaleString()} ม.²/วินาที)`)); }
     if(!bits.length) return null; let s=T('Weather: ','สภาพอากาศ: ')+bits.join(th?' ':', ')+(th?'':'.');
     if(w&&w.rain>=10) s+=T(' Rain helps wash particles out of the air.',' ฝนช่วยชะล้างฝุ่นออกจากอากาศ');
@@ -5736,8 +5749,8 @@ function buildSummary(){
     ov=T(`${area}: air quality is ${mix?`mostly ${sp0.typ.en.toLowerCase()} today, ${sp0.worst.en.toLowerCase()} in parts`:`${band(a).name.toLowerCase()} today`}${dir?`; the area mean ${dir} over the following days`:''}; the highest area-mean day in the forecast is ${lab(worst)} at ${n1(wv)} µg/m³ (${band(wv).name}).`,
       `${area}: คุณภาพอากาศวันนี้${mix?`ส่วนใหญ่อยู่ในระดับ${sp0.typ.th} บางพื้นที่${sp0.worst.th}`:`อยู่ในระดับ${band(a).name}`}${dir?` ค่าเฉลี่ยทั้งพื้นที่${dir}ในวันต่อ ๆ ไป`:''} วันที่ค่าเฉลี่ยทั้งพื้นที่สูงสุดในช่วงพยากรณ์คือ${lab(worst)} ${n1(wv)} µg/m³ (${band(wv).name})`); }
   const run=new Date(P.data.generated).toLocaleString(LOC(),{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'});
-  const foot=T(`SEA-HAF forecast, run of ${run} (Thai time). PM₂.₅: CAMS forecast corrected with monitoring stations, 0.025° map; daily values are the means of the 24 hours of each Thai calendar day; bands follow the Thai Pollution Control Department. Weather: ECMWF, with observed rain (weather radar, Google DeepMind PARDIG and JAXA GSMaP) for past hours. Drafted automatically from the forecast data; please check before publishing.`,
-    `พยากรณ์ SEA-HAF รอบ ${run} (เวลาประเทศไทย) PM₂.₅: พยากรณ์ CAMS ปรับแก้ด้วยสถานีตรวจวัด แผนที่ 0.025° ค่ารายวันคือค่าเฉลี่ย 24 ชั่วโมงของแต่ละวันตามเวลาไทย ระดับตามเกณฑ์กรมควบคุมมลพิษ สภาพอากาศ: ECMWF และฝนตรวจวัด (เรดาร์ตรวจอากาศ Google DeepMind PARDIG และ JAXA GSMaP) สำหรับชั่วโมงที่ผ่านมา ข้อความนี้ร่างอัตโนมัติจากข้อมูลพยากรณ์ โปรดตรวจทานก่อนเผยแพร่`);
+  const foot=T(`SEA-HAF forecast, run of ${run} (Thai time). PM₂.₅: ${P.data.alt?altName(P.data.alt):'CAMS'} forecast corrected with monitoring stations, 0.025° map; daily values are the means of the 24 hours of each Thai calendar day; bands follow the Thai Pollution Control Department. Weather: ECMWF, with observed rain (weather radar, Google DeepMind PARDIG and JAXA GSMaP) for past hours. Drafted automatically from the forecast data; please check before publishing.`,
+    `พยากรณ์ SEA-HAF รอบ ${run} (เวลาประเทศไทย) PM₂.₅: พยากรณ์ ${P.data.alt?altName(P.data.alt):'CAMS'} ปรับแก้ด้วยสถานีตรวจวัด แผนที่ 0.025° ค่ารายวันคือค่าเฉลี่ย 24 ชั่วโมงของแต่ละวันตามเวลาไทย ระดับตามเกณฑ์กรมควบคุมมลพิษ สภาพอากาศ: ECMWF และฝนตรวจวัด (เรดาร์ตรวจอากาศ Google DeepMind PARDIG และ JAXA GSMaP) สำหรับชั่วโมงที่ผ่านมา ข้อความนี้ร่างอัตโนมัติจากข้อมูลพยากรณ์ โปรดตรวจทานก่อนเผยแพร่`);
   // plain headline and the next two days in one line each
   const plain=[]; { const b0=full(keys[0])?pcdBand(D.get(keys[0]).mean):null, tr=full(keys[1])&&full(keys[0])?plainTrend(D.get(keys[1]).mean,D.get(keys[0]).mean):null;
     const sp0=full(keys[0])?spread(keys[0]):null;

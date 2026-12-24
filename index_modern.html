@@ -7205,7 +7205,7 @@ document.addEventListener('click',ev=>{ const svg=ev.target.closest&&ev.target.c
   out.textContent=`${fmtT(t)} · ${tv!=null?tv.toFixed(1)+' °C':'–'} · ${T('rain','ฝน')} ${rv!=null?rv.toFixed(1)+' '+T('mm in that hour','มม. ในชั่วโมงนั้น'):'–'} (${(o.wx.ob?o.wx.ob[i]:t<=Date.now())?T('observed','ตรวจวัด'):T('forecast','พยากรณ์')})`;
   const m=svg.querySelector('.wxmark'); if(m){ const x=(o.pad+i*(o.W-o.pad-o.padR)/(o.H.length-1||1)).toFixed(1); m.setAttribute('x1',x); m.setAttribute('x2',x); m.style.display=''; } });
 function wxSvg(H,wx){
-  { const i0=fromToday(H); if(i0>0){ H=H.slice(i0); wx={t2:wx.t2.slice(i0),pr:wx.pr.slice(i0),cc:wx.cc?wx.cc.slice(i0):null}; } }
+  { const i0=fromToday(H); if(i0>0){ H=H.slice(i0); wx={t2:wx.t2.slice(i0),pr:wx.pr.slice(i0),cc:wx.cc?wx.cc.slice(i0):null,ob:wx.ob?wx.ob.slice(i0):null}; } }
   const now=Date.now(), W=320, Ht=96, pad=26, padR=6, X=i=>pad+i*(W-pad-padR)/(H.length-1||1);
   const tv=wx.t2.filter(x=>x!=null); if(!tv.length) return '';
   let tmin=Math.floor(Math.min(...tv)/2)*2, tmax=Math.ceil(Math.max(...tv)/2)*2; if(tmax-tmin<6){const c=(tmax+tmin)/2; tmin=Math.floor(c-3); tmax=Math.ceil(c+3);}

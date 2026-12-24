@@ -42,7 +42,7 @@ test('series: leads <= 24 h unchanged, the blend over 24-36 h, ll at 36-72 h on 
   for (let L = 0; L <= 24; L++) assert.equal(r.corr[24 + L], 20);
   assert.equal(r.corr[24 + 30], 35); assert.equal(r.corr[24 + 27], 27.5); assert.equal(r.corr[24 + 36], 50); assert.equal(r.corr[24 + 72], 50); assert.equal(r.corr[24 + 75], 42.5);
   assert.equal(o.corrA[24 + 48], 20);                                      // the input is not changed
-  assert.ok(r.fc24[24 + 24] === 20 && r.fc24[24 + 60] === 50 && r.fc24[24 + 30] > 20 && r.fc24[24 + 30] < 35);
+  assert.ok(r.fc24[24 + 24] === 20 && r.fc24[24 + 60] === 35 && r.fc24[24 + 30] > 20 && r.fc24[24 + 30] < 35);
   assert.equal(r.nSil, r.n);
 });
 test('ll0 where the SILAM input is missing (no SILAM run this hour, or no value at that hour)', () => {

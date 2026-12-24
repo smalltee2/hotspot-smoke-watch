@@ -15,8 +15,8 @@
 //    leads LL.leads and written to data/history/YYYY-MM/llfc-<stamp>.csv; its `forecast` column is the forecast BEFORE ll (the
 //    climfc value), so the test and the check below can be rerun at any time.
 //  * publish (every run, after the SILAM chain): the CAMS series of every hourly reference monitor (data/latest.json, the key the page
-//    shows: corrM, else corrA, else corr; the 24-h means moved by the mean change inside their window, as the climatology blend
-//    does) becomes P = (1 − w)·F + w·LL at lead L, with w = 0 to 24 h (the current chain stays), rising linearly to 1 at 36 h, 1 to
+//    shows: corrM, else corrA, else corr; the 24-h means moved by the mean change inside their window times the share of the
+//    forecast in them, 1 − persistence weight, since 24 Dec 2026: shiftFc24 in climblend.mjs) becomes P = (1 − w)·F + w·LL at lead L, with w = 0 to 24 h (the current chain stays), rising linearly to 1 at 36 h, 1 to
 //    72 h, falling linearly to 0 at 84 h (the model is trained and tested only to 72 h; the ramp keeps the series without a step where
 //    the CAMS read reaches past 72 h). LL at a lead between the trained leads is the model's value at the two neighbouring trained
 //    leads, interpolated linearly (at 25–35 h the value at 36 h, at 73–83 h the value at 72 h); the inputs are the same as in the
@@ -134,7 +134,7 @@ export function llSeries(o, hours, jNow, silAt, climAt, pred) {
     const p = llAt(pred, features(c, silAt(hours[j])), L); if (!Number.isFinite(p.v)) continue;
     const P = Math.max(0, r1((1 - w) * arr[j] + w * p.v)); d[j] = P - arr[j]; out[j] = P; n++; nSil += p.sil; }
   if (!n) return null;
-  return { key, corr: out, fc24: shiftFc24(o['fc24' + key], d, jNow), n, nSil };
+  return { key, corr: out, fc24: shiftFc24(o['fc24' + key], d, jNow, o), n, nSil };
 }
 /** silAt for one station of the SILAM page file (null when there is none) */
 export function silamAt(so, silHours) {

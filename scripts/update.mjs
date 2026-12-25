@@ -22,7 +22,7 @@ import { regressionKriging, krigeField, clampAux } from './rk.mjs';
 import { fetchMet, sampleMet, packMet, packTraj, MET_MODEL } from './met.mjs';
 import { updateRadar, scoreRadar, mergeRadarIntoMet, nowcast as radarNowcast, webRadar, radarAt, radarDay, rainDiag, diagFactorAt, persistAt } from './radar.mjs';
 import { updateGsmap, mergeIntoMet, webRain, GSCFG } from './gsmap.mjs';
-import { fetchGauges, scoreGauges, gsmapAt, rainFactor } from './thaiwater.mjs';
+import { fetchGauges, scoreGauges, faultyInLogs, gsmapAt, rainFactor } from './thaiwater.mjs';
 import { updatePardig, obsRain } from './pardig.mjs';
 import { dropSpikes, isSpike, latestCheck, resetAfterSpikes, neighbourSpikes, stuckNow, flatNow, STUCK, SPIKE } from './obsqc.mjs';
 import { judgeDays, loadA4tw, loadEcLead1, wxqcDrop, cleanWx, prune as wxqcPrune, WXQC_REF, wxqcSeasonDrop } from './wxqc.mjs';
@@ -226,12 +226,13 @@ async function rainDetectCheck(histDir, dayEnd, days = 14, prefix = 'wxf') {   /
 // as GSMaP with no larger share of false alarms; otherwise GSMaP returns by itself. Until enough rows are logged (decided: false)
 // PARDIG is used on the strength of the 9–15 Nov 2026 evaluation (scripts/pardig.mjs).
 async function obsRainCheck(histDir, dayEnd, days = 14) {
-  const c = { days, nDays: 0, n: 0, wet: 0, hit_g: 0, fc_g: 0, hit_p: 0, fc_p: 0 };
-  for (let d = dayEnd - days * 864e5; d < dayEnd; d += 864e5) { const td = thaiDate(d);
-    const txt = await fs.readFile(path.join(histDir, td.slice(0, 7), `rainobs-${td.replace(/-/g, '')}.csv`), 'utf8').catch(() => '');
+  const c = { days, nDays: 0, n: 0, wet: 0, hit_g: 0, fc_g: 0, hit_p: 0, fc_p: 0 }, files = [];
+  for (let d = dayEnd - days * 864e5; d < dayEnd; d += 864e5) { const td = thaiDate(d); files.push(path.join(histDir, td.slice(0, 7), `rainobs-${td.replace(/-/g, '')}.csv`)); }
+  const bad = await faultyInLogs(files);   // stuck and isolated gauge readings (thaiwater.mjs)
+  for (const f of files) { const txt = await fs.readFile(f, 'utf8').catch(() => '');
     const [head, ...lines] = txt.trim().split('\n'); if (!head) continue; const h = head.split(','), ix = k => h.indexOf(k);
-    const iK = ix('kind'), iO = ix('gauge_mm'), iG = ix('gsmap_cell'), iP = ix('pardig_cell'); if (iP < 0) continue; const n0 = c.n;
-    for (const l of lines) { const v = l.split(','); if (v[iK] !== 'gauge' || v[iO] === '' || v[iG] === '' || v[iP] === '') continue;
+    const iK = ix('kind'), iO = ix('gauge_mm'), iG = ix('gsmap_cell'), iP = ix('pardig_cell'), iT = ix('hour_end_utc'), iA = ix('lat'), iL = ix('lon'); if (iP < 0) continue; const n0 = c.n;
+    for (const l of lines) { const v = l.split(','); if (v[iK] !== 'gauge' || v[iO] === '' || v[iG] === '' || v[iP] === '' || bad.has(`${v[iT].slice(0, 13)}|${v[iA]},${v[iL]}`)) continue;
       const wet = +v[iO] >= 0.5, g = +v[iG] >= 0.5, p = +v[iP] >= 0.5; c.n++; c.wet += wet;
       if (g) { c.fc_g++; c.hit_g += wet; } if (p) { c.fc_p++; c.hit_p += wet; } }
     if (c.n > n0) c.nDays++; }

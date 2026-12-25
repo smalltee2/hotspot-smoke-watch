@@ -17,6 +17,7 @@
 // Run: node scripts/perf.mjs [--force]   (skips when data/perf.json is younger than 3 h)
 import { dropSpikesHourKeys } from './obsqc.mjs';
 import { applySkip, skipLine } from './skiplist.mjs';
+import { faultyInLogs } from './thaiwater.mjs';
 import { dropFromStateFile } from './wxqc.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -133,7 +134,7 @@ async function main() {
   // ================================================================ temperature and rain (Air4Thai stations, from 7 Oct 2026)
   const tObs = new Map(), rObs = new Map(), wxDrop = await dropFromStateFile(path.join(DATA, 'state.json'));   // temperatures left out by the weather sensor check (wxqc.mjs)
   for (const f of files.filter(f => /a4tw-\d{8}\.csv$/.test(f))) for (const r of parse(await fs.readFile(f, 'utf8'))) { const v = num(r.temp_c); if (v != null && r.hour_end_utc && !wxDrop(r.station_id, 't2', Date.parse(r.hour_end_utc))) tObs.set(`${r.station_id}|${r.hour_end_utc.slice(0, 13)}`, v); }
-  const rainCheck = {}, rainTruth = {};
+  const rainCheck = {}, rainTruth = {}, badGauge = await faultyInLogs(files.filter(f => /rainobs-\d{8}\.csv$/.test(f)));   // stuck and isolated gauge readings (thaiwater.mjs)
   for (const f of files.filter(f => /rainobs-\d{8}\.csv$/.test(f))) for (const r of parse(await fs.readFile(f, 'utf8'))) {
     if (!isFinite(Date.parse(r.hour_end_utc))) continue;   // cut-off or damaged row
     const day = thaiDay(Date.parse(r.hour_end_utc));
@@ -141,7 +142,7 @@ async function main() {
     // 18 Nov; with no fallback the rain scores stopped). PARDIG has ECMWF fields among its inputs, so ECMWF scores on PARDIG
     // days read a little too well: the days are counted (rainTruth) and named in the note on the page.
     if (r.kind === 'a4t') { const vg = num(r.gsmap_fine), v = vg ?? num(r.pardig_fine); if (v != null) { rObs.set(`${r.station_id}|${r.hour_end_utc.slice(0, 13)}`, v); (rainTruth[day] ||= { gsmap: 0, pardig: 0 })[vg != null ? 'gsmap' : 'pardig']++; } continue; }
-    const g = num(r.gauge_mm); if (g == null) continue;
+    const g = num(r.gauge_mm); if (g == null || badGauge.has(`${r.hour_end_utc.slice(0, 13)}|${r.lat},${r.lon}`)) continue;
     for (const m of ['gsmap_cell', 'gsmap_bil', 'gsmap_fine', 'pardig_cell', 'pardig_fine']) { const v = num(r[m]); if (v == null) continue; add(rainCheck[`${day}|hourly|${m}`] ||= agg(), v, g);
       const tk = `${day}|${r.lat},${r.lon}|${m}`; (rainCheck._tot ||= {})[tk] ||= [0, 0]; rainCheck._tot[tk][0] += v; rainCheck._tot[tk][1] += g; } }
   if (rainCheck._tot) { for (const [k, [f, o]] of Object.entries(rainCheck._tot)) { const [day, , m] = k.split('|'); add(rainCheck[`${day}|daytotal|${m}`] ||= agg(), f, o); } delete rainCheck._tot; }
@@ -211,7 +212,7 @@ async function main() {
       steps: [['CHELSA rain-pattern factor (0.025°)', 'ecmwf', 'page'], ['self-learning correction', 'page', 'learned']],
       refNote: (pardigDays.length ? `observed = JAXA GSMaP gauge-calibrated rain at 0.025° at the station; on days without GSMaP (${pardigDays.length} day${pardigDays.length === 1 ? '' : 's'}, ${pardigDays[0]} to ${pardigDays[pardigDays.length - 1]}) Google DeepMind PARDIG at 0.025° instead, which has ECMWF fields among its inputs, so ECMWF scores on those days read a little too well. The observation` : 'observed = JAXA GSMaP gauge-calibrated rain at 0.025° at the station, which') + ' carries the same CHELSA pattern factor as the 0.025° forecast, so the factor step is not independently verified here (the gauge check below is); persistence = the rain at the same hour on the newest day known at issue time',
       series: { cols: { '1h': [1, 2, 3] } },
-      check: { title: 'GSMaP and PARDIG (the rain observations) against ThaiWater gauges', note: 'Independent check of the observed rain used above: GSMaP 0.1° cell, interpolated, and the 0.025° page value, and PARDIG (cell, 0.025°), against rain gauges; hourly amounts and daily totals.', gauge: true, rows: rcheck },
+      check: { title: 'GSMaP and PARDIG (the rain observations) against ThaiWater gauges', note: 'Independent check of the observed rain used above: GSMaP 0.1° cell, interpolated, and the 0.025° page value, and PARDIG (cell, 0.025°), against rain gauges; hourly amounts and daily totals. Stuck gauges and isolated extreme readings are left out.', gauge: true, rows: rcheck },
       ml: ml.rain },
   };
   for (const k in params) params[k].days = params[k].days || [];

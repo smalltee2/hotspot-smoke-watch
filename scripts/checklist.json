@@ -130,7 +130,7 @@
   },
   {
    "id": "gauges",
-   "what": "ThaiWater rain gauges",
+   "what": "ThaiWater rain gauges, and the check of their readings (stuck, isolated extreme) for the scores",
    "code": [
     "scripts/thaiwater.mjs"
    ],

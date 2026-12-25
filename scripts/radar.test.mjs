@@ -1,7 +1,7 @@
 // Unit tests of the radar coverage (scripts/radar.mjs): node --test scripts/radar.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { noteEchoes, echoCover, echoSeen, clipField, despeckle, RVCFG } from './radar.mjs';
+import { scoreRadar, noteEchoes, echoCover, echoSeen, clipField, despeckle, RVCFG } from './radar.mjs';
 
 test('echo footprint: counts only cells with rain, never zeros or missing cells', () => {
   const c = new Uint16Array(5); assert.equal(noteEchoes(c, Int16Array.from([0, -1, 1, 25, 0])), 2); assert.deepEqual([...c], [0, 0, 1, 1, 0]);
@@ -70,4 +70,14 @@ test('radar day summary: hours seen, hours >= 0.5 mm/h and the daily sum per cel
   assert.deepEqual([U.seen[0], U.wet[0], U.sum[0]], [2, 2, 10]); assert.deepEqual([U.seen[1], U.wet[1], U.sum[1]], [3, 0, 12]);
   assert.deepEqual([U.seen[2], U.wet[2], U.sum[2]], [3, 3, 36]); assert.equal(U.seen[3], 3); assert.equal(U.wet[3], 0);
   assert.ok(JSON.stringify(D).length < 50000);
+});
+
+test('gauge scores: a faulty reading is left out, and its hour is scored again when the mark comes', () => {
+  const k = Date.parse('2026-12-03T10:00Z'), cache = { hours: { [k]: { n: 6, _a: new Int16Array(GRID.nx * GRID.ny).fill(20) } } };   // 2 mm/h everywhere
+  const G = Array.from({ length: 40 }, (_, i) => [14 + i * 0.05, 100.5, 2]); G[7][2] = 70; const scored = {};
+  assert.equal(radarAt(cache, 14, 100.5, k), 2);
+  const a = scoreRadar({ [k]: G }, cache, scored).rows[0]; assert.equal(a.n, 40); assert.ok(a.rmse > 10);
+  assert.equal(scoreRadar({ [k]: G }, cache, scored).rows.length, 0);
+  G[7][3] = 1; const b = scoreRadar({ [k]: G }, cache, scored).rows[0]; assert.equal(b.n, 39); assert.equal(b.rmse, 0); assert.equal(b.sg, b.sr);
+  assert.equal(scoreRadar({ [k]: G }, cache, scored).rows.length, 0);
 });

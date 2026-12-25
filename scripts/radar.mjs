@@ -18,6 +18,7 @@
 // measured dry and drew a dry rectangle on the map. Cells outside coverage are -1 (missing), so the page and the merge fall back
 // to PARDIG / GSMaP / ECMWF there. The footprint grows as echoes are seen: until it rains somewhere, that place keeps the fallback.
 import zlib from 'node:zlib';
+import { scoredAs } from './thaiwater.mjs';
 
 const HOUR = 3600e3, MIN = 60e3, DEG = Math.PI / 180;
 export const RVCFG = {
@@ -222,14 +223,14 @@ export function radarAt(cache, lat, lon, tStart, factor = 1) {
 // adjustment factor gauge/radar over the kept rows (wet pairs only, both ≥ 0.1 mm), clamped to 0.5–2.5; 1 until 200 wet pairs
 export function scoreRadar(gaugeStore, cache, scored = {}, rows = []) {
   const out = [];
-  for (const [k, G] of Object.entries(gaugeStore || {})) { const h = cache?.hours?.[k]; if (!h || scored[k] === h.n) continue;
+  for (const [k, all] of Object.entries(gaugeStore || {})) { const h = cache?.hours?.[k], as = h && scoredAs(h.n, all); if (!h || scored[k] === as) continue; const G = all.filter(g => !g[3]);   // without the faulty readings (thaiwater.mjs)
     const p = [], o = []; for (const [lat, lon, mm] of G) { const r = radarAt(cache, lat, lon, +k); if (r == null) continue; p.push(r); o.push(mm); }
     if (p.length < 30) continue; const n = p.length; let se = 0, sg = 0, sr = 0, wet = 0, hit = 0, fa = 0, miss = 0;
     const mp = p.reduce((a, b) => a + b, 0) / n, mo = o.reduce((a, b) => a + b, 0) / n; let cv = 0, vp = 0, vo = 0;
     for (let i = 0; i < n; i++) { se += (p[i] - o[i]) ** 2; cv += (p[i] - mp) * (o[i] - mo); vp += (p[i] - mp) ** 2; vo += (o[i] - mo) ** 2;
       const w = o[i] >= 0.5, e = p[i] >= 0.5; if (w) wet++; if (w && e) hit++; if (!w && e) fa++; if (w && !e) miss++; if (o[i] >= 0.1 && p[i] >= 0.1) { sg += o[i]; sr += p[i]; } }
     out.push({ hour: new Date(+k).toISOString().slice(0, 13) + 'Z', n, wet, rmse: +Math.sqrt(se / n).toFixed(3), r: vp && vo ? +(cv / Math.sqrt(vp * vo)).toFixed(3) : null, bias: +(mp - mo).toFixed(3), pod: wet ? +(hit / wet).toFixed(2) : null, far: hit + fa ? +(fa / (hit + fa)).toFixed(2) : null, sg: +sg.toFixed(1), sr: +sr.toFixed(1), nwet: wet });
-    scored[k] = h.n; }
+    scored[k] = as; }
   const all = [...rows.filter(r => !out.some(x => x.hour === r.hour)), ...out];   // an hour re-scored (more frames) replaces its old row
   const SG = all.reduce((a, r) => a + r.sg, 0), SR = all.reduce((a, r) => a + r.sr, 0), NW = all.reduce((a, r) => a + r.nwet, 0);
   const factor = NW >= 200 && SR > 0 ? +Math.min(2.5, Math.max(0.5, SG / SR)).toFixed(2) : 1;

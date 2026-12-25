@@ -1,7 +1,7 @@
 // Live forecast only: 2-m temperature downscaled from the ECMWF IFS grid (met.json) to 0.025°.
 //   1. terrain: T(x) = interp( T_node + Γ·z_node ) − Γ·z(x)     Γ = 6.5 °C/km (standard-atmosphere lapse rate),
 //      z_node = the height Open-Meteo reports for each node (its t2 already refers to that height), z(x) = 0.025° DEM.
-//   2. stations: residual r = T_obs − T_terrain at Air4Thai stations over the last 24 h, as two kriged fields:
+//   2. stations: residual r = T_obs − T_terrain at Air4Thai stations over the last 48 h (windowH; only stations whose newest reading is at most 3 h old), as two kriged fields:
 //      mean residual (systematic: valley inversions, urban heat, model bias) kept at every lead, and the latest residual
 //      minus that mean (today's weather) faded with lead, e-folding 6 h. Both fade to 0 far from stations (krigeField).
 //   3. verification: each station left out in turn, latest hour, ECMWF bilinear vs terrain vs terrain + stations.
@@ -52,7 +52,7 @@ export function downscaleT2(M, dem, obsRows, now, { sampleMet, sampleGrid, log =
     if (!last || now - last[0] > 3 * 3600e3 || mean[last[3]] == null) continue;
     st.push({ id: s.id, lat: s.lat, lon: s.lon, z, mean, tLast: last[0], rLast: last[1], TLast: last[2], binLast: last[3], n: res.length, res });
   }
-  if (st.length < 10) { log(`t2 downscaling: only ${st.length} stations with ≥ ${cfg.minObs} h of temperature per bin, station correction skipped`); return { stations: st.length, fields: null }; }
+  if (st.length < 10) { log(`t2 downscaling: only ${st.length} stations with a reading in the last 3 h and ≥ ${cfg.minObs} h of temperature per bin, station correction skipped`); return { stations: st.length, fields: null }; }
   const tA = Math.max(...st.map(s => s.tLast));
   const lats = st.map(s => s.lat), lons = st.map(s => s.lon), pad = 3.6;   // krigeField fades to 0 within ≤ 400 km
   const W = Math.floor((Math.min(...lons) - pad) / cfg.step) * cfg.step, S = Math.floor((Math.min(...lats) - pad) / cfg.step) * cfg.step;

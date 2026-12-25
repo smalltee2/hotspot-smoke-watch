@@ -8047,12 +8047,13 @@ function chatChips(){ chatEl().querySelector('.chat-chips').innerHTML=CHAT_CHIPS
 const chatTopicBtns=(q,keys,kind)=>'<div class="chat-pick">'+keys.map(k=>`<button type="button" data-topic="${k}" data-kind="${kind}" data-q="${esc(q)}">${esc(T(...CHAT_TOPIC[k]))}</button>`).join('')+'</div>';
 async function chatAsk(q,label,forced,kind){ q=String(q||'').trim(); if(!q) return; chatPush('me',esc(label||q)); const wait=chatPush('bot','<span class="chat-dots">…</span>');
   await chatMLload();
-  CHAT.guess=null; let r; try{ r=await chatAnswer(q,forced); }catch(e){ r={html:T('Sorry, something went wrong while reading the data.','อุ๊ย ขอโทษนะ อ่านข้อมูลไม่สำเร็จ ลองถามอีกทีได้ไหม')}; }
+  CHAT.guess=null; let r, guess=null; try{ const pr=chatAnswer(q,forced); guess=CHAT.guess; r=await pr; }catch(e){ r={html:T('Sorry, something went wrong while reading the data.','อุ๊ย ขอโทษนะ อ่านข้อมูลไม่สำเร็จ ลองถามอีกทีได้ไหม')}; }
   if(r.ask){ const keys=[...new Set([...r.ask,'other'])]; wait.innerHTML=T('Not quite sure — which do you mean?','ยังไม่แน่ใจเลย หมายถึงเรื่องไหนเอ่ย?')+chatTopicBtns(q,keys,'pick'); }
   else wait.innerHTML=r.html+(r.topic&&!forced?`<button type="button" class="chat-wrong" data-q="${esc(q)}">${T('Not what I asked?','ตอบไม่ตรง?')}</button>`:'');
   if(forced&&kind) chatFeedback(q,forced,kind);   // the viewer told us the topic: a labelled question for the next training
-  else if(!forced&&!label&&CHAT.guess){   // a typed question (not a suggestion chip): in collecting mode always, else when the classifier was unsure
-    if(CHATLAB) chatFeedback(q,CHAT.guess.k,'collect'); else if(CHAT.guess.p<0.6) chatFeedback(q,CHAT.guess.k,'unsure'); }
+  else if(!forced&&!label&&guess){   // a typed question (not a suggestion chip): in collecting mode always, else when the classifier was unsure.
+    // guess is this question's own (chatAnswer sets it before its first wait): a second question asked while this one waits for the location must not replace it
+    if(CHATLAB) chatFeedback(q,guess.k,'collect'); else if(guess.p<0.6) chatFeedback(q,guess.k,'unsure'); }
   chatChips(); chatEl().querySelector('.chat-log').scrollTop=1e9; }
 function chatToggle(open){ const w=chatEl(), box=w.querySelector('.chat-box'); CHAT.open=open??!CHAT.open; box.hidden=!CHAT.open; w.querySelector('.chat-fab').setAttribute('aria-expanded',String(CHAT.open)); w.querySelector('.chat-tease').hidden=true;
   try{ sessionStorage.setItem('hsw.chatTease','1'); }catch(e){}

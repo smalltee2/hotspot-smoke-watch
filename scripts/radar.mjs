@@ -8,8 +8,8 @@
 //   2. keeps the frames in the Actions cache (radar-cache.json) and forms hourly means (hour STARTING at the time, like GSMaP);
 //   3. scores the radar against the ThaiWater rain gauges and keeps a multiplicative adjustment factor (gauge/radar over 7 days);
 //   4. extrapolates the latest frame with the echo motion of the last 20 min (block cross-correlation, Lagrangian persistence)
-//      for the next 3 h, as a nowcast the page blends with ECMWF by lead;
-//   5. publishes the last 12 h and the nowcast at 0.025° in rain-obs.json (field "radar"), replaces ECMWF rain in the
+//      for the next 3 h (4 hourly fields: the running hour and the 3 after it), as a nowcast the page blends with ECMWF by lead;
+//   5. publishes the last 24 h (webH) and the nowcast at 0.025° in rain-obs.json (field "radar"), replaces ECMWF rain in the
 //      meteorology used by the smoke model where the radar sees, and archives the values at the stations and gauges for the
 //      ML experts and for fitting the blend weights (scripts/mlwx.mjs; replay/fit_blend.py style).
 // Coverage mask: the API's coverage tiles (transparent = a radar sees here) AND the echo footprint: cells within

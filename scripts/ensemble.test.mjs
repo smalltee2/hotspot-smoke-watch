@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { ENS, lsq, fitStack, stackValue, pickSet, ensValue, lodoStack, isIdentity, buildEnsemble, ensCheck, ENSFC_HEAD, scorePairs,
   runMs, sigmoid, logitFit, pExceed, exceedValue, fitExceed, probScore, lodoExceed, exceedCheck } from './ensemble.mjs';
+import { persistW } from './climblend.mjs';
 import { climTables, fitAll, rebuild, camsPub } from './fit_ensemble.mjs';
 
 const H = 3600e3, ln1 = v => Math.log(v + 1);
@@ -63,7 +64,7 @@ test('buildEnsemble: CAMS-only weights leave the page file as CAMS; fitted weigh
   const blend = ENS.blend.map(b => ({ ...b, sets: { 'cams+silam': { b: 0, cams: 0.5, silam: 0.5 } } }));
   const e = buildEnsemble(cams, { silam: sil }, blend), s = e.stations[0], jNow = 24, ev = Math.round((Math.sqrt(21 * 61) - 1) * 10) / 10;
   assert.equal(e.nSt, 1); assert.equal(s.corrA[jNow], 20); assert.equal(s.corrA[jNow + 1], ev); assert.equal(s.corr[jNow + 96], ev); assert.equal(s.corrA[jNow + 97], 20);
-  assert.ok(s.fc24A[jNow + 24] > 20 && Math.abs(s.fc24A[jNow + 24] - ev) < 0.2);   // the 24-h mean follows the hourly change
+  assert.ok(Math.abs(s.fc24A[jNow + 24] - (20 + (1 - persistW(24)) * (ev - 20))) < 0.1);   // the 24-h mean follows the hourly change by its forecast share
   assert.equal(e.stations[1], cams.stations[1]); assert.equal(e.stations[2], cams.stations[2]);   // low-cost sensor and 24-h station: CAMS
   assert.equal(cams.stations[0].corrA[jNow + 1], 20);   // the CAMS file itself is not changed
 });

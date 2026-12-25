@@ -19,7 +19,7 @@ function findLatLon(o, depth = 0) {
   return [lat, lon];
 }
 
-// store: { [hourStartUTCms]: [[lat, lon, mm], ...] }
+// store: { [hourStartUTCms]: [[lat, lon, mm, mark?], ...] } (mark: see markFaulty)
 export async function fetchGauges(store, now, { get, log = console.log } = {}) {
   store ||= {};
   for (const k of Object.keys(store)) if (+k < now - 48 * HOUR) delete store[k];   // 48 h: the daily archive of yesterday needs ~34 h
@@ -34,7 +34,54 @@ export async function fetchGauges(store, now, { get, log = console.log } = {}) {
     const t0 = tEnd - HOUR; (store[t0] ||= []); if (store[t0].length < 5000 && !store[t0].some(g => g[0] === +lat.toFixed(4) && g[1] === +lon.toFixed(4))) { store[t0].push([+lat.toFixed(4), +lon.toFixed(4), +mm.toFixed(1)]); n++; }
   }
   log(`ThaiWater rain: ${rows.length} stations listed, ${n} new hourly readings stored`);
+  const bad = markFaulty(store); if (bad.length) log(`ThaiWater rain: ${bad.length} faulty readings of the last 48 h left out of the scores: ${bad.slice(0, 6).map(b => `${b.lat},${b.lon} ${new Date(b.t).toISOString().slice(0, 13)}Z ${b.mm} mm ${b.why}`).join('; ')}${bad.length > 6 ? '; ...' : ''}`);
   return store;
+}
+
+// ---- faulty readings (owner, 25 Dec 2026): left out of every gauge score (radar and its gauge factor, GSMaP, PARDIG, perf.mjs) by the
+// gauges alone, never by the radar or satellite they judge; the logs keep the raw values. Two rules:
+//   stuck     the same value of >= 15 mm in at least 3 hours in a row (known only from the 3rd hour: the hours are then scored again)
+//   isolated  >= 50 mm in an hour while every other gauge within 15 km (at least one) has < 0.5 mm
+// Logs of 11 Nov-24 Dec 2026 (3.5 million gauge-hours): 23 readings of 9 gauges (up to 190 mm/h), radar and satellite dry for 22 of
+// them; one was probably real (68.8 mm, radar 47 mm/h). Radar RMSE 0.955 -> 0.929 mm/h (0.95 -> 0.84 in the week to 17 Dec), gauge/radar
+// factor up to 1.4 % different. Not lower than 50 mm: of 28 isolated readings >= 30 mm the radar or PARDIG saw rain for 13.
+export const GQC = { stuckMm: 15, stuckH: 3, isoMm: 50, km: 15, dryMm: 0.5 };
+/** readings of one hour [[lat, lon, mm], ...] -> indexes of the isolated ones */
+export function isolatedGauges(G, c = GQC) {
+  const out = [];
+  G.forEach(([la, lo, mm], i) => { if (!(mm >= c.isoMm)) return; let n = 0;
+    for (let j = 0; j < G.length; j++) { if (j === i) continue; const [a, o, v] = G[j];
+      if (Math.hypot((a - la) * 111.2, (o - lo) * 111.2 * Math.cos(la * Math.PI / 180)) > c.km) continue; if (v >= c.dryMm) return; n++; }
+    if (n) out.push(i); });
+  return out;
+}
+/** high readings [[t, gauge, mm], ...] (t in ms, any order; below stuckMm ignored) -> those in a stuck run */
+export function stuckGauges(rows, c = GQC) {
+  const by = new Map(), out = []; for (const r of rows) if (r[2] >= c.stuckMm) by.has(r[1]) ? by.get(r[1]).push(r) : by.set(r[1], [r]);
+  for (const L of by.values()) { L.sort((a, b) => a[0] - b[0]); let run = [];
+    for (const r of [...L, null]) { const p = run[run.length - 1]; if (p && r && r[0] - p[0] === HOUR && r[2] === p[2]) { run.push(r); continue; } if (run.length >= c.stuckH) out.push(...run); run = r ? [r] : []; } }
+  return out;
+}
+/** marks the faulty readings of the store in place (4th field: 1 stuck, 2 isolated). A stuck mark stays when the first hours of its run
+ *  leave the 48-h store; an isolated one is decided again from the hour's gauges (some arrive later). Returns the marked readings */
+export function markFaulty(store) {
+  const high = [];
+  for (const [k, G] of Object.entries(store || {})) { for (const g of G) { if (g[3] === 2) g.length = 3; high.push([+k, g[0] + ',' + g[1], g[2], g]); } for (const i of isolatedGauges(G)) G[i][3] ||= 2; }
+  for (const r of stuckGauges(high)) r[3][3] = 1;
+  return high.filter(r => r[3][3]).map(([t, , mm, g]) => ({ t, lat: g[0], lon: g[1], mm, why: g[3] === 1 ? 'stuck' : 'isolated' }));
+}
+/** what a scored hour is compared by: src, plus the marked readings, so an hour is scored again when a mark comes or goes */
+export const scoredAs = (src, G) => { const m = G.flatMap((g, i) => (g[3] ? [i] : [])); return m.length ? `${src}|${m.join(',')}` : src; };
+/** rainobs-*.csv files -> Set of 'YYYY-MM-DDTHH|lat,lon' (hour end) of the faulty gauge readings; a file that cannot be read is skipped */
+export async function faultyInLogs(files) {
+  const out = new Set(), high = [];
+  for (const f of files) { const [head, ...lines] = (await fs.readFile(f, 'utf8').catch(() => '')).split('\n'), h = head.split(','), iK = h.indexOf('kind'), iT = h.indexOf('hour_end_utc'), iA = h.indexOf('lat'), iO = h.indexOf('lon'), iM = h.indexOf('gauge_mm');
+    if (iK < 0 || iM < 0) continue; const by = new Map(), big = new Set();
+    for (const l of lines) { const v = l.split(','); if (v[iK] !== 'gauge' || !v[iM]) continue; const t = v[iT].slice(0, 13), mm = +v[iM], r = [+v[iA], +v[iO], mm, v[iA] + ',' + v[iO]];
+      by.has(t) ? by.get(t).push(r) : by.set(t, [r]); if (mm >= GQC.stuckMm) high.push([Date.parse(t + ':00Z'), r[3], mm]); if (mm >= GQC.isoMm) big.add(t); }
+    for (const t of big) for (const i of isolatedGauges(by.get(t))) out.add(t + '|' + by.get(t)[i][3]); }
+  for (const [t, id] of stuckGauges(high)) out.add(new Date(t).toISOString().slice(0, 13) + '|' + id);
+  return out;
 }
 
 const facCache = {};
@@ -48,8 +95,8 @@ async function factor(dataDir, m) {
 // score every stored gauge hour that GSMaP now covers and that has not been scored; returns summary rows
 export async function scoreGauges(store, gcache, dataDir, scored = {}) {
   const c = gcache?.grid || GSCFG, out = [];   // GSMaP's grid, or the one the cache carries (PARDIG)
-  for (const [k, G] of Object.entries(store || {})) {
-    const h = gcache?.hours?.[k]; if (!h || scored[k] === h.src) continue;
+  for (const [k, all] of Object.entries(store || {})) {
+    const h = gcache?.hours?.[k], as = h && scoredAs(h.src, all); if (!h || scored[k] === as) continue; const G = all.filter(g => !g[3]);
     const a = unpack(h.d), F = await factor(dataDir, new Date(+k + 7 * HOUR).getUTCMonth() + 1), e = { cell: [], bil: [], fine: [] }, ob = [];
     for (const [lat, lon, mm] of G) {
       const fx = (lon - c.lon0) / 0.1, fy = (lat - c.lat0) / 0.1, xi = Math.round(fx), yi = Math.round(fy);
@@ -72,7 +119,7 @@ export async function scoreGauges(store, gcache, dataDir, scored = {}) {
       for (const [lat, lon, mm] of G) { const xi = Math.round((lon - c.lon0) / 0.1), yi = Math.round((lat - c.lat0) / 0.1); if (xi < 0 || yi < 0 || xi >= c.nx || yi >= c.ny) continue; const q = aL[yi * c.nx + xi]; if (q < 0) continue; p.push(q / 10); o.push(mm); }
       if (p.length > 30) { const n = p.length, mp = p.reduce((x, y) => x + y, 0) / n, mo = o.reduce((x, y) => x + y, 0) / n; let cv = 0, vp = 0, vo = 0; for (let i = 0; i < n; i++) { cv += (p[i] - mp) * (o[i] - mo); vp += (p[i] - mp) ** 2; vo += (o[i] - mo) ** 2; } lag[L] = vp && vo ? +(cv / Math.sqrt(vp * vo)).toFixed(3) : null; } }
     out.push({ hour: new Date(+k).toISOString().slice(0, 13) + 'Z', src: h.src, n: ob.length, wet: ob.filter(v => v >= 0.5).length, cell: st(e.cell), bil: st(e.bil), fine: st(e.fine), lag });   // lag: cell r with GSMaP shifted, by this hour's src (now/nrt)
-    scored[k] = h.src;
+    scored[k] = as;
   }
   return out;
 }

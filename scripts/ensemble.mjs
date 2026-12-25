@@ -33,6 +33,7 @@
 // hours no better than CAMS alone (AUC 0.868 vs 0.869 at 24 h): a way to show the uncertainty, not a better forecast. Logged as
 // p_exceed in ensfc; the daily check (exceedCheck) gives its Brier score against the base rate and its reliability by bins.
 // Run: node scripts/ensemble.mjs   (after the GEOS-FP chain and scripts/longlead.mjs; never fails the job)
+import { shiftFc24 } from './climblend.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { dropSpikesHourKeys } from './obsqc.mjs';
@@ -264,8 +265,7 @@ export function buildEnsemble(cams, others, blend = ENS.blend, leads = ENS.logLe
     if (nP) nPS++;
     if (!n) return nP ? { ...o, pEx } : o;
     nSt++; nH += n;
-    let f24 = fc24; if (fc24) { f24 = fc24.slice(); for (let j = jNow + 1; j < fc24.length; j++) { if (fc24[j] == null) continue; let s = 0; for (let q = Math.max(0, j - 23); q <= j; q++) s += d[q];
-      if (s) f24[j] = Math.max(0, r1(fc24[j] + s / 24)); } }
+    const f24 = shiftFc24(fc24, d, jNow, o);   // by the forecast's share of the 24-h mean, as for the long-lead correction
     // every corrected series the page may show gets the ensemble (the assimilation switch of the developer page shows corr)
     const r = { ...o, corr: out, ...(fc24 ? { fc24: f24 } : {}), ...(nP ? { pEx } : {}) }; if (o.corrA) { r.corrA = out; if (fc24) r.fc24A = f24; } if (o.corrM) { r.corrM = out; if (fc24) r.fc24M = f24; }
     return r; });

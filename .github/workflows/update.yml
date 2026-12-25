@@ -61,11 +61,12 @@ jobs:
           set -e
           # a branch that exists but cannot be fetched fails the job: the push steps below must never replace it with an empty tree
           # a brief network error must not cost the hour's forecast: the check and the fetch are tried 3 times, 10 s apart
+          # a try that stands still is stopped and made again (25 Dec 2026 20:28 UTC: one fetch hung for 31 min and the job ran out of time; it normally takes about 1 min or less)
           restore() { local br=$1 dir=$2 rc i; mkdir -p "$dir"
-            for i in 1 2 3; do rc=0; git ls-remote --exit-code --heads origin "$br" >/dev/null 2>&1 || rc=$?
+            for i in 1 2 3; do rc=0; timeout 60 git ls-remote --exit-code --heads origin "$br" >/dev/null 2>&1 || rc=$?
               if [ $rc = 0 ] || [ $rc = 2 ]; then break; fi; sleep 10; done
             if [ $rc = 0 ]; then
-              for i in 1 2 3; do if git fetch -q --depth=1 origin "$br"; then break; fi
+              for i in 1 2 3; do if timeout 240 git fetch -q --depth=1 origin "$br"; then break; fi
                 if [ $i = 3 ]; then echo "cannot fetch branch $br (3 tries)"; exit 1; fi; sleep 10; done
               git archive FETCH_HEAD "$dir" | tar -x
             elif [ $rc != 2 ]; then echo "cannot reach origin to check branch $br (3 tries)"; exit 1; fi

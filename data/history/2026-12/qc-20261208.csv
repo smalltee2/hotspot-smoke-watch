@@ -1,0 +1,2 @@
+issued_utc,station_id,rule,decision,hour_utc,value,base,neighbours
+2026-12-08T00:29:13.876Z,a4t:31t,nspike,pending,2026-12-07T23Z,68,26,6

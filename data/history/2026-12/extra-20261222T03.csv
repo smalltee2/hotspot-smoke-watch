@@ -1,0 +1,32 @@
+time_utc,sensor_id,source,name,lat,lon,pm25,pm25_24h,check
+2026-12-22T03:00Z,ag:14,AirGradient,Suwannaramwittayakom school 1  Bangkok Noi  Bangkok,13.76313,100.47613,26.8,17.6,pass
+2026-12-22T03:00Z,ag:269,AirGradient,Chiang moi,18.78987,98.99583,12.9,17.3,pass
+2026-12-22T03:00Z,ag:298,AirGradient,Soi Rimthang Rotfai 3,13.72392,100.48963,25.3,21.7,pass
+2026-12-22T03:00Z,ag:301,AirGradient,Tang Trong Chit Alley,13.76803,100.46533,27.9,22.2,pass
+2026-12-22T03:00Z,ag:998,AirGradient,Suan Phlu,13.72171,100.53936,25.3,13.8,pass
+2026-12-22T03:00Z,ag:1088,AirGradient,House 45  Arden Rama 3,13.67941,100.54297,26.6,16.1,pass
+2026-12-22T03:00Z,ag:3367401,AirGradient,Viengthong - Bolikhamxai,18.51235,104.44284,0,2,fail: low r with neighbours
+2026-12-22T03:00Z,ag:11155649,AirGradient,Nimman,18.8,98.963,13.9,14.8,fail: mean differs from neighbours
+2026-12-22T03:00Z,ag:14995854,AirGradient,Duang Prateep Foundation HQ,13.71067,100.57499,22.6,13.8,pass
+2026-12-22T03:00Z,ag:28151104,AirGradient,Life Bangkok Boulevard,13.81582,100.69532,29.9,15.3,pass
+2026-12-22T03:00Z,ag:32236542,AirGradient,Soi Pattanasin,13.78119,100.53811,23.2,11.7,pass
+2026-12-22T03:00Z,ag:55829932,AirGradient,Baan Doi Chang Health Promoting Hospital - MORU Network,19.81933,99.55978,14.5,10.7,too few days
+2026-12-22T04:00Z,ag:68234956,AirGradient,Windshell,13.7,100.539,23.3,14.9,pass
+2026-12-22T04:00Z,ag:143698202,AirGradient,Vista Park Vibhawadi 2,13.88678,100.58557,26.9,19.6,pass
+2026-12-22T03:00Z,sc:10147,Sensor.Community,Sensor.Community 10147,16.402,102.848,15,14.3,pass
+2026-12-22T03:00Z,sc:91740,Sensor.Community,Sensor.Community 91740,13.70096,100.71265,10.8,4.9,fail: mean differs from neighbours
+2026-12-22T04:00Z,sc:27574,Sensor.Community,Sensor.Community 27574,16.4566,102.87883,11.4,14.8,pass
+2026-12-22T04:00Z,sc:18029,Sensor.Community,Sensor.Community 18029,16.49172,102.83288,3.9,6.5,fail: mean differs from neighbours
+2026-12-22T04:00Z,sc:92609,Sensor.Community,Sensor.Community 92609,13.75591,100.61671,16.8,,too few days
+2026-12-22T03:00Z,sc:62589,Sensor.Community,Sensor.Community 62589,12.568,99.958,9.8,,too few days
+2026-12-22T03:00Z,sc:78352,Sensor.Community,Sensor.Community 78352,13.95,100.706,9.8,8.6,fail: mean differs from neighbours
+2026-12-22T03:00Z,sc:91513,Sensor.Community,Sensor.Community 91513,15.45405,102.58691,3.5,5.4,fail: mean differs from neighbours
+2026-12-22T04:00Z,sc:92730,Sensor.Community,Sensor.Community 92730,21.07,105.824,31.4,27,fail: mean differs from neighbours
+2026-12-22T04:00Z,sc:80579,Sensor.Community,Sensor.Community 80579,7.77356,98.3238,3.5,5,fail: mean differs from neighbours
+2026-12-22T04:00Z,sc:91996,Sensor.Community,Sensor.Community 91996,13.352,103.864,19.4,13.6,pass
+2026-12-22T03:00Z,sc:23062,Sensor.Community,Sensor.Community 23062,13.952,100.608,5.1,4.5,fail: low r with neighbours
+2026-12-22T03:00Z,sc:93104,Sensor.Community,Sensor.Community 93104,13.81325,100.50036,40.2,29.6,too few days
+2026-12-22T03:00Z,ag:28151103,AirGradient,Snoozer Labs (Tantip Village),13.76184,100.65373,34.6,15.6,pass
+2026-12-22T03:00Z,ag:9,AirGradient,Soemngamwitthayakhom School 2  Some-Ngam  Lampang,18.27981,99.48051,17.2,33.6,too few days
+2026-12-22T04:00Z,sc:76143,Sensor.Community,Sensor.Community 76143,18.79133,98.97976,16.4,10.8,too few days
+2026-12-22T03:00Z,ag:1245,AirGradient,Khong - Champasack,14.04823,105.89601,2.5,,none

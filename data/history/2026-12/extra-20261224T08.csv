@@ -1,0 +1,19 @@
+time_utc,sensor_id,source,name,lat,lon,pm25,pm25_24h,check
+2026-12-24T08:00Z,ag:14,AirGradient,Suwannaramwittayakom school 1  Bangkok Noi  Bangkok,13.76313,100.47613,20.8,32.9,pass
+2026-12-24T08:00Z,ag:269,AirGradient,Chiang moi,18.78987,98.99583,19.2,29.5,pass
+2026-12-24T08:00Z,ag:298,AirGradient,Soi Rimthang Rotfai 3,13.72392,100.48963,25.8,38,pass
+2026-12-24T08:00Z,ag:301,AirGradient,Tang Trong Chit Alley,13.76803,100.46533,23.7,39.6,pass
+2026-12-24T08:00Z,ag:998,AirGradient,Suan Phlu,13.72171,100.53936,23.1,24.8,pass
+2026-12-24T08:00Z,ag:1088,AirGradient,House 45  Arden Rama 3,13.67941,100.54297,15,28.3,pass
+2026-12-24T08:00Z,ag:3367401,AirGradient,Viengthong - Bolikhamxai,18.51235,104.44284,0,2.3,fail: low r with neighbours
+2026-12-24T08:00Z,ag:11155649,AirGradient,Nimman,18.8,98.963,19.5,26.4,pass
+2026-12-24T08:00Z,ag:14995854,AirGradient,Duang Prateep Foundation HQ,13.71067,100.57499,12.9,26.7,pass
+2026-12-24T08:00Z,ag:28151104,AirGradient,Life Bangkok Boulevard,13.81582,100.69532,14.7,31.8,pass
+2026-12-24T08:00Z,ag:32236542,AirGradient,Soi Pattanasin,13.78119,100.53811,23.7,24.9,pass
+2026-12-24T08:00Z,ag:55829932,AirGradient,Baan Doi Chang Health Promoting Hospital - MORU Network,19.81933,99.55978,16.8,17,too few days
+2026-12-24T08:00Z,ag:68234956,AirGradient,Windshell,13.7,100.539,20.1,25.6,pass
+2026-12-24T08:00Z,ag:143698202,AirGradient,Vista Park Vibhawadi 2,13.88678,100.58557,27.7,43.5,pass
+2026-12-24T08:00Z,ag:28151103,AirGradient,Snoozer Labs (Tantip Village),13.76184,100.65373,13.3,36.1,pass
+2026-12-24T08:00Z,ag:9,AirGradient,Soemngamwitthayakhom School 2  Some-Ngam  Lampang,18.27981,99.48051,18.7,43,fail: low r with neighbours
+2026-12-24T08:00Z,ag:175865189,AirGradient,Nawamintrachinuthit Benjamarachalai School,13.89067,100.69389,14.2,35,too few days
+2026-12-24T08:00Z,ag:181762103,AirGradient,SUKHUMWIT 101/1,13.68271,100.63202,8.9,29.1,too few days

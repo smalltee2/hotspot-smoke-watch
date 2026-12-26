@@ -1806,6 +1806,16 @@ header .status .h-belltxt{position:absolute;width:1px;height:1px;overflow:hidden
 .mappop .x{flex:none;width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--panel);font-size:1.15rem;line-height:1;cursor:pointer;color:var(--fg);padding:0}
 .mappop .x:hover{border-color:var(--focus)}
 .mappop.herebox{border-bottom:1px solid var(--line)}
+/* town ranking (owner, 26 Dec 2026: as on FAH Global): worst PM2.5 first at the hour on the time bar (page code: rankTowns) */
+.rk{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.rk button{width:100%;min-height:36px;display:flex;align-items:center;gap:8px;padding:4px 6px;border:0;background:none;border-radius:10px;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.rk button:hover{background:color-mix(in srgb,var(--fg) 7%,transparent)}.rk button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.rk i{font-style:normal;flex:0 0 22px;text-align:right;color:var(--muted);font-size:.78rem;font-weight:700}
+.rk span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:.86rem}.rk span small{color:var(--muted);font-weight:500;margin-left:6px;font-size:.76rem}
+.rk b,.qs-rank b{flex:none;min-width:44px;text-align:center;padding:2px 8px;border-radius:999px;font-size:.8rem;font-weight:800;font-variant-numeric:tabular-nums}
+.rankpop{width:min(350px,calc(100% - 76px))}.rankpop .note{margin:0 0 6px}.rankpop .rkfoot{margin:8px 0 0}
+@media (max-width:860px){.rankpop{width:auto}}
+@media (max-width:1279px){.qstrip .qs-rank{display:none}}   /* no room in the header: the button on the map opens it */
 .warnpop .wpsub{margin:0 0 6px;font-size:.82rem}.warnpop .wpinfo{margin-left:6px}
 .ncnow .pill{font-size:.7rem;padding:1px 7px}.ncadv{display:block;font-size:.78rem;color:var(--muted);margin-top:2px}.ncbox{margin:4px 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 .summary>div:has(#sWarn){display:none}   /* the warnings count is in the header strip now */
@@ -2422,6 +2432,7 @@ header .status .h-bell>.sh-gl svg{width:20px;height:20px;stroke:currentColor}
       <div class="h-acts">
         <button type="button" class="h-act" id="hGoMap"><span class="h-ai sh-was" aria-hidden="true">🗺️</span><span class="sh-gl sh-gl-lg sh-sky" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Z"/><path d="M9 4v13.5M15 6.5V20"/></svg></span><span><b data-th="เปิดแผนที่ฝุ่น">Open the PM2.5 map</b><small data-th="ฝุ่น ลม ไฟ ทั้งประเทศ">Dust, wind and fires</small></span></button>
         <button type="button" class="h-act" id="hGoAsk"><span class="h-ai sh-was" aria-hidden="true">💬</span><span class="sh-gl sh-gl-lg sh-indigo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 5.5h15v10h-8l-4.5 3.5v-3.5h-2.5z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></svg></span><span><b data-th="ถาม SEA-HAF">Ask SEA-HAF</b><small data-th="พรุ่งนี้ต้องใส่หน้ากากไหม">Mask tomorrow?</small></span></button>
+        <button type="button" class="h-act h-act-wide" id="hGoRank"><span class="h-ai sh-was" aria-hidden="true">📊</span><span class="sh-gl sh-gl-lg sh-red" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5.5 20v-6M12 20V4.5M18.5 20v-9.5"/></svg></span><span><b data-th="อันดับเมืองที่ฝุ่นสูงสุด">Towns with the highest PM2.5</b><small data-th="ที่ไหนอากาศแย่ที่สุดตอนนี้">Where the air is worst now</small></span></button>
         <a class="h-act h-act-wide" id="hGoWidget" href="widget.html"><span class="h-ai sh-was" aria-hidden="true">📱</span><span class="sh-gl sh-gl-lg sh-ember" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.2"/><path d="M10.8 17.8h2.4"/></svg></span><span><b data-th="วิดเจ็ตบนหน้าจอโฮม (iPhone)">Home-screen widget (iPhone)</b><small data-th="ดูค่าฝุ่นได้โดยไม่ต้องเปิดเว็บ">PM2.5 without opening the page</small></span></a>
       </div>
     </section>
@@ -2740,6 +2751,7 @@ header .status .h-bell>.sh-gl svg{width:20px;height:20px;stroke:currentColor}
     <div class="mleg" id="mLegPill" aria-hidden="true"><div class="ml-h"><b>PM₂.₅ (µg/m³)</b><span data-th="เกณฑ์คุณภาพอากาศไทย">Thai air quality levels</span></div><i></i><div class="ml-t"></div></div>
     <section id="hereBox" class="herebox mappop" hidden aria-live="polite"></section>
     <section id="warnPop" class="mappop warnpop" hidden role="dialog" aria-labelledby="warnPopT"></section>
+    <section id="rankPop" class="mappop rankpop" hidden role="dialog" aria-labelledby="rankPopT"></section>
     <!-- hides / shows the side panel (page code: initSideToggle) -->
     <button type="button" id="btnSideToggle" class="sidetoggle" aria-expanded="true" title="Hide the side panel" aria-label="Hide the side panel"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 6-6 6 6 6"/></svg></button>
     <!-- hides / shows the layer panel (page code: initLegToggle) -->
@@ -3833,7 +3845,7 @@ function setTimeline(){
   S.keepSel=false; S.jumpNow=false; S.nowSel=S.times[iNow]; S.hour=i; setSl(i); setGibs();
 }
 function redrawTime(){if(hereLL&&!$('hereBox').hidden) renderHereBox(); setGibs();
-  updateTimeLabel();drawPlume();drawGrid();drawContours();drawTowns();drawStations();drawWind(); if(typeof refreshClickInfo==='function') refreshClickInfo();}
+  updateTimeLabel();drawPlume();drawGrid();drawContours();drawTowns();drawStations();drawWind(); if(typeof refreshClickInfo==='function') refreshClickInfo(); rankSync();}
 
 // the tagline names how many days ahead the CAMS forecast runs (hours from now to its last hour, rounded to days), so it always
 // matches the time bar; set from the CAMS data only (a SILAM view on the admin page keeps the CAMS count)
@@ -5228,7 +5240,7 @@ function showHere(lat,lon,acc,fly){
   $('warnPop').hidden=true;   // one map pop-up at a time
   if(window.PHONEUI?.active()) PHONEUI.set('peek');   // phones: the pop-up is on the map, so the sheet goes down
 }
-function openHere(){ if(!hereLL) return; $('warnPop').hidden=true; renderHereBox(); if(window.PHONEUI?.active()) PHONEUI.set('peek'); $('hereClose')?.focus({preventScroll:true}); }
+function openHere(){ if(!hereLL) return; $('warnPop').hidden=true; $('rankPop').hidden=true; renderHereBox(); if(window.PHONEUI?.active()) PHONEUI.set('peek'); $('hereClose')?.focus({preventScroll:true}); }
 const LocateCtl=L.Control.extend({options:{position:'topleft'},onAdd(){
   const b=L.DomUtil.create('button','locate-btn'); b.type='button'; b.title=T('Show PM2.5 at my location','ดูค่าฝุ่นที่ตำแหน่งของฉัน'); b.setAttribute('aria-label',b.title);
   b.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>';
@@ -5764,6 +5776,12 @@ async function saveMapImage(kind,btn){
     d.querySelector('.savepop button').addEventListener('click',ev=>saveMapImage(d.querySelector('input[name=saveKind]:checked').value,ev.currentTarget));
     return d; }});
   new SaveCtl({position:'topleft'}).addTo(map);
+  // the town ranking (rankOpen), below the camera
+  const RankCtl=L.Control.extend({onAdd(){ const d=L.DomUtil.create('div','leaflet-bar rankctl'); L.DomEvent.disableClickPropagation(d);
+    d.innerHTML='<a role="button" href="#"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5.5 20v-6M12 20V4.5M18.5 20v-9.5"/></svg></a>';
+    const a=d.querySelector('a'), lab=()=>{ a.title=T('Towns with the highest PM2.5','อันดับเมืองที่ฝุ่นสูงสุด'); a.setAttribute('aria-label',a.title); }; lab(); d.addEventListener('pointerenter',lab); a.addEventListener('focus',lab);
+    a.addEventListener('click',e=>{ e.preventDefault(); rankOpen(); }); a.addEventListener('keydown',e=>{ if(e.key===' '){ e.preventDefault(); rankOpen(); } }); return d; }});
+  new RankCtl({position:'topleft'}).addTo(map);
   // 3-D view (owner, 2 Dec 2026; public for a few hours, back to the developer page only on 2 Dec 2026 at the owner's request): the map of the hour on the time bar, cut to "Area shown", on the
   // terrain grid; map3d.mjs draws it with three.js (loaded on first use) and saves it as a PNG
   const V3Ctl=L.Control.extend({onAdd(){ const d=L.DomUtil.create('div','leaflet-bar dev-only');
@@ -6589,9 +6607,38 @@ function renderQStrip(){ const box=$('qsDyn'); if(!box) return; if(!P.data?.grid
   const ok=S.recep.some(r=>r.stT)||S.sim, C=ok?warnCounts(null):null;
   const warn=!C?'':C.n?`<button type="button" class="qs-it qs-warn ${C.top}" id="qsWarn" title="${esc(QS_WARN_TIP())}">${bellHtml(C.top,'')}<span>${T('Warnings','คำเตือน')} <b class="qs-l">${warnHead(C)}</b><b class="qs-s">${C.nD?T(`${C.nD} district${C.nD===1?'':'s'}`,`${C.nD} อำเภอ`):C.n}</b></span></button>`
     :`<span class="qs-it qs-ok" title="${esc(QS_WARN_TIP(false))}">${T('No warnings','ไม่มีคำเตือน')}</span>`;
-  box.innerHTML=here+warn;
+  box.innerHTML=here+warn+`<button type="button" class="qs-it qs-rank" id="qsRank" aria-haspopup="dialog" hidden></button>`; rankPill();
   $('qsHere').onclick=()=>{ if(hereLL) openHere(); else document.querySelector('.locate-btn')?.click(); };
-  if($('qsWarn')) $('qsWarn').onclick=openWarnTowns; }
+  if($('qsWarn')) $('qsWarn').onclick=openWarnTowns; $('qsRank').onclick=()=>rankOpen(); }
+// ---- ranking of the towns by PM2.5, worst first (owner, 26 Dec 2026: as on FAH Global): the town list of the page (TOWNS) inside the
+// area shown, by the value of the map itself at the hour on the time bar, in the unit chosen for the map: the hourly value (totalAt, the
+// number of the place card), or the mean of the 24 hours ending then (at least 18 of them) where the map shows 24-h means
+const RANKN=20, RANK={all:false};
+function rankVal(lat,lon,t){ if(!avg24()) return totalAt(lat,lon,t); let s=0,n=0; for(let k=0;k<24;k++){ const v=totalAt(lat,lon,t-k*HR); if(v!=null&&v>=0){s+=v;n++;} } return n>=18?s/n:null; }
+function rankTowns(t=curT()){ if(!P.data?.grid||t==null) return []; return TOWNS.filter(c=>inRegion(c.lat,c.lon)).map(c=>({c,v:rankVal(c.lat,c.lon,t)})).filter(r=>r.v!=null&&r.v>=0).sort((a,b)=>b.v-a.v); }
+// the value on its category colour, in dark or white ink, whichever reads better
+function rankBadge(v){ const col=bandFor(v).color, [r,g,b]=hexRGB(col).map(x=>{x/=255; return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;}), L_=.2126*r+.7152*g+.0722*b;
+  return `<b style="background:${col};color:${L_>.18?'#10181c':'#fff'}">${valNum(v)}</b>`; }
+function rankPill(rows){ const b=$('qsRank'); if(!b) return; const top=(rows||rankTowns())[0]; b.hidden=!top; if(!top) return;
+  b.innerHTML=`<span>${T('Highest','สูงสุด')}: ${esc(townName(top.c))}</span>${rankBadge(top.v)}`;
+  b.title=T(`Town ranking: highest PM2.5 at ${townName(top.c)}, ${fmtVal(top.v)}, ${fmtT(curT())}. Tap for the list.`,`อันดับเมือง: ฝุ่นสูงสุดที่ ${townName(top.c)} ${fmtVal(top.v)} (${fmtT(curT())}) แตะเพื่อดูรายการ`); b.setAttribute('aria-label',b.title); }
+function rankRender(rows=rankTowns()){ const box=$('rankPop'); if(!box||box.hidden) return; const keep=box.scrollTop, foc=document.activeElement?.closest?.('#rankPop [data-rk]')?.dataset.rk, L_=RANK.all?rows:rows.slice(0,RANKN);
+  const ctry={LA:T('Laos','ลาว'),MM:T('Myanmar','เมียนมา'),VN:T('Vietnam','เวียดนาม'),KH:T('Cambodia','กัมพูชา')}, unit=aqiKind()?unitShort():'µg/m³';
+  box.innerHTML=`<div class="hhead"><strong id="rankPopT">${T('Towns with the highest PM2.5','อันดับเมืองที่ฝุ่นสูงสุด')} (${unit})</strong><button class="x" type="button" id="rankClose" aria-label="${T('Close','ปิด')}">×</button></div>`+
+    (rows.length?`<p class="note">${esc(fmtT(curT()))} · ${avg24()?T('mean of the last 24 hours','เฉลี่ย 24 ชม. ย้อนหลัง'):T('hourly value','ค่ารายชั่วโมง')} · ${esc(regionLabel())}</p><ol class="rk">`+
+      L_.map(({c,v},k)=>`<li><button type="button" data-rk="${esc(c.name)}" title="${esc(townName(c))}: ${fmtVal(v)} · ${esc(bandFor(v).en)}"><i>${k+1}</i><span>${esc(townName(c))}${ctry[c.cc]?`<small>${ctry[c.cc]}</small>`:''}</span>${rankBadge(v)}</button></li>`).join('')+'</ol>'+
+      (rows.length>RANKN?`<p class="note rkfoot"><button type="button" class="btn" id="rankAll">${RANK.all?T(`Show the top ${RANKN}`,`แสดง ${RANKN} อันดับแรก`):T(`Show all ${rows.length} towns`,`แสดงทั้ง ${rows.length} เมือง`)}</button></p>`:'')+
+      `<p class="note rkfoot">${T(`Values of the forecast map at each town, not the readings of a station; among the ${rows.length} towns of this page in the area shown. Move the time bar to rank another hour.`,`ค่าจากแผนที่พยากรณ์ ณ ตัวเมือง ไม่ใช่ค่าที่สถานีวัดได้ จัดอันดับเฉพาะ ${rows.length} เมืองที่หน้านี้มีในพื้นที่ที่แสดง เลื่อนแถบเวลาเพื่อดูอันดับของชั่วโมงอื่น`)}</p>`
+    :`<p class="note">${P.data?.grid?T('No town of this page lies in the area shown. Choose a wider area.','ไม่มีเมืองในรายการของหน้านี้อยู่ในพื้นที่ที่แสดง ลองเลือกพื้นที่ที่กว้างขึ้น'):T('The forecast is not loaded yet.','ยังโหลดข้อมูลพยากรณ์ไม่เสร็จ')}</p>`);
+  $('rankClose').onclick=()=>rankClose(true); if($('rankAll')) $('rankAll').onclick=()=>{ RANK.all=!RANK.all; rankRender(); $('rankAll')?.focus({preventScroll:true}); };
+  box.querySelectorAll('[data-rk]').forEach(el=>{ el.onclick=()=>{ const c=TOWNS.find(x=>x.name===el.dataset.rk); if(!c) return; rankClose(); placeOpen(c.lat,c.lon,null,townName(c)); }; if(el.dataset.rk===foc) el.focus({preventScroll:true}); });
+  box.scrollTop=keep; }
+let rankFrom=null; map.on('click',()=>rankClose());   // a tap on the map shows that place: the list makes room
+function rankOpen(){ const box=$('rankPop'); if(!box) return; if(!box.hidden){ rankClose(true); return; } rankFrom=document.activeElement; if(window.PHONEUI?.active()) PHONEUI.set('peek');
+  $('hereBox').hidden=true; $('warnPop').hidden=true; RANK.all=false; box.hidden=false; box.scrollTop=0; rankRender(); $('rankClose')?.focus({preventScroll:true}); }
+function rankClose(refocus){ $('rankPop').hidden=true; if(refocus===true&&rankFrom?.isConnected&&rankFrom.offsetParent) rankFrom.focus({preventScroll:true}); }
+// after every change of the hour, the unit, the area, the language or the data
+function rankSync(){ const rows=rankTowns(); rankPill(rows); rankRender(rows); }
 const distWholeTxt=(e,prov)=>e.whole?T(`forecast above the standard across the ${prov?'province':'district'}`,`พยากรณ์เกินเกณฑ์ทั้ง${prov?'จังหวัด':admBkk(e.p)?'เขต':'อำเภอ'}`):'';
 const distBell=e=>e?{lv:e.lv,tip:bellTipOf(e.lv,e.places),why:bellWhy({lv:e.lv,wholeTxt:distWholeTxt(e),places:e.places})}:null;
 function focusDist(code){ const q=ADM[2]?.byCode.get(code); if(!q) return; if(window.PHONEUI?.active()) PHONEUI.set('peek'); map.fitBounds(L.geoJSON(q.f).getBounds(),{padding:[20,20],maxZoom:11});
@@ -6711,11 +6758,11 @@ function renderWarnPlaces(){ const box=$('warnPop'); if(!box||box.hidden) return
   box.querySelectorAll('[data-town]').forEach(el=>el.onclick=()=>focusTown(el.dataset.town));
   box.querySelectorAll('[data-sid]').forEach(el=>el.onclick=()=>focusStation(el.dataset.sid)); }
 // tapping the warnings (header strip or the number in the side panel): the list of warned districts in a pop-up on the map
-function openWarnTowns(){ const box=$('warnPop'); if(!box) return; $('hereBox').hidden=true; box.hidden=false; box.scrollTop=0; renderWarnPlaces();
+function openWarnTowns(){ const box=$('warnPop'); if(!box) return; $('hereBox').hidden=true; $('rankPop').hidden=true; box.hidden=false; box.scrollTop=0; renderWarnPlaces();
   if(window.PHONEUI?.active()) PHONEUI.set('peek'); $('warnClose')?.focus({preventScroll:true}); }
 // the pop-ups sit on the map: clicks, drags and wheel inside them must not move the map; Esc closes them
-for(const id of ['hereBox','warnPop']){ const el=$(id); if(el){ L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); } }
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('sumPop').hidden){ if(!$('warnPop').hidden) $('warnPop').hidden=true; else if(!$('hereBox').hidden) $('hereBox').hidden=true; } });
+for(const id of ['hereBox','warnPop','rankPop']){ const el=$(id); if(el){ L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); } }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('sumPop').hidden){ if(!$('rankPop').hidden) rankClose(true); else if(!$('warnPop').hidden) $('warnPop').hidden=true; else if(!$('hereBox').hidden) $('hereBox').hidden=true; } });
 { const d=$('sWarn')?.parentElement; if(d){ d.classList.add('tap'); d.setAttribute('role','button'); d.tabIndex=0;
     const lab=()=>{ const t=T(`Warnings, counted by district (outside Thailand: by town or station). Rule: ${WARN_RULE0()}. A district has a warning when a station in it has measured above the standard, when the forecast averaged over the district passes the rule, or when the forecast at a town or station in it does. Tap to show them.`,`คำเตือน นับเป็นอำเภอ (นอกประเทศไทยนับเป็นเมืองหรือสถานี) เกณฑ์: ${WARN_RULE0()} อำเภอมีคำเตือนเมื่อสถานีในอำเภอวัดได้เกินมาตรฐานแล้ว เมื่อพยากรณ์เฉลี่ยทั้งอำเภอเข้าเกณฑ์ หรือเมื่อพยากรณ์ที่เมืองหรือสถานีในอำเภอเข้าเกณฑ์ แตะเพื่อดูรายชื่อ`); d.title=t; d.setAttribute('aria-label',t); }; lab(); d.addEventListener('focus',lab); d.addEventListener('mouseenter',lab);
     d.addEventListener('click',openWarnTowns); d.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openWarnTowns(); } }); } }
@@ -6874,8 +6921,8 @@ function mapSearchClose(refocus){ const w=$('mapSearch'); if(!w) return; clearTi
   const was=w.classList.contains('open'); w.classList.remove('open'); $('mapSearchOpen')?.setAttribute('aria-expanded','false'); $('mSearch')?.setAttribute('aria-expanded','false');
   if(refocus===true&&was&&!msWide()) (window.PAPP?.active()?$('mSearch'):$('mapSearchOpen'))?.focus({preventScroll:true}); }
 // a result does what a tap on the map does there
-function mapSearchGo(k){ const r=MS.res[k]; if(!r) return; $('mapQ').blur(); mapSearchClose();
-  goPlace(r.lat,r.lon,r.b,r.name,r.f); if(CLICK_INFO) clickInfo(r.lat,r.lon); else openLocPop(r.lat,r.lon); }
+function placeOpen(lat,lon,b,name,f){ goPlace(lat,lon,b,name,f); if(CLICK_INFO) clickInfo(lat,lon); else openLocPop(lat,lon); }   // also the town ranking
+function mapSearchGo(k){ const r=MS.res[k]; if(!r) return; $('mapQ').blur(); mapSearchClose(); placeOpen(r.lat,r.lon,r.b,r.name,r.f); }
 if($('mapQ')){ const q=$('mapQ'); mapSearchLang(); mapSearchPlace(); addEventListener('resize',mapSearchPlace);
   if(window.ResizeObserver){ let raf=0; const ro=new ResizeObserver(()=>{ cancelAnimationFrame(raf); raf=requestAnimationFrame(mapSearchPlace); }), mw=document.querySelector('.mapwrap');
     if(mw){ ro.observe(mw); mw.querySelectorAll('.legend,.legtoggle,.basemap-switch').forEach(e=>ro.observe(e)); } }
@@ -8320,6 +8367,7 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
       ()=>{ $('hLocate').disabled=false; toast(T('Your location could not be found. Allow location for this site, or add a place under More.','หาตำแหน่งของคุณไม่ได้ อนุญาตการใช้ตำแหน่งสำหรับเว็บนี้ หรือเพิ่มสถานที่ในแท็บเพิ่มเติม'),7000); },{enableHighAccuracy:false,timeout:15000,maximumAge:10*60e3}); }
   function located(lat,lon,acc){ H.here={lat,lon,acc}; if(acc!=null) pushFollow(lat,lon); if(H.sel==='here') renderHome(); }
   $('hLocate').onclick=locate;
+  if($('hGoRank')) $('hGoRank').onclick=()=>{ setView('map'); $('rankPop').hidden=true; rankOpen(); };
   $('hGoMap').onclick=()=>{ const q=place(); setView('map'); if(q){ areaReach(q.lat,q.lon); map.setView([q.lat,q.lon],Math.max(map.getZoom(),9)); } };
   $('hGoAsk').onclick=()=>setView('ask');
   if($('hRetry')) $('hRetry').onclick=()=>refreshClick();

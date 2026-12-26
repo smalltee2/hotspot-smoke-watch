@@ -640,6 +640,7 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
 .rk button:hover{background:color-mix(in srgb,var(--fg) 7%,transparent)}.rk button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .rk i{font-style:normal;flex:0 0 22px;text-align:right;color:var(--muted);font-size:.78rem;font-weight:700}
 .rk span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:.86rem}.rk span small{color:var(--muted);font-weight:500;margin-left:6px;font-size:.76rem}
+.rk em{flex:none;font-style:normal;color:var(--muted);font-size:.76rem;font-variant-numeric:tabular-nums}
 .rk b,.qs-rank b{flex:none;min-width:44px;text-align:center;padding:2px 8px;border-radius:999px;font-size:.8rem;font-weight:800;font-variant-numeric:tabular-nums}
 .rankpop{width:min(350px,calc(100% - 76px))}.rankpop .note{margin:0 0 6px}.rankpop .rkfoot{margin:8px 0 0}
 @media (max-width:860px){.rankpop{width:auto}}
@@ -4948,22 +4949,23 @@ function renderQStrip(){ const box=$('qsDyn'); if(!box) return; if(!P.data?.grid
   $('qsHere').onclick=()=>{ if(hereLL) openHere(); else document.querySelector('.locate-btn')?.click(); };
   if($('qsWarn')) $('qsWarn').onclick=openWarnTowns; $('qsRank').onclick=()=>rankOpen(); }
 // ---- ranking of the towns by PM2.5, worst first (owner, 26 Dec 2026: as on FAH Global): the town list of the page (TOWNS) inside the
-// area shown, by the value of the map itself at the hour on the time bar, in the unit chosen for the map: the hourly value (totalAt, the
-// number of the place card), or the mean of the 24 hours ending then (at least 18 of them) where the map shows 24-h means
-const RANKN=20, RANK={all:false};
-function rankVal(lat,lon,t){ if(!avg24()) return totalAt(lat,lon,t); let s=0,n=0; for(let k=0;k<24;k++){ const v=totalAt(lat,lon,t-k*HR); if(v!=null&&v>=0){s+=v;n++;} } return n>=18?s/n:null; }
+// area shown, by the forecast map at the hour on the time bar, as AQI (owner, 26 Dec 2026). An AQI is defined on the 24-h mean, so the
+// value is the mean of the 24 hours ending then (at least 18 of them): the Thai AQI, or the US AQI where the map shows that. Only
+// where the map itself is set to an AQI from the hourly value does the list use the hour too. Towns of equal AQI stand by µg/m³
+const RANKN=20, RANK={all:false}, rankHourly=()=>['thH','usH'].includes(unitMode()), rankAqi=v=>usScale()?aqiUS(v):aqiTH(v), rankUnit=()=>usScale()?T('US AQI','AQI สหรัฐฯ'):T('Thai AQI','AQI ไทย');
+function rankVal(lat,lon,t){ if(rankHourly()) return totalAt(lat,lon,t); let s=0,n=0; for(let k=0;k<24;k++){ const v=totalAt(lat,lon,t-k*HR); if(v!=null&&v>=0){s+=v;n++;} } return n>=18?s/n:null; }
 function rankTowns(t=curT()){ if(!P.data?.grid||t==null) return []; return TOWNS.filter(c=>inRegion(c.lat,c.lon)).map(c=>({c,v:rankVal(c.lat,c.lon,t)})).filter(r=>r.v!=null&&r.v>=0).sort((a,b)=>b.v-a.v); }
 // the value on its category colour, in dark or white ink, whichever reads better
 function rankBadge(v){ const col=bandFor(v).color, [r,g,b]=hexRGB(col).map(x=>{x/=255; return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;}), L_=.2126*r+.7152*g+.0722*b;
-  return `<b style="background:${col};color:${L_>.18?'#10181c':'#fff'}">${valNum(v)}</b>`; }
+  return `<b style="background:${col};color:${L_>.18?'#10181c':'#fff'}">${rankAqi(v)}</b>`; }
 function rankPill(rows){ const b=$('qsRank'); if(!b) return; const top=(rows||rankTowns())[0]; b.hidden=!top; if(!top) return;
-  b.innerHTML=`<span>${T('Highest','สูงสุด')}: ${esc(townName(top.c))}</span>${rankBadge(top.v)}`;
-  b.title=T(`Town ranking: highest PM2.5 at ${townName(top.c)}, ${fmtVal(top.v)}, ${fmtT(curT())}. Tap for the list.`,`อันดับเมือง: ฝุ่นสูงสุดที่ ${townName(top.c)} ${fmtVal(top.v)} (${fmtT(curT())}) แตะเพื่อดูรายการ`); b.setAttribute('aria-label',b.title); }
+  b.innerHTML=`<span>${T('Highest AQI','AQI สูงสุด')}: ${esc(townName(top.c))}</span>${rankBadge(top.v)}`;
+  b.title=T(`Town ranking: highest PM2.5 at ${townName(top.c)}, ${rankUnit()} ${rankAqi(top.v)}, ${fmtT(curT())}. Tap for the list.`,`อันดับเมือง: ฝุ่นสูงสุดที่ ${townName(top.c)} ${rankUnit()} ${rankAqi(top.v)} (${fmtT(curT())}) แตะเพื่อดูรายการ`); b.setAttribute('aria-label',b.title); }
 function rankRender(rows=rankTowns()){ const box=$('rankPop'); if(!box||box.hidden) return; const keep=box.scrollTop, foc=document.activeElement?.closest?.('#rankPop [data-rk]')?.dataset.rk, L_=RANK.all?rows:rows.slice(0,RANKN);
-  const ctry={LA:T('Laos','ลาว'),MM:T('Myanmar','เมียนมา'),VN:T('Vietnam','เวียดนาม'),KH:T('Cambodia','กัมพูชา')}, unit=aqiKind()?unitShort():'µg/m³';
-  box.innerHTML=`<div class="hhead"><strong id="rankPopT">${T('Towns with the highest PM2.5','อันดับเมืองที่ฝุ่นสูงสุด')} (${unit})</strong><button class="x" type="button" id="rankClose" aria-label="${T('Close','ปิด')}">×</button></div>`+
-    (rows.length?`<p class="note">${esc(fmtT(curT()))} · ${avg24()?T('mean of the last 24 hours','เฉลี่ย 24 ชม. ย้อนหลัง'):T('hourly value','ค่ารายชั่วโมง')} · ${esc(regionLabel())}</p><ol class="rk">`+
-      L_.map(({c,v},k)=>`<li><button type="button" data-rk="${esc(c.name)}" title="${esc(townName(c))}: ${fmtVal(v)} · ${esc(bandFor(v).en)}"><i>${k+1}</i><span>${esc(townName(c))}${ctry[c.cc]?`<small>${ctry[c.cc]}</small>`:''}</span>${rankBadge(v)}</button></li>`).join('')+'</ol>'+
+  const ctry={LA:T('Laos','ลาว'),MM:T('Myanmar','เมียนมา'),VN:T('Vietnam','เวียดนาม'),KH:T('Cambodia','กัมพูชา')};
+  box.innerHTML=`<div class="hhead"><strong id="rankPopT">${T('Towns with the highest PM2.5','อันดับเมืองที่ฝุ่นสูงสุด')} (${rankUnit()})</strong><button class="x" type="button" id="rankClose" aria-label="${T('Close','ปิด')}">×</button></div>`+
+    (rows.length?`<p class="note">${esc(fmtT(curT()))} · ${rankHourly()?T('from the hourly value','จากค่ารายชั่วโมง'):T('from the mean of the last 24 hours','จากค่าเฉลี่ย 24 ชม. ย้อนหลัง')} · ${esc(regionLabel())}</p><ol class="rk">`+
+      L_.map(({c,v},k)=>`<li><button type="button" data-rk="${esc(c.name)}" title="${esc(townName(c))}: ${rankUnit()} ${rankAqi(v)} (${fmtN(v)} µg/m³) · ${esc(bandFor(v).en)}"><i>${k+1}</i><span>${esc(townName(c))}${ctry[c.cc]?`<small>${ctry[c.cc]}</small>`:''}</span><em>${fmtN(v)} µg/m³</em>${rankBadge(v)}</button></li>`).join('')+'</ol>'+
       (rows.length>RANKN?`<p class="note rkfoot"><button type="button" class="btn" id="rankAll">${RANK.all?T(`Show the top ${RANKN}`,`แสดง ${RANKN} อันดับแรก`):T(`Show all ${rows.length} towns`,`แสดงทั้ง ${rows.length} เมือง`)}</button></p>`:'')+
       `<p class="note rkfoot">${T(`Values of the forecast map at each town, not the readings of a station; among the ${rows.length} towns of this page in the area shown. Move the time bar to rank another hour.`,`ค่าจากแผนที่พยากรณ์ ณ ตัวเมือง ไม่ใช่ค่าที่สถานีวัดได้ จัดอันดับเฉพาะ ${rows.length} เมืองที่หน้านี้มีในพื้นที่ที่แสดง เลื่อนแถบเวลาเพื่อดูอันดับของชั่วโมงอื่น`)}</p>`
     :`<p class="note">${P.data?.grid?T('No town of this page lies in the area shown. Choose a wider area.','ไม่มีเมืองในรายการของหน้านี้อยู่ในพื้นที่ที่แสดง ลองเลือกพื้นที่ที่กว้างขึ้น'):T('The forecast is not loaded yet.','ยังโหลดข้อมูลพยากรณ์ไม่เสร็จ')}</p>`);

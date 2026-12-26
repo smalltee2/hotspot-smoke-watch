@@ -3106,7 +3106,7 @@
    "cc": "TH",
    "provider": "Air4Thai",
    "monitor": true,
-   "seen": "2026-12-08"
+   "seen": "2026-12-26"
   },
   "a4t:19t": {
    "name": "National Housing Authority Bangplee",
@@ -3631,6 +3631,18 @@
    "areaTH": "ต.เวียงพางคำ อ.แม่สาย, เชียงราย",
    "lat": 20.4273,
    "lon": 99.8838,
+   "cc": "TH",
+   "provider": "Air4Thai",
+   "monitor": true,
+   "seen": "2026-12-26"
+  },
+  "a4t:74t": {
+   "name": "Government Complex, Rayong",
+   "nameTH": "ศูนย์ราชการจังหวัดระยอง ",
+   "area": "Nern Pra, Meuang, Rayong",
+   "areaTH": "ศูนย์ราชการจังหวัดระยอง  ต.เนินพระ อ.เมือง, ระยอง",
+   "lat": 12.7066,
+   "lon": 101.1806,
    "cc": "TH",
    "provider": "Air4Thai",
    "monitor": true,

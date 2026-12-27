@@ -6158,6 +6158,8 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&CLICK) closeClickI
 // ---- ensemble backward trajectories from the clicked place ("Where is the air from?" in the place card)
 // Winds: data/met-traj.json (scripts/met.mjs packTraj), loaded on first use: 10 m and 100 m (ECMWF IFS HRES) and 925, 850, 700 hPa
 // (ECMWF IFS 0.25°) with those levels' heights above ground; the wind at a height is interpolated linearly in height between them.
+// The file holds these winds at 0.25° only over the north (96.5–102.5°E, 14.5–21.5°N) and at 1° over the rest of the map (CFG.met grids):
+// there the ±0.25° offsets below are a quarter of a stored cell, so the nine paths spread less than a full grid length would make them.
 // Each trajectory keeps its height above ground (no vertical motion: the forecast has no vertical wind on the page) and is integrated
 // backwards in 10-min steps with the predictor–corrector scheme of HYSPLIT (Stein et al. 2015). Ensemble as in HYSPLIT: the winds are
 // read ±0.25° (one ECMWF grid length) east–west and north–south of the parcel, 9 members for each of three arrival heights.

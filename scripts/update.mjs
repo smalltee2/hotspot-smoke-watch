@@ -120,7 +120,7 @@ const CFG = {
   a4t: { list: 'https://air4thai.pcd.go.th/services/getNewAQI_JSON.php', hist: 'https://air4thai.pcd.go.th/webV2/history/api/data.php',
          dedupKm: 1.0, chunk: 40, retryH: 3, types: ['GROUND', 'BKK'] },   // BKK = Bangkok Metropolitan Administration network (not in the hourly history service: read from the
   // live feed, which gives the 24-h mean used for the AQI, so they are handled like the 24-h-mean stations); MOBILE units left out
-  stationListVer: 6,             // bump to force a rebuild of the station list on the next run
+  stationListVer: 7,             // bump to force a rebuild of the station list on the next run
   // sensors left out of the station list by hand (owner, 8 Dec 2026), each with the evidence: faults the automatic checks
   // (spike, neighbour, stuck-at-zero, low-cost QC) do not catch because they read plausible values most hours, so their station
   // forecasts (Kalman, learning) followed the fault. Remove an id once the sensor is repaired and agrees with its neighbours again.
@@ -135,6 +135,10 @@ const CFG = {
     // an Air4Thai reference monitor (daily check, 15 Dec 2026, under "Act on abnormal findings"): a level that lasts is kept by the neighbour
     // spike check by design, and 182, 183, 182 ... is not one repeated value for the stuck-at-a-value check
     'a4t:47t': 'Air4Thai 47t, Nakhon Ratchasima: back after 4 silent hours on 14 Dec 13Z at 169 ug/m3 (16-18 before; highest of the 35 days before 51), then 182-185 in each of the 12 hours reported to 15 Dec 03Z, day and night alike; AirGradient 5851170 62 km away 35-41 (66 at most), CAMS 8-17; no reference monitor within 60 km; Kalman bias +2.7 (x15), station forecast 88-255',
+    // an Air4Thai reference monitor stuck at one value (daily check, 27 Dec 2026, under "Act on abnormal findings"): the stuck-at-a-value check
+    // (flatNow) reads the Air4Thai history of each run, and Air4Thai itself took the repeated hours out of that history a few hours later
+    // (3 of them left in the run of 27 Dec 05:28Z), so the run of identical values never reached STUCK.flatH there while every run used the newest 21
+    'a4t:17t': 'Air4Thai 17t, Phra Pradaeng, Samut Prakan: exactly 21 ug/m3 in each of the 27 hours it reported from 26 Dec 01Z to 27 Dec 05Z (20 in a row at the end; longest run of one value in the 25 days before: 3 h; 24-h standard deviation 7.6 as a rule, never below 3.1), while Air4Thai 08t 2 km away went 13-31, 16t 3-27 and 18t 15-46',
   },
   // station 24-h forecast = w(L)·persistence + (1−w(L))·corrected forecast: weights, their fit and the northern fire belt in PERSIST24
   // (scripts/climblend.mjs, shared with the steps that move the 24-h mean after this program)

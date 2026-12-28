@@ -24,7 +24,7 @@ import { updateRadar, scoreRadar, mergeRadarIntoMet, nowcast as radarNowcast, we
 import { updateGsmap, mergeIntoMet, webRain, GSCFG } from './gsmap.mjs';
 import { fetchGauges, scoreGauges, faultyInLogs, gsmapAt, rainFactor } from './thaiwater.mjs';
 import { updatePardig, obsRain } from './pardig.mjs';
-import { dropSpikes, isSpike, latestCheck, resetAfterSpikes, neighbourSpikes, stuckNow, flatNow, STUCK, SPIKE } from './obsqc.mjs';
+import { dropSpikes, isSpike, latestCheck, resetAfterSpikes, neighbourSpikes, stuckNow, flatNow, rememberSeen, STUCK, SPIKE } from './obsqc.mjs';
 import { judgeDays, loadA4tw, loadEcLead1, wxqcDrop, cleanWx, prune as wxqcPrune, WXQC_REF, wxqcSeasonDrop } from './wxqc.mjs';
 import { ENG2, ML2, NAMES2, loadObsHourly, rows2From, predict2, pmHighCheck, setClimatology, climFeatures } from './ml2.mjs';
 import { climActive, climBlendSeries, persistW } from './climblend.mjs';
@@ -137,7 +137,7 @@ const CFG = {
     'a4t:47t': 'Air4Thai 47t, Nakhon Ratchasima: back after 4 silent hours on 14 Dec 13Z at 169 ug/m3 (16-18 before; highest of the 35 days before 51), then 182-185 in each of the 12 hours reported to 15 Dec 03Z, day and night alike; AirGradient 5851170 62 km away 35-41 (66 at most), CAMS 8-17; no reference monitor within 60 km; Kalman bias +2.7 (x15), station forecast 88-255',
     // an Air4Thai reference monitor stuck at one value (daily check, 27 Dec 2026, under "Act on abnormal findings"): the stuck-at-a-value check
     // (flatNow) reads the Air4Thai history of each run, and Air4Thai itself took the repeated hours out of that history a few hours later
-    // (3 of them left in the run of 27 Dec 05:28Z), so the run of identical values never reached STUCK.flatH there while every run used the newest 21
+    // (3 of them left in the run of 27 Dec 05:28Z), so the run of identical values never reached STUCK.flatH there while every run used the newest 21 (since 28 Dec the check counts the values as first seen)
     'a4t:17t': 'Air4Thai 17t, Phra Pradaeng, Samut Prakan: exactly 21 ug/m3 in each of the 27 hours it reported from 26 Dec 01Z to 27 Dec 05Z (20 in a row at the end; longest run of one value in the 25 days before: 3 h; 24-h standard deviation 7.6 as a rule, never below 3.1), while Air4Thai 08t 2 km away went 13-31, 16t 3-27 and 18t 15-46',
   },
   // station 24-h forecast = w(L)·persistence + (1−w(L))·corrected forecast: weights, their fit and the northern fire belt in PERSIST24
@@ -682,21 +682,26 @@ async function main() {
   // state.obsHist itself keeps them: the test needs them at the next run.
   state.stuckT ||= {};
   // Stuck at a non-zero value (flatNow, owner 9 Dec 2026): every station incl. the 24-h-mean feeds, same handling, no latch
-  // (state.stuckFlat: the ids found so last run, kept out of the zero test's latch).
+  // (state.stuckFlat: the ids found so last run, kept out of the zero test's latch). Counted on the values as first seen (state.seen, owner
+  // 28 Dec 2026): Air4Thai later takes repeated hours out of the history obsHist holds. The other stations' obsHist is first-seen already.
+  // state.flatRun: { id: { v, from, to } }, the repeated hours of the last such run; obsH() leaves them out, also after the sensor recovers.
+  state.seen ||= {}; state.flatRun ||= {}; rememberSeen(state.seen, state.obsHist, stations.filter(s => s.hourly).map(s => s.id), now);
   const stuck = (() => { try { const hs = stations.filter(s => !isAvg24(s)), prevAll = new Set((state.stuck || []).map(String)), wasFlat = new Set((state.stuckFlat || []).map(String));
     const prev = new Set([...prevAll].filter(id => !wasFlat.has(id)));
     const st = stuckNow(Object.fromEntries(hs.filter(s => state.obsHist[s.id]).map(s => [s.id, state.obsHist[s.id]])), new Map(hs.map(s => [String(s.id), s])), now, prev);
-    const fl = flatNow(Object.fromEntries(stations.filter(s => state.obsHist[s.id]).map(s => [s.id, state.obsHist[s.id]])), now);
+    const fl = flatNow(Object.fromEntries(stations.filter(s => state.obsHist[s.id]).map(s => [s.id, state.obsHist[s.id]])), now, STUCK, state.seen);
+    for (const [id, i] of fl.info) state.flatRun[id] = { v: i.v, from: i.from, to: i.t };
+    for (const id of Object.keys(state.flatRun)) if (now - state.flatRun[id].to > 50 * HOUR) delete state.flatRun[id];
     for (const [id, i] of fl.info) if (!st.has(id)) { st.add(id); st.info.set(id, i); }
     state.stuckFlat = [...fl].filter(id => st.info.get(id)?.kind === 'flat');
-    for (const [id, i] of st.info) { if (i.kind !== 'flat') state.stuckT[id] = i.t; if (!prevAll.has(id)) qcRows.push([new Date(now).toISOString(), id, 'stuck', i.kind === 'isolated' ? 'stuck (isolated)' : i.kind === 'flat' ? `stuck (flat ${i.run} h)` : 'stuck', hr(i.t), i.v, i.nbMed == null ? '' : r1(i.nbMed), i.nNb ?? '']); }
+    for (const [id, i] of st.info) { if (i.kind !== 'flat') state.stuckT[id] = i.t; if (!prevAll.has(id)) qcRows.push([new Date(now).toISOString(), id, 'stuck', i.kind === 'isolated' ? 'stuck (isolated)' : i.kind === 'flat' ? `stuck (flat ${i.span} h, ${i.run} values)` : 'stuck', hr(i.t), i.v, i.nbMed == null ? '' : r1(i.nbMed), i.nNb ?? '']); }
     for (const id of prevAll) if (!st.has(id)) { const H = state.obsHist[id] || [], last = H[H.length - 1]; qcRows.push([new Date(now).toISOString(), id, 'stuck', 'cleared', last ? hr(last[0]) : '', last ? last[1] : '', '', '']); }
     for (const id of Object.keys(state.stuckT)) if (now - state.stuckT[id] > 50 * HOUR) delete state.stuckT[id];
     for (const s of stations) if (st.has(String(s.id)) && s.obs) { if (!(held.get(s.id)?.t > s.obs.t)) held.set(s.id, s.obs); delete s.obs; }
     state.stuck = [...st]; log(`stuck sensors: ${st.size}${st.size ? ` (${state.stuck.join(', ')})` : ''}`);
     return st; } catch (e) { log(`stuck-sensor check failed (skipped this run): ${e.message}`); return new Set(); } })();
   const stuckZero = (id, t, v) => v <= STUCK.Z && t <= state.stuckT[id];
-  const obsH = id => { const H = state.obsHist[id] || []; return state.stuckT[id] == null ? H : H.filter(([t, v]) => !stuckZero(id, t, v)); };
+  const obsH = id => { const H = state.obsHist[id] || []; const f = state.flatRun?.[id]; return state.stuckT[id] == null && !f ? H : H.filter(([t, v]) => !stuckZero(id, t, v) && !(f && v === f.v && t >= f.from && t <= f.to)); };
   // 24-h mean of observations ending at the latest hour; valid with ≥ 18 of 24 hourly values (75 %) and a recent last value
   function obs24(id, s) {
     if (s && isAvg24(s)) return s.obs ? { v: r1(s.obs.v), n: 24, tEnd: s.obs.t, valid: now - s.obs.t <= CFG.obsMaxAgeH * HOUR, native: true } : null;   // already a 24-h mean

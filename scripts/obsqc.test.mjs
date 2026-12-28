@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { isSpike, latestCheck, resetAfterSpikes, dropSpikes, neighbourSpikes, stuckNow, flatNow, NSPIKE, STUCK } from './obsqc.mjs';
+import { isSpike, latestCheck, resetAfterSpikes, dropSpikes, neighbourSpikes, stuckNow, flatNow, rememberSeen, NSPIKE, STUCK } from './obsqc.mjs';
 const H = 3600e3, ser = vals => vals.map((v, i) => [i * H, v]);
 test('the a4t:19t fault of 25 Nov 2026 is dropped, both hours', () => {
   const { kept, dropped } = dropSpikes(ser([50, 54, 33, 904, 998, 37]));
@@ -141,8 +141,18 @@ test('flat: 18 identical hours above zero are stuck, 17 are not, a changed value
   let f = flatNow({ s: run(18, 25) }, 17 * H); assert.deepEqual([...f], ['s']); assert.equal(f.info.get('s').run, 18); assert.equal(f.info.get('s').kind, 'flat');
   assert.equal(flatNow({ s: run(17, 6) }, 16 * H).size, 0);                                  // the longest natural run seen (17 h at 6)
   assert.equal(flatNow({ s: [...run(18, 25), [18 * H, 26]] }, 18 * H).size, 0);               // value changed
-  assert.equal(flatNow({ s: run(18, 25, 8) }, 18 * H).size, 0);                               // a missing hour breaks the run
+  f = flatNow({ s: run(18, 25, 8) }, 18 * H); assert.equal(f.size, 1); assert.deepEqual([f.info.get('s').run, f.info.get('s').span], [18, 19]);   // a missing hour does not break the run
+  assert.equal(flatNow({ s: run(36, 25).filter(([t]) => t < 17 * H || t > 20 * H) }, 35 * H).size, 0);   // four missing hours do
   assert.equal(flatNow({ s: run(30, 0) }, 29 * H).size, 0);                                   // zeros are the zero test's
+});
+
+test('flat on first-seen values: hours the source later withdrew still count (a4t:17t, 26-27 Dec 2026), a revised newest hour does not', () => {
+  const seen = {}; let hist;
+  for (let h = 0; h < 20; h++) { hist = { s: [[(h - 1) * H, 21], [h * H, 21]].filter(r => r[0] >= 0), o: [[h * H, h]] }; rememberSeen(seen, hist, ['s', 'o'], h * H); }   // the source keeps 2 hours only
+  assert.equal(flatNow(hist, 19 * H).size, 0); const f = flatNow(hist, 19 * H, STUCK, seen); assert.deepEqual([...f], ['s']); assert.equal(f.info.get('s').from, 0);
+  assert.equal(flatNow({ s: [[19 * H, 24]] }, 19 * H, STUCK, seen).size, 0);
+  rememberSeen(seen, { s: [[19 * H, 24]] }, ['s'], 19 * H); assert.equal(seen.s.find(r => r[0] === 19 * H)[1], 21);   // the first value stays
+  rememberSeen(seen, {}, [], 60 * H); assert.equal(seen.s[0][0], 11 * H); rememberSeen(seen, {}, [], 90 * H); assert.deepEqual(seen, {});
 });
 
 test('neighbour spikes after a silence (a4t:19t, 10 Dec 2026: 19 at 04Z, 127 at 07Z, then 35): judged against the neighbours, dropped', () => {

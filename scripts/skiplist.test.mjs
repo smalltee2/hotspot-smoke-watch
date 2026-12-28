@@ -34,7 +34,7 @@ const QC = [
   { issued_utc: '2026-12-18T15:30:00.000Z', station_id: 'a4t:31t', rule: 'nspike', decision: 'pending', hour_utc: '2026-12-18T14Z', value: '87', base: '24', neighbours: '6' },   // later kept
   { issued_utc: '2026-12-19T13:30:00.000Z', station_id: '3600182', rule: 'stuck', decision: 'stuck', hour_utc: '2026-12-19T13Z', value: '0', base: '10.2', neighbours: '16' },
   { issued_utc: '2026-12-20T11:30:00.000Z', station_id: '3600182', rule: 'stuck', decision: 'cleared', hour_utc: '2026-12-20T11Z', value: '1', base: '', neighbours: '' },
-  { issued_utc: '2026-11-30T10:30:00.000Z', station_id: 'a4t:bkp77t', rule: 'stuck', decision: 'stuck (flat 18 h)', hour_utc: '2026-11-30T09Z', value: '25', base: '', neighbours: '' },
+  { issued_utc: '2026-11-30T10:30:00.000Z', station_id: 'a4t:bkp77t', rule: 'stuck', decision: 'stuck (flat 18 h, 17 values)', hour_utc: '2026-11-30T09Z', value: '25', base: '', neighbours: '' },
   { issued_utc: '2026-12-01T02:30:00.000Z', station_id: 'a4t:bkp77t', rule: 'stuck', decision: 'cleared', hour_utc: '2026-12-01T02Z', value: '26', base: '', neighbours: '' },
 ];
 test('QC log: only what the run itself decided', () => {

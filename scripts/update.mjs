@@ -120,7 +120,7 @@ const CFG = {
   a4t: { list: 'https://air4thai.pcd.go.th/services/getNewAQI_JSON.php', hist: 'https://air4thai.pcd.go.th/webV2/history/api/data.php',
          dedupKm: 1.0, chunk: 40, retryH: 3, types: ['GROUND', 'BKK'] },   // BKK = Bangkok Metropolitan Administration network (not in the hourly history service: read from the
   // live feed, which gives the 24-h mean used for the AQI, so they are handled like the 24-h-mean stations); MOBILE units left out
-  stationListVer: 7,             // bump to force a rebuild of the station list on the next run
+  stationListVer: 8,             // bump to force a rebuild of the station list on the next run
   // sensors left out of the station list by hand (owner, 8 Dec 2026), each with the evidence: faults the automatic checks
   // (spike, neighbour, stuck-at-zero, low-cost QC) do not catch because they read plausible values most hours, so their station
   // forecasts (Kalman, learning) followed the fault. Remove an id once the sensor is repaired and agrees with its neighbours again.
@@ -139,6 +139,9 @@ const CFG = {
     // (flatNow) reads the Air4Thai history of each run, and Air4Thai itself took the repeated hours out of that history a few hours later
     // (3 of them left in the run of 27 Dec 05:28Z), so the run of identical values never reached STUCK.flatH there while every run used the newest 21 (since 28 Dec the check counts the values as first seen)
     'a4t:17t': 'Air4Thai 17t, Phra Pradaeng, Samut Prakan: exactly 21 ug/m3 in each of the 27 hours it reported from 26 Dec 01Z to 27 Dec 05Z (20 in a row at the end; longest run of one value in the 25 days before: 3 h; 24-h standard deviation 7.6 as a rule, never below 3.1), while Air4Thai 08t 2 km away went 13-31, 16t 3-27 and 18t 15-46',
+    // an Air4Thai reference monitor reading far too low since it came back from an outage (daily check, 28 Dec 2026, under "Act on abnormal
+    // findings"): a level that lasts is no spike, and the values still move, so neither the spike nor the stuck checks can see it
+    'a4t:31t': 'Air4Thai 31t, Field Crop Research Center, Rayong: silent 20 Dec 06Z - 22 Dec 17Z, back at 0.3-0.5 of its neighbours: daily median 10.5, 8.5, 9, 6, 10 ug/m3 on 24-28 Dec against 18-37 at Air4Thai 29t (4 km), 74t (6 km) and 30t (12 km) and 22 at AirGradient 2847196 (10 km); median ratio to the reference monitors within 30 km 0.42 over 25-28 Dec (72 h), 1.11 over 1-19 Dec',
   },
   // station 24-h forecast = w(L)·persistence + (1−w(L))·corrected forecast: weights, their fit and the northern fire belt in PERSIST24
   // (scripts/climblend.mjs, shared with the steps that move the 24-h mean after this program)
@@ -701,7 +704,8 @@ async function main() {
     state.stuck = [...st]; log(`stuck sensors: ${st.size}${st.size ? ` (${state.stuck.join(', ')})` : ''}`);
     return st; } catch (e) { log(`stuck-sensor check failed (skipped this run): ${e.message}`); return new Set(); } })();
   const stuckZero = (id, t, v) => v <= STUCK.Z && t <= state.stuckT[id];
-  const obsH = id => { const H = state.obsHist[id] || []; const f = state.flatRun?.[id]; return state.stuckT[id] == null && !f ? H : H.filter(([t, v]) => !stuckZero(id, t, v) && !(f && v === f.v && t >= f.from && t <= f.to)); };
+  const flatHour = (id, t, v) => { const f = state.flatRun?.[id]; return !!f && r1(v) === f.v && t >= f.from && t <= f.to; };   // a repeated hour of the last stuck-at-a-value run
+  const obsH = id => { const H = state.obsHist[id] || []; return state.stuckT[id] == null && !state.flatRun?.[id] ? H : H.filter(([t, v]) => !stuckZero(id, t, v) && !flatHour(id, t, v)); };
   // 24-h mean of observations ending at the latest hour; valid with ≥ 18 of 24 hourly values (75 %) and a recent last value
   function obs24(id, s) {
     if (s && isAvg24(s)) return s.obs ? { v: r1(s.obs.v), n: 24, tEnd: s.obs.t, valid: now - s.obs.t <= CFG.obsMaxAgeH * HOUR, native: true } : null;   // already a 24-h mean
@@ -1243,7 +1247,7 @@ async function main() {
       updateAll(s, L.t, L.v, raw, 'h'); nLate++; }
     if (!s.obs) return; const kind = kindOf(s);
     if (s.hourly) {   // every hour not yet used, in time order; the hour-ending mean is compared with CAMS at mid-hour
-      for (const [t, v] of (a4tH.get(s.id) || []).filter(([t, v]) => t > now - 12 * HOUR && !stuckZero(s.id, t, v))) {   // not the zeros of a sensor that was stuck (the hours before it recovered)
+      for (const [t, v] of (a4tH.get(s.id) || []).filter(([t, v]) => t > now - 12 * HOUR && !stuckZero(s.id, t, v) && !flatHour(s.id, t, v))) {   // not the zeros or the repeated value of a sensor that was stuck (the hours before it recovered)
         if (state.kf[s.id] && t <= state.kf[s.id].t && state.kfA[s.id] && t <= state.kfA[s.id].t) continue;
         const raw = interpT(C.times, C.st[i], t - HOUR / 2); if (raw == null) continue;
         updateAll(s, t, v, raw, kind);

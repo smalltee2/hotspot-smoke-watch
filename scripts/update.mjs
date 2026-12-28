@@ -40,7 +40,7 @@ import { assimilateFires, assimSummary } from './assim.mjs';
 import { LOWCOST, scaleLowcost, updateDaily, lowcostQC } from './lowcost.mjs';
 import { EXTRA, fetchExtra, updateExtra, extra24 } from './extrasensors.mjs';
 import { lateWanted, fetchLate, lateLine } from './oaqlate.mjs';
-import { EXCL, EXCL_HEADER, refreshMeta, sensorHours, pickHour, exclRows, parseExcl, summarize, fmtSummary } from './exclsensors.mjs';
+import { EXCL, EXCL_HEADER, refreshMeta, sensorHours, pickHour, exclRows, parseExcl, summarize, fmtSummary, copiesOf } from './exclsensors.mjs';
 import { loadDataset, dailyLearn, mlCorrection, mlActive, FEAT_COLS, storeDay, loadSeasonRows, MLCFG, setHindcastModel } from './ml.mjs';
 import { updateIqair, forPage as iqairForPage } from './iqair.mjs';
 import { updatePmMean } from './pmmean.mjs';
@@ -127,6 +127,7 @@ const CFG = {
   // An OpenAQ location id, or an Air4Thai station as a4t:<code>. The list is rebuilt once a day: bump stationListVer with a change here.
   // With a new id, add the period its readings were wrong to scripts/skiplist.json (owner, 21 Dec 2026): the rows it logged before it
   // was left out stay in the windows of the gates, fits and scores otherwise (scripts/skiplist.test.mjs fails without it).
+  // An Air4Thai station also needs its place in excludePos below (tested).
   excludeStations: {
     '1236013': 'AirGradient, Some-Ngam, Lampang: daily median 105-143 ug/m3 since 30 Nov (52-64 on 14-18 Nov) against 19-24 at the 4 reference monitors within 40 km; peaks 599 and 893',
     '6301503': 'AirGradient, Ban Doi Chang, Chiang Rai: daily median 0.3-1.1 ug/m3 on 6-8 Dec (2-4 on 2-3 Dec) against 15-23 at the reference monitor within 40 km',
@@ -143,6 +144,10 @@ const CFG = {
     // findings"): a level that lasts is no spike, and the values still move, so neither the spike nor the stuck checks can see it
     'a4t:31t': 'Air4Thai 31t, Field Crop Research Center, Rayong: silent 20 Dec 06Z - 22 Dec 17Z, back at 0.3-0.5 of its neighbours: daily median 10.5, 8.5, 9, 6, 10 ug/m3 on 24-28 Dec against 18-37 at Air4Thai 29t (4 km), 74t (6 km) and 30t (12 km) and 22 at AirGradient 2847196 (10 km); median ratio to the reference monitors within 30 km 0.42 over 25-28 Dec (72 h), 1.11 over 1-19 Dec',
   },
+  // where the Air4Thai stations above stand: the 1-km rule finds OpenAQ copies by the Air4Thai list, which holds no such station when it cannot be read or
+  // when the station has no value at that moment (31t, 22 Dec 2026: silent, and its copy OpenAQ 225603 was in the list), so their copies
+  // (OpenAQ reference monitors within a4t.dedupKm) are taken out by these places (owner, 28 Dec 2026)
+  excludePos: { 'a4t:47t': [14.979537, 102.098335], 'a4t:17t': [13.652141, 100.531805], 'a4t:31t': [12.735183, 101.13565] },
   // station 24-h forecast = w(L)·persistence + (1−w(L))·corrected forecast: weights, their fit and the northern fire belt in PERSIST24
   // (scripts/climblend.mjs, shared with the steps that move the 24-h mean after this program)
   // rain forecast, the PM2.5 way (scripts/radar.mjs rainDiag; page rainBlend): weights by lead (h) of the members blended with ECMWF on
@@ -473,7 +478,8 @@ async function main() {
     try {
       const all = await oaqStations();
       let fresh = all.filter(s => now - s.last < 7 * 24 * HOUR);
-      { const n0 = fresh.length; fresh = fresh.filter(s => !CFG.excludeStations[String(s.id)]); if (n0 > fresh.length) log(`stations left out by hand (CFG.excludeStations): ${n0 - fresh.length}`); }
+      { const n0 = fresh.length; fresh = fresh.filter(s => !CFG.excludeStations[String(s.id)]); if (n0 > fresh.length) log(`stations left out by hand (CFG.excludeStations): ${n0 - fresh.length}`);
+        const cp = copiesOf(fresh, CFG.excludePos, CFG.a4t.dedupKm, km); if (cp.length) { fresh = fresh.filter(s => !cp.includes(s)); log(`OpenAQ copies of Air4Thai stations left out by hand: ${cp.map(s => s.id).join(', ')}`); } }
       state.a4tTried = now;
       try {
         const a4 = (await a4tStations()).filter(s => now - s.last < 7 * 24 * HOUR);

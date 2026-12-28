@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EXCL, EXCL_HEADER, refreshMeta, sensorHours, pickHour, refAt, exclRows, parseExcl, summarize, fmtSummary } from './exclsensors.mjs';
+import fs from 'node:fs';
+import { EXCL, EXCL_HEADER, refreshMeta, sensorHours, pickHour, refAt, exclRows, parseExcl, summarize, fmtSummary, copiesOf } from './exclsensors.mjs';
 
 const H = 3600e3, end = '2026-12-11', t0 = Date.parse('2026-12-11T17:00:00Z') - 14 * 24 * H;   // hour ends of the 14 Thai days 28 Nov – 11 Dec
 const hours = Array.from({ length: 14 * 24 }, (_, k) => t0 + (k + 1) * H);
@@ -71,4 +72,13 @@ test('location and hourly values from OpenAQ (fake replies)', async () => {
   const asked = [], get2 = async u => { asked.push(u); return get(u); }, meta2 = { 'a4t:47t': { name: 'Korat', lat: 14.98, lon: 102.1, at: 0 } };
   await refreshMeta(meta2, ['1', 'a4t:47t'], { get: get2, oaq: '', headers: {}, now });
   assert.deepEqual([asked.length, asked.some(u => u.includes('a4t')), meta2['a4t:47t'].name, meta2['a4t:47t'].at, meta2[1].sensor], [1, false, 'Korat', 0, 77]);
+});
+
+test('OpenAQ copies of Air4Thai stations left out by hand go; other stations, low-cost sensors and Air4Thai itself stay', () => {
+  const src = fs.readFileSync(new URL('./update.mjs', import.meta.url), 'utf8'), pos = eval('(' + /excludePos: (\{.*\}),/.exec(src)[1] + ')');
+  const ids = [.../excludeStations: \{([\s\S]*?)\n  \},/.exec(src)[1].matchAll(/^\s*'(a4t:[^']+)':/gm)].map(x => x[1]); assert.deepEqual(Object.keys(pos).sort(), ids.sort());
+  const km = (a, b, c, d) => Math.hypot((a - c) * 111.2, (b - d) * 111.2 * Math.cos(a * Math.PI / 180));
+  const list = [{ id: 225603, lat: 12.73518333, lon: 101.13565, monitor: true },   // the copy of 31t that was in the list on 22 Dec 2026
+    { id: 1, lat: 12.7360, lon: 101.1360, monitor: false }, { id: 2, lat: 12.80, lon: 101.13565, monitor: true }, { id: 'a4t:o21', lat: 14.979537, lon: 102.098335, monitor: true }];
+  assert.deepEqual(copiesOf(list, pos, 1, km).map(s => s.id), [225603]);
 });

@@ -27,6 +27,10 @@ function km(a, b, c, d) { const p = Math.PI / 180, dl = (c - a) * p, dn = (d - b
   const h = Math.sin(dl / 2) ** 2 + Math.cos(a * p) * Math.cos(c * p) * Math.sin(dn / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); }
 export const thaiDay = t => new Date(t + 7 * HOUR).toISOString().slice(0, 10);
 
+/** OpenAQ reference monitors within maxKm of an Air4Thai station left out by hand (pos: id -> [lat, lon]): copies of that monitor. Low-cost
+ *  sensors beside it measure for themselves and are not copies. dist: (lat, lon, lat, lon) -> km */
+export const copiesOf = (list, pos, maxKm, dist) => list.filter(s => s.monitor && !String(s.id).startsWith('a4t:') && Object.values(pos).some(([a, o]) => dist(s.lat, s.lon, a, o) <= maxKm));
+
 /** where the excluded sensors are and which OpenAQ sensor holds their PM2.5: /locations/{id}, kept in meta (id -> {name, lat, lon,
  *  sensor, at}) and asked again after a day. A location the source no longer returns keeps what was known (or nothing). */
 export async function refreshMeta(meta, ids, { get, oaq, headers, now, pm25Id = 2, log = () => {} }) {

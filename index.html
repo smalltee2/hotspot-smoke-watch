@@ -1933,7 +1933,7 @@ let gibsLayer=null;
 function setGibs(){
   let on=false; try{ on=layerMode()==='nasa'; }catch(e){} const gd=$('gibsDate');   // its own layer: no PM2.5, smoke, rain or temperature colours over it
   if(!on){ if(gibsLayer){map.removeLayer(gibsLayer);gibsLayer=null;} if(gd) gd.hidden=true; return; }
-  const day=gibsDate(); if(gd) gd.textContent=T('NASA image of ','ภาพ NASA วันที่ ')+new Date(day+'T12:00:00Z').toLocaleDateString(LOC(),{day:'numeric',month:'short',year:'numeric'});   // before the return below: it follows the language too
+  const day=gibsDate(); if(gd) gd.textContent=T('NASA image of ','ภาพ NASA วันที่ ')+new Date(day+'T12:00:00Z').toLocaleDateString(LOC(),{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});   // before the return below: it follows the language too
   if(gibsLayer&&gibsLayer._day===day) return; if(gibsLayer) map.removeLayer(gibsLayer);
   gibsLayer=L.tileLayer(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/${day}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`,
     {maxZoom:16,maxNativeZoom:9,zIndex:5,attribution:'Imagery: NASA GIBS / EOSDIS, VIIRS true colour '+day})
@@ -1963,7 +1963,9 @@ function nasaImage(layer,day,b,w,h,fmt){ const key=[layer,day,...b,w,h].join('|'
   const pr=new Promise(res=>{ const im=new Image(); im.crossOrigin='anonymous'; im.onload=()=>{ try{ const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(im,0,0,w,h);
         const d=x.getImageData(0,0,w,h).data; if(layer===NASA_TC) NA.colourOK=true; res({b,w,h,d}); }catch(e){ if(layer===NASA_TC) NA.colourOK=false; res(null);} };
       im.onerror=()=>{ if(layer===NASA_TC&&NA.colourOK==null) NA.colourOK=false; res(null); }; im.src=wmsUrl(layer,day,b,w,h,fmt); });
-  if(NA.img.size>60) NA.img.delete(NA.img.keys().next().value); NA.img.set(key,pr); return pr; }
+  if(NA.img.size>60) NA.img.delete(NA.img.keys().next().value); NA.img.set(key,pr);
+  pr.then(v=>{ if(!v) setTimeout(()=>{ if(NA.img.get(key)===pr) NA.img.delete(key); },30e3); });   // an image that failed is asked for again after 30 s (it stayed "no image" for this box until the page was reloaded)
+  return pr; }
 function px(I,lat,lon){ if(!I) return null; const [w0,s0,e0,n0]=I.b, x=Math.floor((lon-w0)/(e0-w0)*I.w), y=Math.floor((n0-lat)/(n0-s0)*I.h);
   if(x<0||y<0||x>=I.w||y>=I.h) return null; const k=(y*I.w+x)*4; return [I.d[k],I.d[k+1],I.d[k+2],I.d[k+3]]; }
 // aerosol optical depth: the first GIBS layer whose colour map can be read; values decoded by nearest colour
@@ -1974,6 +1976,7 @@ async function nasaAod(){ if(NA.aodTried) return NA.aod; NA.aodTried=true;
         const nums=((el.getAttribute('value')||'')+' '+(el.getAttribute('label')||'')).match(/-?\d*\.?\d+/g)?.map(Number)||[]; if(!nums.length||rgb.length<3) continue;
         E.push({rgb,v:nums.length>=2?(nums[0]+nums[1])/2:nums[0]}); }
       if(E.length>3){ NA.aod={layer:L_,E}; break; } }catch(e){} }
+  if(!NA.aod) setTimeout(()=>{ NA.aodTried=false; },60e3);   // no colour map could be read (a network error): tried again after a minute
   return NA.aod; }
 function aodOf(p){ if(!p||p[3]<128||!NA.aod) return null; let best=null,bd=1e9; for(const e of NA.aod.E){ const d=(e.rgb[0]-p[0])**2+(e.rgb[1]-p[1])**2+(e.rgb[2]-p[2])**2; if(d<bd){bd=d;best=e;} } return bd<40*40?best.v:null; }
 function colourOf(p){ if(!p||p[3]<128) return null; const [r,g,b]=p, mx=Math.max(r,g,b), mn=Math.min(r,g,b), br=(r+g+b)/765, sat=mx?(mx-mn)/mx:0;
@@ -2467,6 +2470,7 @@ async function loadRainFac(m){ const k=String(m).padStart(2,'0'); if(RFAC[k]!==u
   try{ if(!RFACmeta){const r=await fetch('data/static/prclim/meta.json',{cache:'force-cache'}); if(!r.ok) return null; RFACmeta=await r.json();}
     const r=await fetch('data/static/prclim/'+RFACmeta.files[k],{cache:'force-cache'}); if(!r.ok) return null;
     const ds=r.body.pipeThrough(new DecompressionStream('deflate')); RFAC[k]=new Uint8Array(await new Response(ds).arrayBuffer()); }catch(e){RFAC[k]=null;}
+  finally{ if(!RFAC[k]) setTimeout(()=>{ if(RFAC[k]===null) delete RFAC[k]; },60e3); }   // a failed load (a network error on the way) is tried again by the next drawing after a minute, not left out until the page is reloaded
   return RFAC[k]; }
 // one variable of the met grids (bilinear in space, linear in time, nested grids blended as in sampleMet): same as sampleMet, ~10× cheaper
 function metVarAt(M,k,lat,lon,t){ const T=M.times, nt=T.length; let ft=(t-T[0])/3600e3; ft=Math.min(Math.max(ft,0),nt-1.0001); const it=Math.floor(ft), at=ft-it;
@@ -3698,13 +3702,14 @@ async function saveMapImage(kind,btn){
           return [c[0],c[1],c[2],Math.round(Math.min(255,c[3]*boost)*(fcAt(la,lo)?0.7:1))]; };
         shownMode=mode; }
       F=shownPix||shownMode!=='total'?new Float32Array(fx*fy).fill(NaN):hourField(i,so,w,fx,fy,cell,false);
-      // the PM2.5 title says what the numbers are (owner, 6 Dec 2026): concentration or AQI, hourly or 24-h mean, Thai (PCD) or US (EPA)
+      // the PM2.5 title says what the numbers are (owner, 6 Dec 2026): concentration or AQI, hourly or 24-h mean, Thai (PCD) or US (EPA);
+      // without a painted field (a 24-h mean in the first 17 hours of the time bar, the uncertainty layer) the picture is the plain hourly field, and is named so
       const pmWhat=({ug:T('PM2.5 concentration, hourly (µg/m³)','ความเข้มข้น PM2.5 รายชั่วโมง (µg/m³)'),
         ug24:T('PM2.5 concentration, 24-h mean (µg/m³)','ความเข้มข้น PM2.5 เฉลี่ย 24 ชม. (µg/m³)'),
         th:T('Thai AQI (PCD), from the 24-h mean PM2.5','AQI ของไทย (กรมควบคุมมลพิษ) จาก PM2.5 เฉลี่ย 24 ชม.'),
         thH:T('Thai AQI (PCD), from the hourly PM2.5','AQI ของไทย (กรมควบคุมมลพิษ) จาก PM2.5 รายชั่วโมง'),
         us:T('US AQI (EPA), from the 24-h mean PM2.5','AQI ของสหรัฐฯ (US EPA) จาก PM2.5 เฉลี่ย 24 ชม.'),
-        usH:T('US AQI (EPA), from the hourly PM2.5','AQI ของสหรัฐฯ (US EPA) จาก PM2.5 รายชั่วโมง')})[unitMode()]||T('PM2.5, hourly','PM2.5 รายชั่วโมง');
+        usH:T('US AQI (EPA), from the hourly PM2.5','AQI ของสหรัฐฯ (US EPA) จาก PM2.5 รายชั่วโมง')})[shownPix?unitMode():'ug']||T('PM2.5, hourly','PM2.5 รายชั่วโมง');
       title={rain:T('Rain, mm/h','ฝน (มม./ชม.)'),temp:T('Temperature, °C','อุณหภูมิ (°C)'),vent:T('Ventilation index, m²/s','ดัชนีการระบายอากาศ (ม.²/วินาที)'),
         fire:T('PM2.5 from fire smoke','PM2.5 จากควันไฟ'),unc:T('Map uncertainty','ความไม่แน่นอนของแผนที่'),
         nasa:T('NASA satellite image (VIIRS true colour)','ภาพดาวเทียม NASA (VIIRS สีจริง)')}[shownMode!=='total'?shownMode:'']||pmWhat; pmTitle=shownMode==='total'||shownMode==='fine';
@@ -3776,13 +3781,15 @@ async function saveMapImage(kind,btn){
     // the field: one pixel per cell, scaled up with smoothing (row 0 of F is the south edge)
     const fc=document.createElement('canvas'); fc.width=fx; fc.height=fy; const fg=fc.getContext('2d'), im=fg.createImageData(fx,fy);
     for(let y=0;y<fy;y++) for(let x=0;x<fx;x++){ const o=((fy-1-y)*fx+x)*4;
-      if(shownPix){ const c=shownPix(so+y*cell,w+x*cell); if(c){ im.data[o]=c[0]; im.data[o+1]=c[1]; im.data[o+2]=c[2]; im.data[o+3]=c[3]; } continue; }
+      if(shownPix){ const c=shownPix(so+(y+.5)*cell,w+(x+.5)*cell); if(c){ im.data[o]=c[0]; im.data[o+1]=c[1]; im.data[o+2]=c[2]; im.data[o+3]=c[3]; } continue; }
       const v=F[y*fx+x], c=v===v?rampColor(v,THAI_STOPS):null;
       if(c){ im.data[o]=c[0]; im.data[o+1]=c[1]; im.data[o+2]=c[2]; im.data[o+3]=Math.round(Math.min(1,c[3]/EPA_ALPHA*0.82)*255); } }
     fg.putImageData(im,0,0); g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
     const regionPath=()=>{ g.beginPath(); for(const pg of RS.polys) for(const ring of pg){ ring.forEach(([lo,la],k)=>k?g.lineTo(X(lo),Y(la)):g.moveTo(X(lo),Y(la))); g.closePath(); } };
     if(RS){ g.save(); regionPath(); g.clip('evenodd'); }   // the field only inside the chosen region, as on the map
-    g.drawImage(fc,X(w-cell/2),Y(n+cell/2),mapW+mapW/fx,mapH+mapH/fy);
+    // each pixel is drawn over its own cell: the hourly and forecast-day fields hold cell centres from (so, w) on, the stored day maps grid nodes
+    // (until 29 Dec 2026 all three were drawn as nodes over one cell more than the map, so the hourly and forecast-day pictures lay up to one cell north-east of the borders)
+    { const o_=kind==='h'||kind==='f'?0:-cell/2; g.drawImage(fc,X(w+o_),Y(so+o_+fy*cell),fx*cell/(e-w)*mapW,fy*cell/(n-so)*mapH); }
     if(RS) g.restore();
     // pictures the map shows in Web-Mercator rows (the smoke plume, radar tiles): drawn in thin strips, each at its latitude, so
     // they land where they are on the map in this image's latitude–longitude frame
@@ -4073,7 +4080,7 @@ async function saveMapImage(kind,btn){
     g.font=font(400,13); g.fillStyle='#6b7571';
     g.fillText('© Copernicus CAMS, ECMWF, '+T('PCD (Air4Thai)','กรมควบคุมมลพิษ')+', OpenAQ, NASA FIRMS'+credits.map(c=>', '+c).join('')+', World Bank',pad,Hh-24,W-2*pad);
     // the file name says what the picture shows, as the title does (owner, 6 Dec 2026): concentration or AQI (Thai / US), hourly or a mean
-    const pmFile=kind==='f'?'PM25-concentration_daily-forecast':kind!=='h'?'PM25-concentration_mean':({ug:'PM25-concentration_hourly',ug24:'PM25-concentration_24h-mean',th:'AQI-Thai_24h-mean',thH:'AQI-Thai_hourly',us:'AQI-US_24h-mean',usH:'AQI-US_hourly'})[unitMode()]||'PM25_hourly';
+    const pmFile=kind==='f'?'PM25-concentration_daily-forecast':kind!=='h'?'PM25-concentration_mean':({ug:'PM25-concentration_hourly',ug24:'PM25-concentration_24h-mean',th:'AQI-Thai_24h-mean',thH:'AQI-Thai_hourly',us:'AQI-US_24h-mean',usH:'AQI-US_hourly'})[shownPix||shownMode!=='total'?unitMode():'ug']||'PM25_hourly';
     const name=`SEA-HAF_${{rain:'rain_hourly',temp:'temperature_hourly',vent:'ventilation_hourly',fire:'PM25-fire_hourly',unc:'uncertainty_hourly',nasa:'NASA-truecolour'}[kind==='h'?shownMode:'']||(altTag?({silam:'SILAM',geos:'GEOS-FP',cams5:'CAMS-5-days',ens:'Ensemble-test'}[P.data.alt]||'SILAM')+'_':'')+pmFile}${RS?'_'+(provKey()?provKey().replace(/\s+/g,'-'):regSub()||$('region').value):''}${stamp?'_'+stamp:''}.png`;
     await new Promise(res=>cv.toBlob(bl=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(bl); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},1000); res(); },'image/png'));
   }catch(err){ alert(T('Could not make the image: ','สร้างภาพไม่ได้: ')+err.message); }
@@ -5992,6 +5999,8 @@ applyStaticLang(); if(!S.mode) $('modeChip').textContent=T('No data','ไม่�
 // labels read by screen readers on the redesign's phone controls follow the language too
 function relabelPhone(){ const g=$('sheetGrip'), c=$('legClose'); if(g) g.setAttribute('aria-label',document.body.dataset.sheet==='full'?T('Lower the panel','ย่อแผง'):T('Raise the panel','ขยายแผง'));
   if(c){ c.setAttribute('aria-label',T('Close','ปิด')); c.title=T('Close','ปิด'); }
+  // the time bar and the radar player are named in the page's language too (their markup holds the English names only)
+  for(const [id,en,th] of [['btnPlay','Play or pause the forecast','เล่นหรือหยุดพยากรณ์'],['slider','Forecast hour','ชั่วโมงของพยากรณ์'],['radarPlay','Play or pause the last 2 hours of radar','เล่นหรือหยุดภาพเรดาร์ 2 ชั่วโมงล่าสุด'],['radarSlider','Radar time','เวลาของภาพเรดาร์']]) $(id)?.setAttribute('aria-label',T(en,th));
   const bs=$('btnSum'); if(bs) bs.title=T('Forecast summary: today, tomorrow and the next two days','สรุปพยากรณ์: วันนี้ พรุ่งนี้ และอีกสองวันถัดไป');
   const br=$('btnRun'); if(br) br.title=T('Reload the latest data','โหลดข้อมูลล่าสุดอีกครั้ง');
   for(const [q,en,th] of [['.leaflet-control-zoom-in','Zoom in','ขยายแผนที่'],['.leaflet-control-zoom-out','Zoom out','ย่อแผนที่']]){ const z=document.querySelector(q); if(z){ z.title=T(en,th); z.setAttribute('aria-label',z.title); } }

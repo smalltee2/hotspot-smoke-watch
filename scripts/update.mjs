@@ -120,7 +120,7 @@ const CFG = {
   a4t: { list: 'https://air4thai.pcd.go.th/services/getNewAQI_JSON.php', hist: 'https://air4thai.pcd.go.th/webV2/history/api/data.php',
          dedupKm: 1.0, chunk: 40, retryH: 3, types: ['GROUND', 'BKK'] },   // BKK = Bangkok Metropolitan Administration network (not in the hourly history service: read from the
   // live feed, which gives the 24-h mean used for the AQI, so they are handled like the 24-h-mean stations); MOBILE units left out
-  stationListVer: 8,             // bump to force a rebuild of the station list on the next run
+  stationListVer: 9,             // bump to force a rebuild of the station list on the next run
   // sensors left out of the station list by hand (owner, 8 Dec 2026), each with the evidence: faults the automatic checks
   // (spike, neighbour, stuck-at-zero, low-cost QC) do not catch because they read plausible values most hours, so their station
   // forecasts (Kalman, learning) followed the fault. Remove an id once the sensor is repaired and agrees with its neighbours again.
@@ -143,11 +143,15 @@ const CFG = {
     // an Air4Thai reference monitor reading far too low since it came back from an outage (daily check, 28 Dec 2026, under "Act on abnormal
     // findings"): a level that lasts is no spike, and the values still move, so neither the spike nor the stuck checks can see it
     'a4t:31t': 'Air4Thai 31t, Field Crop Research Center, Rayong: silent 20 Dec 06Z - 22 Dec 17Z, back at 0.3-0.5 of its neighbours: daily median 10.5, 8.5, 9, 6, 10 ug/m3 on 24-28 Dec against 18-37 at Air4Thai 29t (4 km), 74t (6 km) and 30t (12 km) and 22 at AirGradient 2847196 (10 km); median ratio to the reference monitors within 30 km 0.42 over 25-28 Dec (72 h), 1.11 over 1-19 Dec',
+    // an Air4Thai reference monitor that reads 0-2 ug/m3 in a third of its hours (daily check, 29 Dec 2026, under "Act on abnormal findings"):
+    // the zeros come one to a few at a time between plausible values, so the stuck-at-zero rule (0.5 or less, hours in a row) and the neighbour
+    // spike check (it looks for values far above the neighbours) do not see them, and its Kalman bias went from +0.2..+0.8 to -0.4..-1.6
+    'a4t:84t': 'Air4Thai 84t, Samut Songkhram Health Office: 0-2 ug/m3 in 94 of the 251 hours it reported from 18 Dec 18Z to 29 Dec 04Z (none in the 426 hours of 1-18 Dec) while the reference monitors 26t (25 km) and 27t (29 km) read 21-74 in those hours; its other hours fell too: median ratio to 26t/27t 0.72 (1.05 on 1-18 Dec), to AirGradient 5482624 7.5 km away 1.01 (1.67 before); station forecast 27 against 39 and 55 at 26t and 27t',
   },
   // where the Air4Thai stations above stand: the 1-km rule finds OpenAQ copies by the Air4Thai list, which holds no such station when it cannot be read or
   // when the station has no value at that moment (31t, 22 Dec 2026: silent, and its copy OpenAQ 225603 was in the list), so their copies
   // (OpenAQ reference monitors within a4t.dedupKm) are taken out by these places (owner, 28 Dec 2026)
-  excludePos: { 'a4t:47t': [14.979537, 102.098335], 'a4t:17t': [13.652141, 100.531805], 'a4t:31t': [12.735183, 101.13565] },
+  excludePos: { 'a4t:47t': [14.979537, 102.098335], 'a4t:17t': [13.652141, 100.531805], 'a4t:31t': [12.735183, 101.13565], 'a4t:84t': [13.428581, 100.024664] },
   // station 24-h forecast = w(L)·persistence + (1−w(L))·corrected forecast: weights, their fit and the northern fire belt in PERSIST24
   // (scripts/climblend.mjs, shared with the steps that move the 24-h mean after this program)
   // rain forecast, the PM2.5 way (scripts/radar.mjs rainDiag; page rainBlend): weights by lead (h) of the members blended with ECMWF on

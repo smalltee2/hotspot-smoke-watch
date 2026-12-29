@@ -811,7 +811,7 @@
   },
   {
    "id": "deploy",
-   "what": "Cloudflare Pages deploy, with the Pages Functions (chat feedback and labels, push subscriptions, the feedback form, announcements)",
+   "what": "Cloudflare Pages deploy, with the Pages Functions (chat feedback and labels, push subscriptions, the feedback form, announcements, the sky webcams)",
    "code": [
     "cloudflare/pages/functions/_common.js",
     "cloudflare/pages/functions/api/export.js",
@@ -821,6 +821,7 @@
     "cloudflare/pages/functions/api/suggest.js",
     "cloudflare/pages/functions/api/contact.js",
     "cloudflare/pages/functions/api/announce.js",
+    "cloudflare/pages/functions/api/webcams.js",
     "cloudflare/pages/wrangler.toml",
     "cloudflare/pages/schema.sql"
    ],

@@ -626,6 +626,19 @@ td.num{text-align:right;font-family:var(--font-data);font-variant-numeric:tabula
 
 /* map pop-ups (owner, 28 Nov 2026): my location and the warnings open over the map from the header strip, slightly see-through,
    with a close button at the top right; they left the side panel */
+/* sky webcams: the section for a place, the card and the pins; pictures at most at their own size */
+.cams{margin:10px 0 0}
+.cams h3{margin:0 0 6px;font-size:.82rem;font-weight:600;color:var(--fg)}
+.cam-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.cam-fig{margin:0;min-width:0}
+.cam-pic{display:block}
+.cam-pic img{display:block;width:auto;height:auto;max-width:100%;border-radius:8px}
+.cam-fig figcaption{margin-top:4px;font-size:.75rem;line-height:1.4;color:var(--fg);overflow-wrap:anywhere}
+.cam-att{margin:6px 0 0;font-size:.75rem;color:var(--fg)}
+.cam-att a{color:inherit;text-decoration:underline}
+.cam-one{font-size:.8rem}.cam-one p{margin:8px 0 0}
+.cam-btns{display:flex;flex-wrap:wrap;gap:8px}.cam-btns .btn{color:var(--fg);text-decoration:none}
+.cam-pin{width:28px;height:28px;display:grid;place-items:center;box-sizing:border-box;border-radius:50%;background:#fff;border:2px solid #1e293b;font-size:14px;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .mappop{position:absolute;z-index:1100;top:12px;left:58px;width:min(400px,calc(100% - 76px));max-height:calc(100% - 130px);overflow:auto;overscroll-behavior:contain;
   background:color-mix(in srgb,var(--panel) 90%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:10px 14px 12px}
 .mappop[hidden]{display:none}
@@ -1108,6 +1121,7 @@ header.hdr-tighter .brand h1{display:none}
     </div>
     <section id="hereBox" class="herebox mappop" hidden aria-live="polite"></section>
     <section id="warnPop" class="mappop warnpop" hidden role="dialog" aria-labelledby="warnPopT"></section>
+    <section id="camPop" class="mappop campop" hidden role="dialog" aria-labelledby="camPopT"></section>
     <section id="rankPop" class="mappop rankpop" hidden role="dialog" aria-labelledby="rankPopT"></section>
     <div class="legend" id="legend"><details id="legDet" open><summary data-th="ชั้นข้อมูลและคำอธิบาย">Layers and legend</summary>
       <div class="layerpick" role="radiogroup" aria-label="Map layer">
@@ -1203,6 +1217,7 @@ header.hdr-tighter .brand h1{display:none}
         <label><input type="checkbox" id="shWarn" checked> <span data-th="จุดเตือน (อำเภอละหนึ่งจุด: จุดทึบ = วัดได้เกินมาตรฐานแล้ว วงแหวน = พยากรณ์ว่าจะเกิน · พื้นที่มีเส้นขอบสี = พยากรณ์ว่าจะเกินทั้งอำเภอ · สีตามระดับ: ส้มอ่อน 37.5–55 ส้มเข้ม 55–75 แดง เกิน 75 µg/m³)">Warning marks (one mark per district: solid = measured above the standard, ring = forecast to exceed · an area with a coloured border = the whole district is forecast to exceed · colour by level: light orange 37.5–55, dark orange 55–75, red above 75 µg/m³)</span></label>
         <label><input type="checkbox" id="shHot" checked> <span data-th="จุดความร้อน">Hotspots</span></label>
         <div class="accsrc hotwin" id="hotWin" role="group" aria-label="Hotspots of the last"><span data-th="ย้อนหลัง">Last</span><button type="button" data-hotwin="24" aria-pressed="true" data-th="24 ชม." data-tth="จุดที่ดาวเทียมตรวจพบใน 24 ชม. ล่าสุด: ไฟที่ไหม้อยู่ตอนนี้หรือเพิ่งไหม้ (ไฟเผาในไร่นาส่วนใหญ่ไหม้จบในไม่กี่ชั่วโมง) ตรงกับจำนวนจุดในการ์ดเมื่อคลิกแผนที่" title="Detections of the last 24 h: fires burning now or lately (most crop burning is over within hours); the same window as the counts in the click card">24 h</button><button type="button" data-hotwin="48" aria-pressed="false" data-th="48 ชม." data-tth="จุดที่ดาวเทียมตรวจพบใน 48 ชม. ล่าสุด: ใช้ดูไฟป่าที่ไหม้หลายวันและแนวลามของไฟ หรือที่มาของควันในช่วงฤดูไฟ จุดที่เก่ากว่า 24 ชม. ส่วนใหญ่ดับไปแล้ว" title="Detections of the last 48 h: for forest fires that burn for days and the way they spread, or where the smoke came from in the fire season; most detections older than 24 h are out">48 h</button></div>
+        <label><input type="checkbox" id="shCam"> <span data-th="กล้องดูสภาพท้องฟ้า">Sky webcams</span></label>
         <label class="dev-only"><input type="checkbox" id="shTown" checked> <span data-th="เมือง">Towns</span></label>
       </div></details>
     </div>
@@ -3456,6 +3471,7 @@ function hereHTML(lat,lon,acc){
       ${accHereRow(lat,lon)}
       <tr><th>${T('Hotspots','จุดความร้อน')}</th><td class="num">${nHot} ${T('within 20 km','ในรัศมี 20 กม.')}${dHot<1e9?`, ${T('nearest','ใกล้สุด')} ${dHot.toFixed(1)} ${T('km','กม.')}`:''}</td></tr>
     </tbody></table>
+    ${camNear(lat,lon,'here',()=>{ if(hereLL&&!$('hereBox').hidden) renderHereBox(); })}
     ${hereTrend(lat,lon)}
     <div class="act"><button class="btn" type="button" id="hereAdd">${T('Add as my point','เพิ่มเป็นจุดของฉัน')}</button>${acc!=null?` <button class="btn" type="button" id="herePush" aria-pressed="${pushOn()}">${shIc(pushOn()?'bell':'belloff',pushOn()?'red':'slate','sm','','🔔')} ${pushOn()?T('Alerts on · turn off','เปิดแจ้งเตือนอยู่ · ปิด'):T('Alert me when PM₂.₅ here gets high','แจ้งเตือนเมื่อฝุ่นที่นี่เริ่มสูง')}</button>`:''}</div>
     <div class="note" style="font-size:.68rem">${pushOn()?T('Alerts on: a notification ahead of time when the forecast for the next 6 hours at your location goes above 37.5 µg/m³ (orange, starting to affect health), and another when it gets there; again only after it has dropped below. For this, a cell of about 5 km around your location is kept on the server (not the exact position), updated each time you open the page; turning alerts off deletes it. Your saved places (My places, up to 10) get the same alerts, each named, so their cells and names are kept too.','เปิดแจ้งเตือนอยู่: จะแจ้งล่วงหน้าเมื่อพยากรณ์ 6 ชม. ข้างหน้าที่ตำแหน่งของคุณเกิน 37.5 µg/m³ (สีส้ม เริ่มมีผลกระทบต่อสุขภาพ) และแจ้งอีกครั้งเมื่อถึงเวลานั้นจริง จะแจ้งรอบใหม่หลังค่าลดลงต่ำกว่าเกณฑ์ก่อน เพื่อการนี้ระบบเก็บช่องพื้นที่ราว 5 กม. รอบตำแหน่งของคุณไว้บนเซิร์ฟเวอร์ (ไม่ใช่พิกัดจริง) และอัปเดตทุกครั้งที่เปิดเว็บ ลบทิ้งเมื่อปิดการแจ้งเตือน จุดของฉันที่บันทึกไว้ (สูงสุด 10 จุด) ก็ได้รับการแจ้งเตือนแบบเดียวกันพร้อมชื่อจุด จึงเก็บช่องพื้นที่และชื่อของจุดเหล่านั้นไว้ด้วย'):T('Your location stays on this device.','ตำแหน่งของคุณเก็บอยู่ในเครื่องนี้เท่านั้น')}</div></div>`;
@@ -3586,10 +3602,10 @@ function showHere(lat,lon,acc,fly){
   const inside=!map.options.maxBounds||map.options.maxBounds.contains([lat,lon]);
   if(fly&&inside) map.setView([lat,lon],Math.max(map.getZoom(),10),{animate:true});
   renderHereBox();
-  $('warnPop').hidden=true;   // one map pop-up at a time
+  $('warnPop').hidden=true; $('camPop').hidden=true;   // one map pop-up at a time
   if(window.PHONEUI?.active()) PHONEUI.set('peek');   // phones: the pop-up is on the map, so the sheet goes down
 }
-function openHere(){ if(!hereLL) return; $('warnPop').hidden=true; $('rankPop').hidden=true; renderHereBox(); if(window.PHONEUI?.active()) PHONEUI.set('peek'); $('hereClose')?.focus({preventScroll:true}); }
+function openHere(){ if(!hereLL) return; $('warnPop').hidden=true; $('camPop').hidden=true; $('rankPop').hidden=true; renderHereBox(); if(window.PHONEUI?.active()) PHONEUI.set('peek'); $('hereClose')?.focus({preventScroll:true}); }
 const LocateCtl=L.Control.extend({options:{position:'topleft'},onAdd(){
   const b=L.DomUtil.create('button','locate-btn'); b.type='button'; b.title=T('Show PM2.5 at my location','ดูค่าฝุ่นที่ตำแหน่งของฉัน'); b.setAttribute('aria-label',b.title);
   b.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>';
@@ -4413,6 +4429,7 @@ function locPopHTML(lat,lon,acc){
         return tile(`${heatTxt(h)} <small style="font-size:.7rem"><i class="dot" style="background:${l?l[3]:'transparent'}"></i>${esc(heatLvTxt(h))}</small>`,T('Heat index','ดัชนีความร้อน'),ho?(ho.st?esc(stName(ho.st)):T('station','สถานี'))+` · ${kmTxt(ho.d)} · ${hm(ho.t)}`:T('model here: no station within 25 km','แบบจำลอง ณ ตำแหน่งนี้: ไม่มีสถานีในรัศมี 25 กม.')); })()}
       ${(n=>n?tile(visTxt(n.s.vis),T('Visibility','ทัศนวิสัย')+(VIS_KIND[n.s.kind]?' · '+T(...VIS_KIND[n.s.kind]):''),T('weather station ','สถานีอุตุนิยมวิทยา')+esc(visName(n.s))+` · ${n.d.toFixed(0)} ${T('km','กม.')} · ${hm(n.s.t)}`):'')(visNear(lat,lon,Date.now()))}
     </div>
+    ${camNear(lat,lon,'sheet',()=>{ if(LOCPOP) renderLocPop(); })}
     ${rows.length?`<div class="lpsec">${T('Forecast, every 3 hours','พยากรณ์ ทุก 3 ชั่วโมง')}</div>
     <div class="note" style="font-size:.68rem;margin:-2px 0 4px">${T('PM₂.₅ in µg/m³ (hourly) · temperature at the hour · rain in mm over the 3 h ending at the time · wind in m/s, arrow points where the wind blows to · heat index °C (dot: caution yellow, extreme caution orange, danger red). '+heatNote(),'PM₂.₅ หน่วย µg/m³ (รายชั่วโมง) · อุณหภูมิ ณ เวลานั้น · ฝน มม. รวม 3 ชม. ก่อนถึงเวลานั้น · ลม ม./วินาที ลูกศรชี้ทิศที่ลมพัดไป · ดัชนีความร้อน °C (จุดสี: เหลือง เฝ้าระวัง, ส้ม เตือนภัย, แดง อันตราย) '+heatNote())}</div><div class="lpfc"><table><thead><tr><th>${T('Time','เวลา')}</th><th>PM₂.₅</th><th>°C</th><th>${T('Rain','ฝน')}</th><th>${T('Wind','ลม')}</th><th>RH %</th><th title="${T('Heat index, °C','ดัชนีความร้อน °C')}">${T('Heat','ร้อน')}</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:''}
     ${placeSummary(lat,lon,()=>{ if(LOCPOP) renderLocPop(); })}
@@ -4463,6 +4480,59 @@ function clickInfoHTML(lat,lon){
 }
 // shown as a card fixed inside the map (top left; above the time bar on phones) with a pin at the place, so the map never has to pan
 // to fit it (the map is held to the region's bounds, which fights a popup's auto-pan near the region's edge)
+// ---- public sky webcams (owner, 29 Dec 2026): Windy Webcams API v3 through /api/webcams (cloudflare/pages/functions/api/webcams.js),
+// to compare the sky with PM2.5 and the observed visibility. Pictures come straight from Windy, are never kept, and always link to the
+// camera's page with Windy's line under them (their terms). Links die 10 min after Windy gave them (fetchedAt), so an answer is used for
+// 8 min from then and a picture that does not load is taken out. No key on the server (enabled: false) = nothing of this is shown.
+const CAM={api:'api/webcams', ttl:8*60e3, dead:9.5*60e3, retry:2*60e3, km:30, fresh:3*HR, dom:[90,4,112,26], off:false, m:new Map(), wait:{}, list:[], sel:null};
+// the answer to one question: {at, list}; at = when Windy gave the links. Kept while fresh; a failure is tried again after 2 min
+function camAsk(q){ const e=CAM.m.get(q), now=Date.now(); if(CAM.off) return Promise.resolve(null);
+  if(e&&(e.p||now-e.at<CAM.ttl||now-(e.bad||0)<CAM.retry)) return e.p||Promise.resolve(e);
+  const n=e||{at:0,list:[]}; CAM.m.set(q,n); if(CAM.m.size>40) CAM.m.delete(CAM.m.keys().next().value);
+  return n.p=fetch(`${CAM.api}?${q}`,{cache:'no-store'}).then(r=>{ if(r.status===404) return {enabled:false}; if(!r.ok) throw 0; return r.json(); }).then(d=>{
+    if(d.enabled===false){ CAM.off=true; camHide(); return null; }
+    if(!Array.isArray(d.webcams)) throw 0; n.at=d.fetchedAt||now; n.list=d.webcams; n.bad=0; return n; }).catch(()=>{ n.bad=Date.now(); return n; }).finally(()=>{ n.p=null; }); }
+function camHide(){ const x=$('shCam'); if(!x) return; x.checked=false; (x.closest('label')||x).hidden=true; $('camPop').hidden=true; drawCams(); }
+const camAge=t=>{ const m=Math.max(0,Math.round((Date.now()-t)/60e3)); return m<60?T(`${m} min ago`,`${m} นาทีที่แล้ว`):m<48*60?T(`${Math.round(m/60)} h ago`,`${Math.round(m/60)} ชม. ที่แล้ว`):T(`${Math.round(m/1440)} days ago`,`${Math.round(m/1440)} วันที่แล้ว`); };
+const camWhen=c=>{ const t=Date.parse(c.updatedAt); return isFinite(t)?`${T('picture of','ภาพเมื่อ')} ${bkkDay(t)===bkkDay(Date.now())?'':fmtDay(t)+' '}${hm(t)} (${camAge(t)})`:T('time not given','ไม่ระบุเวลา'); };
+const camA=(u,x,cls='')=>/^https:\/\//.test(u||'')?`<a${cls?` class="${cls}"`:''} href="${esc(u)}" target="_blank" rel="noopener">${x}</a>`:'';
+const camPic=c=>/^https:\/\//.test(c.previewUrl||'')?camA(c.detailUrl,`<img src="${esc(c.previewUrl)}" alt="${esc(T('Webcam picture: ','ภาพจากกล้อง: ')+c.title)}">`,'cam-pic'):'';
+// Windy's line, word for word in both languages, in the size and colour of the text around it (their terms)
+const CAM_ATT='<p class="cam-att">Webcams provided by <a href="https://www.windy.com/" target="_blank" rel="noopener">windy.com</a> — <a href="https://www.windy.com/webcams/add" target="_blank" rel="noopener">add a webcam</a></p>';
+document.addEventListener('error',e=>{ const f=e.target?.closest?.('.cam-fig'); if(!f) return; const s=f.closest('.cams'); f.remove(); if(s&&!s.querySelector('.cam-fig')) s.remove(); },true);   // a dead picture link: no broken image
+// the section for a place: 1–2 pictures within 30 km, not older than 3 h (an old picture says nothing of the sky now); '' when there is none.
+// Only the 0.05° cell of the place is sent; the distance is counted here from the place itself
+function camNear(lat,lon,tag,again){ const [w,s,e,n]=CAM.dom; if(CAM.off||!(lat>=s&&lat<=n&&lon>=w&&lon<=e)) return '';
+  const r=x=>(Math.round(x/0.05)*0.05).toFixed(2), q=`lat=${r(lat)}&lon=${r(lon)}&r=${CAM.km}`, k=CAM.m.get(q), now=Date.now();
+  // whoever shows the place (tag) is drawn again once when the answer comes, also when another view asked first
+  if(!k||k.p||(now-k.at>=CAM.ttl&&now-(k.bad||0)>=CAM.retry)){ const w=CAM.wait[tag]!==q; CAM.wait[tag]=q; if(w) camAsk(q).then(a=>{ if(CAM.wait[tag]===q) CAM.wait[tag]=null; if(a&&(a.list.length||k)) again(); }); }
+  if(!k||now-k.at>CAM.dead) return '';
+  const L_=k.list.map(c=>({...c,d:haversineKm(lat,lon,c.lat,c.lon)})).filter(c=>c.d<=CAM.km&&now-Date.parse(c.updatedAt)<=CAM.fresh).sort((a,b)=>a.d-b.d).slice(0,2);
+  return L_.length?`<section class="cams"><h3>${T('Nearby sky webcam','ภาพท้องฟ้าจริงใกล้เคียง')}</h3><div class="cam-row">${L_.map(c=>`<figure class="cam-fig">${camPic(c)}<figcaption><b>${esc(c.title)}</b><br>${c.d.toFixed(0)} ${T('km away','กม.')} · ${camWhen(c)}</figcaption></figure>`).join('')}</div>${CAM_ATT}</section>`:''; }
+// the pins of the map view: asked for only while "Sky webcams" is ticked
+const camLayer=L.layerGroup();
+function drawCams(){ const on=!CAM.off&&!!$('shCam')?.checked; camLayer.clearLayers(); if(!on){ map.removeLayer(camLayer); return; } camLayer.addTo(map);
+  for(const c of CAM.list) L.marker([c.lat,c.lon],{title:c.title,alt:T('Webcam: ','กล้อง: ')+c.title,zIndexOffset:900,icon:L.divIcon({className:'',html:'<div class="cam-pin" aria-hidden="true">📷</div>',iconSize:[28,28],iconAnchor:[14,14]})}).on('click',()=>camOpen(c.id)).addTo(camLayer); }
+function camView(){ const b=map.getBounds(), D=CAM.dom, f=x=>x.toFixed(1), w=Math.max(D[0],Math.floor(b.getWest()*2)/2), s=Math.max(D[1],Math.floor(b.getSouth()*2)/2), e=Math.min(D[2],Math.ceil(b.getEast()*2)/2), n=Math.min(D[3],Math.ceil(b.getNorth()*2)/2);
+  return w<e&&s<n?`bbox=${f(w)},${f(s)},${f(e)},${f(n)}`:null; }
+async function camLoad(){ if(CAM.off||!$('shCam')?.checked) return; const q=camView(); if(!q){ CAM.list=[]; return drawCams(); }
+  const a=await camAsk(q); if(!a||!$('shCam').checked||camView()!==q) return;
+  if(a.bad&&!a.at) toast(T('The webcams cannot be loaded now. Please try again in a few minutes.','ยังโหลดกล้องไม่ได้ในขณะนี้ โปรดลองใหม่ในอีกสักครู่')); else CAM.list=a.list; drawCams(); }
+{ const x=$('shCam'); let tm=0; if(x){ x.checked=store.get('hsw.shCam')==='1';
+  x.addEventListener('change',()=>{ store.set('hsw.shCam',x.checked?'1':'0'); if(!x.checked) $('camPop').hidden=true; drawCams(); camLoad().then(()=>{ if(CAM.off) toast(T('Sky webcams are not available on this site yet.','ยังไม่เปิดใช้กล้องดูสภาพท้องฟ้าในขณะนี้')); }); });
+  map.on('moveend',()=>{ if(!x.checked) return; clearTimeout(tm); tm=setTimeout(camLoad,500); }); if(x.checked) setTimeout(camLoad,1500); } }
+// the card of one webcam: a box fixed on the map like "My location" (a Leaflet popup would pan the locked map)
+async function camOpen(id){ CAM.sel=id; $('hereBox').hidden=true; $('warnPop').hidden=true; $('rankPop').hidden=true; if(window.PHONEUI?.active()) PHONEUI.set('peek');
+  const q=camView(), a=q&&await camAsk(q); if(CAM.sel!==id||CAM.off) return;   // links older than 8 min are asked for again before the picture is shown
+  const c=a?.list.find(x=>x.id===id)||CAM.list.find(x=>x.id===id); if(!c) return; CAM.cur=c; $('camPop').hidden=false; $('camPop').scrollTop=0; renderCam(); $('camClose')?.focus({preventScroll:true}); }
+function renderCam(){ const box=$('camPop'), c=CAM.cur; if(!box||box.hidden||!c) return; const v=totalAt(c.lat,c.lon,Math.floor(Date.now()/HR)*HR);
+  box.innerHTML=`<div class="hhead"><strong id="camPopT">${esc(c.title)}</strong><button class="x" type="button" id="camClose" aria-label="${T('Close','ปิด')}">×</button></div>
+    <div class="cam-one"><div class="cam-fig">${camPic(c)}</div><p>${camWhen(c)}</p>
+    ${v!=null?`<p>${T('PM₂.₅ here now (forecast map)','PM₂.₅ ตรงนี้ขณะนี้ (จากแผนที่พยากรณ์)')} <b>${fmtN(v)}</b> µg/m³ ${pill(v)}</p>`:''}
+    <p class="cam-btns">${camA(c.detailUrl,T('Open on Windy','เปิดหน้ากล้องที่ Windy'),'btn')} ${camA(c.playerUrl,T('Play the last 24 h','ดูภาพย้อนหลัง 24 ชม.'),'btn')}</p>${CAM_ATT}</div>`;
+  $('camClose').onclick=()=>{ box.hidden=true; CAM.sel=null; }; }
+$('btnLang')?.addEventListener('click',()=>setTimeout(()=>{ renderCam(); drawCams(); },0));
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('camPop').hidden){ $('camPop').hidden=true; CAM.sel=null; } });
 let CLICK=null;
 function clickCard(){ const host=(window.PHONEUI?.active()&&!window.PAPP?.active()&&$('sheetPeek'))||document.querySelector('.mapwrap');   // phones: inside the bottom sheet (the public phone app: a card on the map, above the time bar)
   let el=document.getElementById('clickCard');
@@ -5022,7 +5092,7 @@ function rankRender(rows){ const box=$('rankPop'); if(!box||box.hidden) return; 
   box.scrollTop=keep; }
 let rankFrom=null; map.on('click',()=>rankClose());   // a tap on the map shows that place: the list makes room
 function rankOpen(){ const box=$('rankPop'); if(!box) return; if(!box.hidden){ rankClose(true); return; } rankFrom=document.activeElement; if(window.PHONEUI?.active()) PHONEUI.set('peek');
-  $('hereBox').hidden=true; $('warnPop').hidden=true; RANK.all=false; box.hidden=false; box.scrollTop=0; rankLevel(RANK.lv); $('rankClose')?.focus({preventScroll:true}); }
+  $('hereBox').hidden=true; $('warnPop').hidden=true; $('camPop').hidden=true; RANK.all=false; box.hidden=false; box.scrollTop=0; rankLevel(RANK.lv); $('rankClose')?.focus({preventScroll:true}); }
 function rankClose(refocus){ $('rankPop').hidden=true; if(refocus===true&&rankFrom?.isConnected&&rankFrom.offsetParent) rankFrom.focus({preventScroll:true}); }
 // after every change of the hour, the unit, the area, the language or the data
 function rankSync(){ const rows=rankTowns(); rankPill(rows); rankRender(rows); }
@@ -5145,10 +5215,10 @@ function renderWarnPlaces(){ const box=$('warnPop'); if(!box||box.hidden) return
   box.querySelectorAll('[data-town]').forEach(el=>el.onclick=()=>focusTown(el.dataset.town));
   box.querySelectorAll('[data-sid]').forEach(el=>el.onclick=()=>focusStation(el.dataset.sid)); }
 // tapping the warnings (header strip or the number in the side panel): the list of warned districts in a pop-up on the map
-function openWarnTowns(){ const box=$('warnPop'); if(!box) return; $('hereBox').hidden=true; $('rankPop').hidden=true; box.hidden=false; box.scrollTop=0; renderWarnPlaces();
+function openWarnTowns(){ const box=$('warnPop'); if(!box) return; $('hereBox').hidden=true; $('rankPop').hidden=true; $('camPop').hidden=true; box.hidden=false; box.scrollTop=0; renderWarnPlaces();
   if(window.PHONEUI?.active()) PHONEUI.set('peek'); $('warnClose')?.focus({preventScroll:true}); }
 // the pop-ups sit on the map: clicks, drags and wheel inside them must not move the map; Esc closes them
-for(const id of ['hereBox','warnPop','rankPop']){ const el=$(id); if(el){ L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); } }
+for(const id of ['hereBox','warnPop','rankPop','camPop']){ const el=$(id); if(el){ L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); } }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('sumPop').hidden){ if(!$('rankPop').hidden) rankClose(true); else if(!$('warnPop').hidden) $('warnPop').hidden=true; else if(!$('hereBox').hidden) $('hereBox').hidden=true; } });
 { const d=$('sWarn')?.parentElement; if(d){ d.classList.add('tap'); d.setAttribute('role','button'); d.tabIndex=0;
     const lab=()=>{ const t=T(`Warnings, counted by district (outside Thailand: by town or station). Rule: ${WARN_RULE0()}. A district has a warning when a station in it has measured above the standard, when the forecast averaged over the district passes the rule, or when the forecast at a town or station in it does. Tap to show them.`,`คำเตือน นับเป็นอำเภอ (นอกประเทศไทยนับเป็นเมืองหรือสถานี) เกณฑ์: ${WARN_RULE0()} อำเภอมีคำเตือนเมื่อสถานีในอำเภอวัดได้เกินมาตรฐานแล้ว เมื่อพยากรณ์เฉลี่ยทั้งอำเภอเข้าเกณฑ์ หรือเมื่อพยากรณ์ที่เมืองหรือสถานีในอำเภอเข้าเกณฑ์ แตะเพื่อดูรายชื่อ`); d.title=t; d.setAttribute('aria-label',t); }; lab(); d.addEventListener('focus',lab); d.addEventListener('mouseenter',lab);
@@ -6845,6 +6915,8 @@ window.PAPP=(()=>{ const P_=window.PHONEUI, home=$('pane-home'), bar=$('tabbar')
       $('hWxV').parentElement.hidden=!n; $('hWxSrc').hidden=!n;
       if(n){ $('hWxV').textContent=visTxt(n.s.vis);
         $('hWxSrc').textContent=T(`Visibility: observed at the weather station ${visName(n.s)}, ${n.d.toFixed(0)} km away, at ${hm(n.s.t)}`,`ทัศนวิสัย: ตรวจวัดที่สถานีอุตุนิยมวิทยา${visName(n.s)} ห่าง ${n.d.toFixed(0)} กม. เวลา ${hm(n.s.t)} น.`)+(k?' · '+T(...k):''); } }
+    // a real picture of the sky nearby (rewritten only when it changed, so the pictures are not loaded again)
+    if($('hCams')){ const x=q?camNear(q.lat,q.lon,'home',renderHome):'', b=$('hCams'); if(b.dataset.k!==x){ b.dataset.k=x; b.innerHTML=x; } b.hidden=!b.querySelector('.cams'); }
     // next 72 h and the highest hour of each Thai day
     if(!q||!P.data){ $('hChart').innerHTML=''; $('hDays').innerHTML=''; if($('hHours')) $('hHours').hidden=true; return; }
     const c=chart(qc,t0); $('hChart').innerHTML=c.svg;

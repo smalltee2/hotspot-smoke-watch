@@ -6,7 +6,7 @@ See `README.md` for the method and data sources.
 
 ## Rules
 
-1. **Keys stay only in GitHub Secrets.** `OPENAQ_API_KEY`, `FIRMS_MAP_KEY`, `GSMAP_USER`, `GSMAP_PASS`, `IQAIR_API_KEY`, `CHAT_EXPORT_TOKEN`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `DEV_USER`, `DEV_PASS`, `RESEND_API_KEY`, `FEEDBACK_TO`
+1. **Keys stay only in GitHub Secrets.** `OPENAQ_API_KEY`, `FIRMS_MAP_KEY`, `GSMAP_USER`, `GSMAP_PASS`, `IQAIR_API_KEY`, `CHAT_EXPORT_TOKEN`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `DEV_USER`, `DEV_PASS`, `RESEND_API_KEY`, `FEEDBACK_TO`, `WINDY_WEBCAMS_KEY`
    are read from `process.env` in the workflow. Never write a key, token or password into any file in the repository (code,
    data, workflow YAML, comments, commit messages) or into `data/*.json`.
 
@@ -176,6 +176,10 @@ See `README.md` for the method and data sources.
   (table `contact`) and e-mails it to the owner through Resend (Pages secrets `RESEND_API_KEY`, `FEEDBACK_TO`, set by
   `cloudflare-setup.yml` from the GitHub secrets of the same names); the owner's address stays out of the page and the repository.
   `api/announce.js` keeps the announcements in KV, written on the dev page (EXPORT_TOKEN); the page shows them as text only.
+- Sky webcams (owner, 29 Dec 2026): Windy Webcams API v3, free tier, only through `cloudflare/pages/functions/api/webcams.js` (Pages secret
+  `WINDY_WEBCAMS_KEY`; without it the page shows nothing of webcams). Keep Windy's terms: their line under every picture, every picture linked to
+  its page, no copy of a picture stored or committed, no automatic reading of the pictures. Picture links die after 10 minutes, so answers are kept 8
+  minutes from the moment Windy gave them (`fetchedAt`). For the eye only: no value, check or forecast uses them.
 - Extra low-cost sensors, silent test (owner, 12 Dec 2026): `scripts/extrasensors.mjs` fetches the AirGradient sensors of the AirGradient map
   service that are not in the station list (more than 0.2 km from every station; source AirGradient only, CC BY-SA 4.0) and the outdoor
   Sensor.Community sensors (ODbL), in the CAMS run only. They pass the same 30-day neighbour check as the low-cost sensors, are logged

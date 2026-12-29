@@ -116,6 +116,8 @@ const CFG = {
   // Thailand: hourly PM2.5 straight from the Pollution Control Department (Air4Thai); these replace the OpenAQ copies of the
   // same monitors (24-h means). Their server sends an incomplete certificate chain, so the workflow adds Let's Encrypt's
   // intermediates (scripts/certs/air4thai-chain.pem, chaining to ISRG Root X1) through NODE_EXTRA_CA_CERTS.
+  // The file holds every current Let's Encrypt intermediate (YR1-3, YE1-3; letsencrypt.org/certificates): on 29 Dec 2026 a renewed certificate came
+  // from another one than before and all Air4Thai readings stopped (UNABLE_TO_VERIFY_LEAF_SIGNATURE).
   // If Air4Thai cannot be reached when the station list is rebuilt, the OpenAQ copies are used as before.
   a4t: { list: 'https://air4thai.pcd.go.th/services/getNewAQI_JSON.php', hist: 'https://air4thai.pcd.go.th/webV2/history/api/data.php',
          dedupKm: 1.0, chunk: 40, retryH: 3, types: ['GROUND', 'BKK'] },   // BKK = Bangkok Metropolitan Administration network (not in the hourly history service: read from the

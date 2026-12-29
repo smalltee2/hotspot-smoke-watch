@@ -178,7 +178,7 @@ See `README.md` for the method and data sources.
   `api/announce.js` keeps the announcements in KV, written on the dev page (EXPORT_TOKEN); the page shows them as text only.
 - Sky webcams (owner, 29 Dec 2026): Windy Webcams API v3, free tier, only through `cloudflare/pages/functions/api/webcams.js` (Pages secret
   `WINDY_WEBCAMS_KEY`; without it the page shows nothing of webcams). Keep Windy's terms: their line under every picture, every picture linked to
-  its page, no copy of a picture stored or committed, no automatic reading of the pictures. Picture links die after 10 minutes, so answers are kept 8
+  its player (Windy's embed, opened inside our page, `camPlay`; owner, 30 Dec 2026) or its page, no copy of a picture stored or committed, no automatic reading of the pictures. Picture links die after 10 minutes, so answers are kept 8
   minutes from the moment Windy gave them (`fetchedAt`). For the eye only: no value, check or forecast uses them.
 - Extra low-cost sensors, silent test (owner, 12 Dec 2026): `scripts/extrasensors.mjs` fetches the AirGradient sensors of the AirGradient map
   service that are not in the station list (more than 0.2 km from every station; source AirGradient only, CC BY-SA 4.0) and the outdoor

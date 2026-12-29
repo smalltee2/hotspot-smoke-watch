@@ -1833,7 +1833,7 @@ header .status .h-belltxt{position:absolute;width:1px;height:1px;overflow:hidden
 .rk i{font-style:normal;flex:0 0 22px;text-align:right;color:var(--muted);font-size:.78rem;font-weight:700}
 .rk span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:.86rem}.rk span small{color:var(--muted);font-weight:500;margin-left:6px;font-size:.76rem}
 .rk em{flex:none;font-style:normal;color:var(--muted);font-size:.76rem;font-variant-numeric:tabular-nums}
-.rk b,.qs-rank b{flex:none;min-width:44px;text-align:center;padding:2px 8px;border-radius:999px;font-size:.8rem;font-weight:800;font-variant-numeric:tabular-nums}
+.rk b,.qs-rank>b{flex:none;min-width:44px;text-align:center;padding:2px 8px;border-radius:999px;font-size:.8rem;font-weight:800;font-variant-numeric:tabular-nums}
 .rk.two span{line-height:1.25}.rk.two span small{display:block;margin:0;overflow:hidden;text-overflow:ellipsis}
 .rklv{display:flex;gap:4px;margin:2px 0 8px}.rklv button{flex:1 1 auto;min-height:34px;padding:4px 6px;border:1px solid var(--line);border-radius:10px;background:none;color:inherit;font:inherit;font-size:.8rem;font-weight:600;white-space:nowrap;cursor:pointer}
 .rklv button[aria-pressed="true"]{background:var(--fg);color:var(--panel);border-color:var(--fg)}.rklv button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -1852,7 +1852,6 @@ header .status .h-belltxt{position:absolute;width:1px;height:1px;overflow:hidden
 .qs-it .wbell-w{margin-left:0}.qs-it:hover{border-color:var(--focus)}.qs-ok{cursor:default;color:var(--muted)}
 .qs-warn.whole{border-color:#c62828;background:rgba(198,40,40,.08)}.qs-warn.part{border-color:#e8590c;background:rgba(232,89,12,.08)}.qs-warn.meas{border-color:#c62828;background:rgba(198,40,40,.14)}
 .sumwarn{border-left:3px solid #c62828;padding-left:9px}.sumwarn .wbell-w{margin-left:0}
-.qs-t{display:block;font-size:.72rem;font-weight:500;font-style:normal;line-height:1.2;text-align:left}   /* the time a chip is of, under its text */
 .qs-dot,.qs-s{display:none}.qs-dot{width:10px;height:10px;border-radius:50%;flex:none}.status>*{flex:none}
 
 /* the area trend's temperature and rain chart is on the developer page only (owner, 28 Nov 2026); the PM2.5 chart stays */
@@ -2188,11 +2187,11 @@ header.hdr-tighter .brand h1{display:none}
 @media (max-width:860px){.hdr-txt{display:none}}
 /* wide layout: the header never gets wider than the window (13 Dec 2026: with the warning count of districts and provinces in the
    strip, the language button was pushed off a 1280-px window and the page scrolled sideways). The name and the buttons keep their
-   size, the buttons drop their text below 1600 px, the tagline shows from 2048 px, the strip uses its short labels below 1440 px, and what still does not fit
+   size, the buttons drop their text below 1600 px, the tagline shows from 2048 px, the strip uses its short labels below 1760 px, and what still does not fit
    scrolls inside the strip as it does on phones. */
 @media (min-width:861px){ header>.brand,header>.status{flex:none} header>.qstrip{overflow-x:auto;scrollbar-width:none} header>.qstrip::-webkit-scrollbar{display:none} .qstrip .qs-it,.qstrip .btn-sum{flex:none;white-space:nowrap} }
-@media (min-width:861px) and (max-width:1599px){ .hdr-txt{display:none} }
-@media (min-width:861px) and (max-width:1439px){ .qstrip .qs-l{display:none} .qstrip .qs-s{display:inline} }
+@media (min-width:861px) and (max-width:1599px){ .hdr-txt,.qstrip .btn-sum .lbl-long{display:none} .qstrip .btn-sum .lbl-short{display:inline} .qstrip{gap:4px} .qstrip .qs-it,.qstrip .btn-sum{padding-left:8px;padding-right:8px} }
+@media (min-width:861px) and (max-width:1759px){ .qstrip .qs-l{display:none} .qstrip .qs-s{display:inline} }
 /* header, right side (owner, 9 Dec 2026: fewer buttons): one status group (data state · updated · refresh), the announcements menu
    (announcements, tour, guide, developer page; placed under its button when opened), feedback, language */
 .st-grp{display:inline-flex;align-items:center;gap:6px;padding:2px 2px 2px 4px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--panel) 70%,transparent)}
@@ -6712,7 +6711,7 @@ function renderQStrip(){ const box=$('qsDyn'); if(!box) return; if(!P.data?.grid
   const here=v!=null?`<button type="button" class="qs-it qs-here" id="qsHere" title="${T('PM2.5 at my location now (forecast map); tap for details','ค่าฝุ่นที่ตำแหน่งของฉันขณะนี้ (จากแผนที่พยากรณ์) แตะเพื่อดูรายละเอียด')}">${QS_LOC}<span class="qs-k">${T('My location','ที่ฉัน')}</span><b class="num">${fmtN(v)}</b><small>µg/m³</small>${pill(v)}<span class="qs-dot" style="background:${bandFor(v).color}" aria-label="${esc(bandFor(v).en)}"></span></button>`
     :`<button type="button" class="qs-it qs-here" id="qsHere" title="${T('Show PM2.5 at my location','ดูค่าฝุ่นที่ตำแหน่งของฉัน')}">${QS_LOC}<span class="qs-l">${T('PM2.5 at my location','ค่าฝุ่นที่ตำแหน่งของฉัน')}</span><span class="qs-s">${T('My PM2.5','ฝุ่นที่ฉัน')}</span></button>`;
   const ok=S.recep.some(r=>r.stT)||S.sim, C=ok?warnCounts(null):null;
-  const warn=!C?'':C.n?`<button type="button" class="qs-it qs-warn ${C.top}" id="qsWarn" title="${esc(QS_WARN_TIP())}">${bellHtml(C.top,'')}<span>${T('Warnings','คำเตือน')} <b class="qs-l">${warnHead(C)}</b><b class="qs-s">${C.nD?T(`${C.nD} district${C.nD===1?'':'s'}`,`${C.nD} อำเภอ`):C.n}</b><i class="qs-t">${T('now to 3 days ahead','ตอนนี้ถึง 3 วันข้างหน้า')}</i></span></button>`
+  const warn=!C?'':C.n?`<button type="button" class="qs-it qs-warn ${C.top}" id="qsWarn" title="${esc(QS_WARN_TIP())}">${bellHtml(C.top,'')}<span>${T('3-day warnings','คำเตือน 3 วัน')}<span class="qs-l">${T('','ข้างหน้า')}</span>: <b class="qs-l">${C.nD?T(`${C.nD} district${C.nD===1?'':'s'}`,`${C.nD} อำเภอ`):warnHead(C)}</b><b class="qs-s">${C.nD?T(`${C.nD} district${C.nD===1?'':'s'}`,`${C.nD} อำเภอ`):C.n}</b></span></button>`
     :`<span class="qs-it qs-ok" title="${esc(QS_WARN_TIP(false))}">${T('No warnings','ไม่มีคำเตือน')}</span>`;
   box.innerHTML=here+warn+`<button type="button" class="qs-it qs-rank" id="qsRank" aria-haspopup="dialog" hidden></button>`; rankPill();
   $('qsHere').onclick=()=>{ if(hereLL) openHere(); else document.querySelector('.locate-btn')?.click(); };
@@ -6734,7 +6733,7 @@ function rankTowns(t=curT()){ if(!P.data?.grid||t==null) return []; return TOWNS
 function rankBadge(v){ const col=bandFor(v).color, [r,g,b]=hexRGB(col).map(x=>{x/=255; return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;}), L_=.2126*r+.7152*g+.0722*b;
   return `<b style="background:${col};color:${L_>.18?'#10181c':'#fff'}">${rankAqi(v)}</b>`; }
 function rankPill(rows){ const b=$('qsRank'); if(!b) return; const top=(rows||rankTowns())[0]; b.hidden=!top; if(!top) return;
-  b.innerHTML=`<span>${T('Highest AQI','AQI สูงสุด')}: ${esc(townName(top.c))}<i class="qs-t">${rankIsNow()?T('now','ขณะนี้')+(rankHourly()?'':T(' · 24-h mean',' · เฉลี่ย 24 ชม.')):esc(fmtT(curT()))}</i></span>${rankBadge(top.v)}`;
+  b.innerHTML=`<span>${T('Top AQI','AQI สูงสุด')}${rankIsNow()?T(' now','ขณะนี้'):' '+esc(fmtT(curT()))}: <b class="qs-c">${esc(townName(top.c))}</b></span>${rankBadge(top.v)}`;
   b.title=T(`Town ranking: highest PM2.5 at ${townName(top.c)}, ${rankUnit()} ${rankAqi(top.v)}, ${rankWhen()}${rankHourly()?'':', mean of the last 24 hours'}. Tap for the list.`,`อันดับเมือง: ฝุ่นสูงสุดที่ ${townName(top.c)} ${rankUnit()} ${rankAqi(top.v)} ${rankWhen()}${rankHourly()?'':' จากค่าเฉลี่ย 24 ชม. ย้อนหลัง'} แตะเพื่อดูรายการ`); b.setAttribute('aria-label',b.title); }
 // The list by province, district or sub-district of Thailand (owner, 27 Dec 2026): RANK.lv 0 = towns, 1, 2, 3. The value of an area is the
 // mean of the forecast map over its 0.1° points (areaSeries, the same area averages as the province and district lists), an area

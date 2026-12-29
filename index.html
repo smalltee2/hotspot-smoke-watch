@@ -3429,6 +3429,10 @@ function hereHTML(lat,lon,acc){
   if(P.data) for(const t of P.data.hours){ if(t<=tNow||t>tNow+24*HR) continue; const v=totalAt(lat,lon,t); if(v==null) continue; sum+=v; n++; if(peak==null||v>peak){peak=v;tPeak=t;} }
   const mean24=n>=18?sum/n:null, fire=fireAt(lat,lon,tNow);
   let st=null,dSt=1e9; if(P.data) for(const x of P.data.stations){ if(!x.monitor||!x.obs) continue; const d=haversineKm(lat,lon,x.lat,x.lon); if(d<dSt){dSt=d;st=x;} }
+  // "nearest monitor": the one that stands nearest, also when it sent no reading; then the nearest reading within 100 km too (a sensor that failed its check
+  // left out). On 29 Dec 2026 no Air4Thai station had a reading and a place in Phayao was given a monitor in Hanoi, 648 km away.
+  let sN=null,dN=1e9,sR=null,dR=100; if(P.data&&!(dSt<=50)) for(const x of P.data.stations){ const d=haversineKm(lat,lon,x.lat,x.lon); if(x.monitor&&d<dN){dN=d;sN=x;} if(x.obs&&!lcBad(x)&&d<dR){dR=d;sR=x;} }
+  const stVal=(s,d)=>`${esc(stName(s))}<br>${fmtN(s.monitor?s.obs.v:lcScale(s.obs.v))} µg/m³, ${obsWhen(s,s.obs.t,!!s.avg24)}, ${d.toFixed(0)} ${T('km','กม.')}`;
   let nHot=0,dHot=1e9; for(const h of S.hots){const d=haversineKm(lat,lon,h.lat,h.lon); if(d<=20) nHot++; if(d<dHot) dHot=d;}
   const pv=provinceOf(lat,lon);
   let rangeRow=''; {const RK_=curRK(), iA=RK_?gIdx(RK_.t):-1, sg=iA>=0?rkSigma(camsAt(lat,lon,iA),lat,lon):null, vA=iA>=0?totalAt(lat,lon,RK_.t):null;
@@ -3448,7 +3452,7 @@ function hereHTML(lat,lon,acc){
       ${/* the nearest monitor's "now" only within NC_NEAR_KM (owner, 29 Nov 2026): tested 24 Oct – 28 Nov 2026 with each Air4Thai hourly
          station left out, the nearest other station's NowCast beat the map on every score (high hours caught, false-alarm share,
          RMSE) within 20 km; at 20–30 km it was no better (the next 6 h: CSI 0.086 vs the map's 0.150) */''}${(n=>n&&dSt<=NC_NEAR_KM?`<tr><th>${T('Measured now, nearest monitor','ค่าวัดตอนนี้ สถานีใกล้สุด')}</th><td>${ncLine(n)}</td></tr>`:'')(stNowcast(st))}
-      <tr><th>${T('Nearest monitor','สถานีใกล้ที่สุด')}</th><td>${st?`${esc(stName(st))}<br>${fmtN(st.obs.v)} µg/m³, ${obsWhen(st,st.obs.t,!!st.avg24)}, ${dSt.toFixed(0)} ${T('km','กม.')}`:'–'}</td></tr>
+      <tr><th>${T('Nearest monitor','สถานีใกล้ที่สุด')}</th><td>${dSt<=50?stVal(st,dSt):sN?(sN.obs?stVal(sN,dN):`${esc(stName(sN))}<br><span class="note">${T('no current reading','ยังไม่มีค่าล่าสุด')}, ${dN.toFixed(0)} ${T('km','กม.')}</span>`)+(sR&&sR!==sN?`<br>${sR.monitor?T('Nearest reading','ค่าวัดที่ใกล้สุด'):T('Nearest reading (low-cost sensor)','ค่าวัดที่ใกล้สุด (เซ็นเซอร์ราคาประหยัด)')}: ${stVal(sR,dR)}`:''):'–'}</td></tr>
       ${accHereRow(lat,lon)}
       <tr><th>${T('Hotspots','จุดความร้อน')}</th><td class="num">${nHot} ${T('within 20 km','ในรัศมี 20 กม.')}${dHot<1e9?`, ${T('nearest','ใกล้สุด')} ${dHot.toFixed(1)} ${T('km','กม.')}`:''}</td></tr>
     </tbody></table>
@@ -4185,13 +4189,13 @@ function pmIcon(v){
 // ---- "now" at the viewer's location from measurements (≤ 3 h old): PM2.5 at the nearest reference monitor, temperature / humidity /
 // wind at the nearest Air4Thai station, rain (radar, PARDIG or GSMaP) at 0.025° for the newest observed hour.
 // Model values at the exact location are shown beside them; without a recent measurement the model value is shown and marked so.
-const OBS_MAX_AGE=3*HR;
+const OBS_MAX_AGE=3*HR, OBS_MAX_KM=50;   // a station farther away says little about the place (29 Dec 2026: without Air4Thai, a place in Phayao got Hanoi's value)
 function nowObs(lat,lon,now){
   const fresh=t=>t!=null&&now-t<=OBS_MAX_AGE&&t<=now+HR;
-  let pm=null; for(const s of P.data?.stations||[]){ if(!s.monitor||!s.obs||!fresh(s.obs.t)) continue; const d=haversineKm(lat,lon,s.lat,s.lon); if(!pm||d<pm.d) pm={st:s,d,v:s.obs.v,t:s.obs.t,avg24:!!s.avg24}; }
+  let pm=null; for(const s of P.data?.stations||[]){ if(!s.monitor||!s.obs||!fresh(s.obs.t)) continue; const d=haversineKm(lat,lon,s.lat,s.lon); if(d<=OBS_MAX_KM&&(!pm||d<pm.d)) pm={st:s,d,v:s.obs.v,t:s.obs.t,avg24:!!s.avg24}; }
   if(pm){ const o=pm.st.obs24; pm.v24=o&&o.valid?o.v:(pm.avg24?pm.v:null); }
   let wx=null; const byId=new Map((P.data?.stations||[]).map(s=>[String(s.id),s]));
-  for(const o of P.data?.obsWx||[]){ if(!fresh(o.t)||o.t2==null) continue; const d=haversineKm(lat,lon,o.lat,o.lon); if(!wx||d<wx.d) wx={...o,d,st:byId.get(String(o.id))}; }
+  for(const o of P.data?.obsWx||[]){ if(!fresh(o.t)||o.t2==null) continue; const d=haversineKm(lat,lon,o.lat,o.lon); if(d<=OBS_MAX_KM&&(!wx||d<wx.d)) wx={...o,d,st:byId.get(String(o.id))}; }
   let rain=null; for(let k=0;k<=6;k++){ const t=Math.floor(now/HR)*HR-k*HR; if(rainIsObs(lat,lon,t)){ const r=rainAt(lat,lon,t); if(r!=null){ rain={t,r,src:rainObsSrc(lat,lon,t)}; break; } } }
   if(rain&&!fresh(rain.t)) rain=null;
   return {pm,wx,rain};

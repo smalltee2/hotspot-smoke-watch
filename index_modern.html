@@ -1803,7 +1803,14 @@ header .status .h-belltxt{position:absolute;width:1px;height:1px;overflow:hidden
 .cams h3{margin:0 0 6px;font-size:.82rem;font-weight:600;color:var(--fg)}
 .cam-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .cam-fig{margin:0;min-width:0}
-.cam-pic{display:block}
+.cam-pic{display:block;position:relative;width:fit-content;max-width:100%}
+.cam-tri{position:absolute;left:8px;bottom:8px;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:rgba(15,23,42,.82);color:#fff;font-size:12px;line-height:1;padding-left:2px;box-sizing:border-box}
+.campop .cam-tri{width:44px;height:44px;font-size:17px}
+.camplay{width:min(860px,calc(100vw - 24px));max-width:none;box-sizing:border-box;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--fg)}
+.camplay::backdrop{background:rgba(2,6,23,.6)}
+.camplay .hhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.camplay .x{flex:none;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:var(--panel);color:var(--fg);font-size:1.2rem;line-height:1;cursor:pointer}
+.camplay iframe{display:block;width:100%;aspect-ratio:16/9;max-height:calc(100dvh - 150px);border:0;border-radius:8px;background:#0f172a}
 .cam-pic img{display:block;width:auto;height:auto;max-width:100%;border-radius:8px}
 .cam-fig figcaption{margin-top:4px;font-size:.75rem;line-height:1.4;color:var(--fg);overflow-wrap:anywhere}
 .cam-att{margin:6px 0 0;font-size:.75rem;color:var(--fg)}
@@ -2772,6 +2779,7 @@ header .status .h-bell>.sh-gl svg{width:20px;height:20px;stroke:currentColor}
     <section id="hereBox" class="herebox mappop" hidden aria-live="polite"></section>
     <section id="warnPop" class="mappop warnpop" hidden role="dialog" aria-labelledby="warnPopT"></section>
     <section id="camPop" class="mappop campop" hidden role="dialog" aria-labelledby="camPopT"></section>
+    <dialog id="camPlay" class="camplay"></dialog>
     <section id="rankPop" class="mappop rankpop" hidden role="dialog" aria-labelledby="rankPopT"></section>
     <!-- hides / shows the side panel (page code: initSideToggle) -->
     <button type="button" id="btnSideToggle" class="sidetoggle" aria-expanded="true" title="Hide the side panel" aria-label="Hide the side panel"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 6-6 6 6 6"/></svg></button>
@@ -6161,8 +6169,8 @@ function camAsk(q){ const e=CAM.m.get(q), now=Date.now(); if(CAM.off) return Pro
 function camHide(){ const x=$('shCam'); if(!x) return; x.checked=false; (x.closest('label')||x).hidden=true; $('camPop').hidden=true; drawCams(); }
 const camAge=t=>{ const m=Math.max(0,Math.round((Date.now()-t)/60e3)); return m<60?T(`${m} min ago`,`${m} นาทีที่แล้ว`):m<48*60?T(`${Math.round(m/60)} h ago`,`${Math.round(m/60)} ชม. ที่แล้ว`):T(`${Math.round(m/1440)} days ago`,`${Math.round(m/1440)} วันที่แล้ว`); };
 const camWhen=c=>{ const t=Date.parse(c.updatedAt); return isFinite(t)?`${T('picture of','ภาพเมื่อ')} ${bkkDay(t)===bkkDay(Date.now())?'':fmtDay(t)+' '}${hm(t)} (${camAge(t)})`:T('time not given','ไม่ระบุเวลา'); };
-const camA=(u,x,cls='')=>/^https:\/\//.test(u||'')?`<a${cls?` class="${cls}"`:''} href="${esc(u)}" target="_blank" rel="noopener">${x}</a>`:'';
-const camPic=c=>/^https:\/\//.test(c.previewUrl||'')?camA(c.detailUrl,`<img src="${esc(c.previewUrl)}" alt="${esc(T('Webcam picture: ','ภาพจากกล้อง: ')+c.title)}">`,'cam-pic'):'';
+const camA=(u,x,cls='',t='')=>/^https:\/\//.test(u||'')?`<a${cls?` class="${cls}"`:''}${t?` data-t="${esc(t)}"`:''} href="${esc(u)}" target="_blank" rel="noopener">${x}</a>`:'';
+const camPic=c=>/^https:\/\//.test(c.previewUrl||'')?camA(c.playerUrl||c.detailUrl,`<img src="${esc(c.previewUrl)}" alt="${esc(T('Webcam picture: ','ภาพจากกล้อง: ')+c.title)}">${c.playerUrl?`<span class="cam-tri" aria-hidden="true">▶</span><span class="vh">${T('play the last 24 hours','ดูภาพย้อนหลัง 24 ชม.')}</span>`:''}`,c.playerUrl?'cam-pic cam-play':'cam-pic',c.title):'';
 // Windy's line, word for word in both languages, in the size and colour of the text around it (their terms)
 const CAM_ATT='<p class="cam-att">Webcams provided by <a href="https://www.windy.com/" target="_blank" rel="noopener">windy.com</a> — <a href="https://www.windy.com/webcams/add" target="_blank" rel="noopener">add a webcam</a></p>';
 document.addEventListener('error',e=>{ const f=e.target?.closest?.('.cam-fig'); if(!f) return; const s=f.closest('.cams'); f.remove(); if(s&&!s.querySelector('.cam-fig')) s.remove(); },true);   // a dead picture link: no broken image
@@ -6195,9 +6203,17 @@ function renderCam(){ const box=$('camPop'), c=CAM.cur; if(!box||box.hidden||!c)
   box.innerHTML=`<div class="hhead"><strong id="camPopT">${esc(c.title)}</strong><button class="x" type="button" id="camClose" aria-label="${T('Close','ปิด')}">×</button></div>
     <div class="cam-one"><div class="cam-fig">${camPic(c)}</div><p>${camWhen(c)}</p>
     ${v!=null?`<p>${T('PM₂.₅ here now (forecast map)','PM₂.₅ ตรงนี้ขณะนี้ (จากแผนที่พยากรณ์)')} <b>${fmtN(v)}</b> µg/m³ ${pill(v)}</p>`:''}
-    <p class="cam-btns">${camA(c.detailUrl,T('Open on Windy','เปิดหน้ากล้องที่ Windy'),'btn')} ${camA(c.playerUrl,T('Play the last 24 h','ดูภาพย้อนหลัง 24 ชม.'),'btn')}</p>${CAM_ATT}</div>`;
+    <p class="cam-btns">${c.playerUrl?camA(c.playerUrl,T('Play the last 24 h','ดูภาพย้อนหลัง 24 ชม.'),'btn cam-play',c.title):camA(c.detailUrl,T('Open on Windy','เปิดหน้ากล้องที่ Windy'),'btn')}</p>${CAM_ATT}</div>`;
   $('camClose').onclick=()=>{ box.hidden=true; CAM.sel=null; }; }
 $('btnLang')?.addEventListener('click',()=>setTimeout(()=>{ renderCam(); drawCams(); },0));
+// Windy's own timelapse player inside the page (owner, 30 Dec 2026), as their free terms allow: every picture links to the player or to the
+// camera's page. The player is shown whole, with nothing of it covered or cut, and is loaded only when asked for; a camera without one opens at Windy
+function camPlay(u,t){ const d=$('camPlay'); d.setAttribute('aria-label',t);
+  d.innerHTML=`<div class="hhead"><strong>${esc(t)}</strong><button class="x" type="button" aria-label="${T('Close','ปิด')}">×</button></div><iframe src="${esc(u)}" title="${esc(T('Webcam: ','กล้อง: ')+t)}" allow="fullscreen" allowfullscreen></iframe>${CAM_ATT}`;
+  d.querySelector('.x').onclick=()=>d.close(); if(!d.open) d.showModal(); }
+document.addEventListener('click',e=>{ const a=e.target.closest?.('a.cam-play'); if(!a||e.ctrlKey||e.metaKey||e.shiftKey||!$('camPlay')?.showModal) return; e.preventDefault(); camPlay(a.href,a.dataset.t); },true);
+{ const d=$('camPlay'); if(d){ d.addEventListener('close',()=>{ d.innerHTML=''; }); d.addEventListener('click',e=>{ if(e.target===d) d.close(); });   // closing takes the player away, so it stops
+  d.addEventListener('keydown',e=>{ if(e.key==='Escape') e.stopPropagation(); }); } }   // Esc closes the player only, not the box behind it
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('camPop').hidden){ $('camPop').hidden=true; CAM.sel=null; } });
 let CLICK=null;
 function clickCard(){ const host=(window.PHONEUI?.active()&&!window.PAPP?.active()&&$('sheetPeek'))||document.querySelector('.mapwrap');   // phones: inside the bottom sheet (the public phone app: a card on the map, above the time bar)

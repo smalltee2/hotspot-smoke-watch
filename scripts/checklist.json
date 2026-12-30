@@ -466,6 +466,16 @@
    ]
   },
   {
+   "id": "pmsource",
+   "what": "PM2.5 that is not fire smoke, and local or carried in, a silent test (owner, 31 Dec 2026): once a day one row per hourly reference monitor with the 24 hours of measured PM2.5, modelled fire smoke, 100 m wind and mixing height, in a file per month that the 35-day clean-up leaves (data/history/src/); the report (difference, increment over the surroundings, CBPF) is run by hand; nothing reads it",
+   "code": [
+    "scripts/pmsource.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^PM sources \\(log only\\): .*newest day",
+   "stepId": "cams"
+  },
+  {
    "id": "exclsensors",
    "what": "sensors left out by hand (CFG.excludeStations), silent log (owner, 12 Dec 2026): each one's raw hourly OpenAQ value (an Air4Thai station: its Air4Thai hourly value) beside the hourly reference monitors within 30 km, and a daily 14-day report line; logging only, putting a sensor back is the owner's call",
    "code": [

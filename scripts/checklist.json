@@ -444,9 +444,10 @@
   },
   {
    "id": "smokeorigin",
-   "what": "where the fire smoke comes from, by country, a test (owner, 30 Dec 2026): the page's smoke model with 5 days of fires and winds, every puff tagged with the country of its fire; data/smoke-origin.json for the place card of the public and developer pages every 3 h, smo-*.csv at the reference monitors once a day, smw-*.json the archived winds of each UTC day (also for the PSCF / CWT check); nothing of the forecast reads it",
+   "what": "where the fire smoke comes from, by country, a test (owner, 30 Dec 2026): the page's smoke model with 5 days of fires and winds, every puff tagged with the country of its fire; data/smoke-origin.json for the place card of the public and developer pages every 3 h, smo-*.csv at the reference monitors once a day, smw-*.json the archived winds of each UTC day (also for the PSCF / CWT check); smokebayes.mjs, run by hand on the logs, scales the smoke of each country to the measured PM2.5; nothing of the forecast reads it",
    "code": [
-    "scripts/smokeorigin.mjs"
+    "scripts/smokeorigin.mjs",
+    "scripts/smokebayes.mjs"
    ],
    "step": "Fetch data, correct forecast, write JSON",
    "runlog": "^smoke origin: result of ",

@@ -40,6 +40,7 @@ import { assimilateFires, assimSummary } from './assim.mjs';
 import { LOWCOST, scaleLowcost, updateDaily, lowcostQC } from './lowcost.mjs';
 import { EXTRA, fetchExtra, updateExtra, extra24 } from './extrasensors.mjs';
 import { lateWanted, fetchLate, lateLine } from './oaqlate.mjs';
+import { LOOK as SMO, SMO_HEADER, archiveWinds, smokeOrigin } from './smokeorigin.mjs';
 import { EXCL, EXCL_HEADER, refreshMeta, sensorHours, pickHour, exclRows, parseExcl, summarize, fmtSummary, copiesOf } from './exclsensors.mjs';
 import { loadDataset, dailyLearn, mlCorrection, mlActive, FEAT_COLS, storeDay, loadSeasonRows, MLCFG, setHindcastModel } from './ml.mjs';
 import { updateIqair, forPage as iqairForPage } from './iqair.mjs';
@@ -1640,6 +1641,24 @@ async function main() {
   const gridRaw = hours.map((t, j) => gridPts.map((_, p) => { const v = C.grid[p][i0 + j]; return v == null ? -1 : r1(v); }));
 
   await iqairP;
+  // 6b. where the fire smoke comes from, by country (scripts/smokeorigin.mjs; owner, 30 Dec 2026): silent test, developer page only. The
+  //     page's smoke model once more with 5 days of fires and winds, every puff tagged with the country of its fire. CAMS run only, every
+  //     SMO.everyH hours (about 1.5 min); in between the last result is written again from the state (data/ is not carried between runs).
+  //     Nothing of the forecast, the assimilation or the map reads it.
+  let smoInfo = null;
+  if (!SIL) try { const smo = (state.smo ||= {}), hist = path.join(DATA, 'history');
+    if (met) { const w = archiveWinds(met, hist); if (w.length) log(`smoke origin: winds of ${w.join(', ')} archived`); }
+    if (met && !(now - smo.at < (SMO.everyH - 0.5) * HOUR) && !late('smoke origin')) {
+      const yd = thaiDate(now - 24 * HOUR), f = path.join(hist, yd.slice(0, 7), `smo-${yd.replace(/-/g, '')}.csv`), logDay = await fs.access(f).then(() => null, () => yd);
+      const r = smokeOrigin({ met, hot, histDir: hist, now, logDay, sampleMet, log, stations: stations.filter(s => s.monitor && !isAvg24(s) && !s.feed24) });
+      if (r.rows.length) await appendCSV(f, SMO_HEADER, r.rows);
+      smo.at = now; smo.file = r.file;
+      log(`smoke origin (silent test): computed in ${(r.info.total / 1e3).toFixed(0)} s, ${r.file.fires} detections in ${r.info.n} groups (cells ${r.info.cell.join('° / ')}°), ${r.file.lookbackH} h of look-back${r.file.missingDays.length ? `, no hotspot archive for ${r.file.missingDays.join(', ')}` : ''}, ${r.file.variants} runs, ${r.rows.length} log rows`);
+    }
+    if (smo.file) { await writeJSON(path.join(DATA, 'smoke-origin.json'), smo.file); smoInfo = { file: 'data/smoke-origin.json', generated: smo.file.generated };
+      log(`smoke origin: result of ${new Date(smo.file.generated).toISOString().slice(0, 16)}Z on the developer page`); }
+  } catch (e) { log(`smoke origin (silent test) failed: ${e.message}`); }
+
   globalThis.TIMER('outputs');
   // 7. outputs
   // climatology blend (CFG.climBlend): applied to the published copy of the monitors' series only; outStations itself (the logs,
@@ -1658,7 +1677,7 @@ async function main() {
     rk, rkA, assim: assimSummary(assim), ml: state.ml ? { active: mlOn, weights: state.ml.weights, lastDay: state.ml.lastDay, experts: Object.keys(state.ml.models || {}).concat(season ? ['season'] : []), last: mlRec, field: mlField,
       v2: state.ml2?.weights ? { published: use2, weights: state.ml2.weights, check: state.ml2.check || null } : null } : null, dem: dem ? { file: 'data/static/elev.json', step: dem.step, source: dem.source } : null,
     t2down: t2Info,
-    aifs: aifsInfo,
+    aifs: aifsInfo, smokeOrigin: smoInfo,
     rainObs: rainInfo,
     met: met ? { file: 'data/met-web.json', model: met.model, fetched: met.fetched, grids: met.grids.map(g => ({ step: g.step, bbox: [g.lon0, g.lat0, g.lon0 + (g.nx - 1) * g.step, g.lat0 + (g.ny - 1) * g.step] })) } : null,
     metTraj: met && met.grids.every(g => g.up) ? { file: 'data/met-traj.json', fetched: met.fetched } : null,

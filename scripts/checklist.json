@@ -443,6 +443,28 @@
    "stepId": "accuracy"
   },
   {
+   "id": "smokeorigin",
+   "what": "where the fire smoke comes from, by country, silent test (owner, 30 Dec 2026): the page's smoke model with 5 days of fires and winds, every puff tagged with the country of its fire; data/smoke-origin.json for the developer page's place card every 3 h, smo-*.csv at the reference monitors once a day, smw-*.json the archived winds of each UTC day (also for the PSCF / CWT check); nothing of the forecast reads it",
+   "code": [
+    "scripts/smokeorigin.mjs"
+   ],
+   "step": "Fetch data, correct forecast, write JSON",
+   "runlog": "^smoke origin: result of ",
+   "stepId": "cams",
+   "file": "data/smoke-origin.json",
+   "maxAgeH": 2,
+   "hist": [
+    {
+     "f": "{YM}/smo-{YMD}.csv",
+     "h": 36
+    },
+    {
+     "f": "{YM}/smw-{YMD}.json",
+     "h": 50
+    }
+   ]
+  },
+  {
    "id": "exclsensors",
    "what": "sensors left out by hand (CFG.excludeStations), silent log (owner, 12 Dec 2026): each one's raw hourly OpenAQ value (an Air4Thai station: its Air4Thai hourly value) beside the hourly reference monitors within 30 km, and a daily 14-day report line; logging only, putting a sensor back is the owner's call",
    "code": [

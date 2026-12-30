@@ -4723,8 +4723,8 @@ function smokeOrigHTML(lat,lon){ if(!P.data?.smokeOrigin) return '';
   if(SMO?.generated!==P.data.smokeOrigin.generated){ if(loadSmo.bad===P.data.smokeOrigin.generated) return '';
     loadSmo().then(()=>refreshClickInfo()); return `<div class="cp-n">${T('Loading where the fire smoke is from…','กำลังโหลดที่มาของควันไฟ…')}</div>`; }
   const d=SMO, nm=iso=>iso==='OTH'?T('other countries','ประเทศอื่น'):ctryName(iso), W=k=>{ const w=d.windows.find(q=>q.key===k); return w?smoAt(d,w,lat,lon):null; }, a=W('past'), n=W('next'); if(!a) return '';
-  const pct=p=>p.lo===p.hi?`${p.lo}%`:`${p.lo}–${p.hi}%`, few=a.tot<1;   // shares only, no concentrations (owner, 30 Dec 2026)
-  const top=a.parts[0], lead=few?T(`Hardly any fire smoke here, so no source is given.`,`แทบไม่มีควันไฟที่นี่ จึงไม่ระบุแหล่งที่มา`)
+  const pct=p=>p.lo===p.hi?`${p.lo}%`:`${p.lo}–${p.hi}%`, few=a.tot<1;   // shares only, no concentrations; below 1 µg/m³ no source, and no word on whether there is smoke: the model may be too low (owner, 30-31 Dec 2026)
+  const top=a.parts[0], lead=few?T(`The source cannot be given for this place.`,`ยังระบุแหล่งที่มาที่จุดนี้ไม่ได้`)
     :T(`${top.lo>50?'Mostly from':'Largest part from'} <b>${esc(nm(top.iso))}</b>`,`${top.lo>50?'ส่วนใหญ่มาจาก':'ส่วนที่มากที่สุดมาจาก'}<b>${esc(nm(top.iso))}</b>`);
   const rows=few?'':a.parts.filter(p=>p.hi>=5).map(p=>`<tr><td>${esc(nm(p.iso))}</td><td>${pct(p)}</td></tr>`).join('');
   const nx=n&&n.tot>=1?`<div class="cp-k">${T(`Next 24 h, fires seen so far: `,`24 ชม. ข้างหน้า เฉพาะไฟที่พบแล้ว: `)}${n.parts.filter(p=>p.hi>=10).slice(0,3).map(p=>`${esc(nm(p.iso))} ${pct(p)}`).join(', ')}</div>`:'';

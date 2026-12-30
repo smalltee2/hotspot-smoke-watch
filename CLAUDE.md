@@ -196,6 +196,11 @@ See `README.md` for the method and data sources.
   `scripts/smokebayes.mjs` (owner, 30 Dec 2026) is a Bayesian inversion run by hand on the same logs: one factor per country on the modelled smoke, from the
   measured PM2.5, with a 90 % range. Silent: its factors go nowhere (not the page's shares, not the forecast) until it describes left-out days better in the
   burning season and the owner agrees. Don't loosen its minimum of smoky days (`MIN`) or its priors to get an answer.
+- PM2.5 that is not fire smoke, and local or carried in, a silent test (owner, 31 Dec 2026): `scripts/pmsource.mjs` (CAMS run, once a day) logs one row per hourly
+  reference monitor and Thai day in `data/history/src/pmsrc-YYYY-MM.csv`; the name holds no day on purpose, so the 35-day clean-up leaves it (the winter is the
+  baseline for the burning season). Report by hand: `node scripts/pmsource.mjs <history> [YYYY-MM] [station id]`. The difference holds every error of the modelled
+  smoke; the regional local share depends on the definition of the background, so compare stations and never quote it as a finding; CBPF is a frequency, no share
+  and no country. Judged with the smoke origin (28 Feb, Mar, Apr 2027); anything on the page goes to the owner.
 - Sensors left out by hand (`CFG.excludeStations`, owner 12 Dec 2026): `scripts/exclsensors.mjs` logs their raw hourly OpenAQ values (an Air4Thai station, `a4t:…`: its Air4Thai hourly value) beside the
   reference monitors within 30 km (`excl-*.csv`, CAMS run) and reports the last 14 days once a day in the run log. Logging only;
   putting a sensor back is the owner's call.

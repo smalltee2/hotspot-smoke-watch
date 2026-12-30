@@ -40,6 +40,7 @@ import { assimilateFires, assimSummary } from './assim.mjs';
 import { LOWCOST, scaleLowcost, updateDaily, lowcostQC } from './lowcost.mjs';
 import { EXTRA, fetchExtra, updateExtra, extra24 } from './extrasensors.mjs';
 import { lateWanted, fetchLate, lateLine } from './oaqlate.mjs';
+import { updateLog as pmSourceLog } from './pmsource.mjs';
 import { LOOK as SMO, SMO_HEADER, archiveWinds, smokeOrigin } from './smokeorigin.mjs';
 import { EXCL, EXCL_HEADER, refreshMeta, sensorHours, pickHour, exclRows, parseExcl, summarize, fmtSummary, copiesOf } from './exclsensors.mjs';
 import { loadDataset, dailyLearn, mlCorrection, mlActive, FEAT_COLS, storeDay, loadSeasonRows, MLCFG, setHindcastModel } from './ml.mjs';
@@ -1662,6 +1663,10 @@ async function main() {
     if (smo.file) { await writeJSON(path.join(DATA, 'smoke-origin.json'), smo.file); smoInfo = { file: 'data/smoke-origin.json', generated: smo.file.generated };
       log(`smoke origin: result of ${new Date(smo.file.generated).toISOString().slice(0, 16)}Z for the place card`); }
   } catch (e) { log(`smoke origin (test) failed: ${e.message}`); }
+  // PM2.5 that is not fire smoke, and local or carried in (scripts/pmsource.mjs; owner, 31 Dec 2026): a silent daily log, read by nothing
+  if (!SIL) try { const r = await pmSourceLog(path.join(DATA, 'history'), Object.fromEntries(stations.map(s => [s.id, s])));
+    log(`PM sources (log only): ${r.added.length ? `${r.added.join(', ')} added` : 'no new day'}; newest day ${r.newest || 'none yet'}`);
+  } catch (e) { log(`PM sources (log only) failed: ${e.message}`); }
 
   globalThis.TIMER('outputs');
   // 7. outputs

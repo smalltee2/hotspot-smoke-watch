@@ -171,9 +171,9 @@ export function packWindow(Gs) { const N = Gs[0][0].length, tot = Gs.map(G => { 
 // ---------------------------------------------------------------- judging (run by hand on the logs)
 const corr = (x, y) => { const n = x.length; if (n < 3) return NaN; const mx = x.reduce((a, b) => a + b) / n, my = y.reduce((a, b) => a + b) / n; let a = 0, b = 0, c = 0; for (let i = 0; i < n; i++) { a += (x[i] - mx) * (y[i] - my); b += (x[i] - mx) ** 2; c += (y[i] - my) ** 2; } return a / Math.sqrt(b * c); };
 const monthDirs = dir => fs.readdirSync(dir).filter(d => /^\d{4}-\d{2}$/.test(d)).sort();
-const walkFiles = (dir, re) => monthDirs(dir).flatMap(m => fs.readdirSync(path.join(dir, m)).filter(f => re.test(f)).map(f => path.join(dir, m, f))).sort();
+export const walkFiles = (dir, re) => monthDirs(dir).flatMap(m => fs.readdirSync(path.join(dir, m)).filter(f => re.test(f)).map(f => path.join(dir, m, f))).sort();
 /** Thai-day means of the measured PM2.5: Map "id|dayEndMs" -> mean (at least 18 hours) */
-const dayMeans = obs => { const m = new Map(); for (const [k, v] of obs) { const i = k.lastIndexOf('|'), t = +k.slice(i + 1), e = Math.ceil((t + TH) / DAY) * DAY - TH, q = k.slice(0, i) + '|' + e, o = m.get(q) || [0, 0]; o[0] += v; o[1]++; m.set(q, o); }
+export const dayMeans = obs => { const m = new Map(); for (const [k, v] of obs) { const i = k.lastIndexOf('|'), t = +k.slice(i + 1), e = Math.ceil((t + TH) / DAY) * DAY - TH, q = k.slice(0, i) + '|' + e, o = m.get(q) || [0, 0]; o[0] += v; o[1]++; m.set(q, o); }
   return new Map([...m].filter(([, o]) => o[1] >= 18).map(([k, o]) => [k, o[0] / o[1]])); };
 /** modelled smoke against measured PM2.5: does PM2.5 rise with the modelled smoke, and by how much? minBack: hours the day's start could look back */
 export function scoreRows(smo, obsDay, { minBack = 72 } = {}) {

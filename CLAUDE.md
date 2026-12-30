@@ -193,6 +193,9 @@ See `README.md` for the method and data sources.
   the assimilation or the map uses it. It is the share of the fire smoke, never call it the share of PM2.5. Judge in the burning season (Feb-Apr 2027) with
   `node scripts/smokeorigin.mjs --score` and `--cwt` on the history logs: modelled smoke must follow the measured PM2.5 and the main source must agree with PSCF / CWT;
   the logs keep 35 days, so judge once a month and report to the owner, who decides whether the test mark goes or the card does. By country only, not by province (owner, 30 Dec 2026).
+  `scripts/smokebayes.mjs` (owner, 30 Dec 2026) is a Bayesian inversion run by hand on the same logs: one factor per country on the modelled smoke, from the
+  measured PM2.5, with a 90 % range. Silent: its factors go nowhere (not the page's shares, not the forecast) until it describes left-out days better in the
+  burning season and the owner agrees. Don't loosen its minimum of smoky days (`MIN`) or its priors to get an answer.
 - Sensors left out by hand (`CFG.excludeStations`, owner 12 Dec 2026): `scripts/exclsensors.mjs` logs their raw hourly OpenAQ values (an Air4Thai station, `a4t:…`: its Air4Thai hourly value) beside the
   reference monitors within 30 km (`excl-*.csv`, CAMS run) and reports the last 14 days once a day in the run log. Logging only;
   putting a sensor back is the owner's call.

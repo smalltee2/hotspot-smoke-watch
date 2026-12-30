@@ -187,12 +187,12 @@ See `README.md` for the method and data sources.
   Nothing is published and no correction uses them. After about 2 weeks of mapx logs, compare with map-*.csv at the reference monitors
   (RMSE, high hours caught, false-alarm share); using them goes to the owner. Sources that do not allow API access (DustBoy, AirBKK,
   Clarity, CNEMC, ...) are not fetched from the map service; DustBoy needs its own key.
-- Where the fire smoke comes from, silent test (owner, 30 Dec 2026): `scripts/smokeorigin.mjs` (CAMS run, every 3 h) runs the page's smoke model with 5 days of
-  fires and winds, tagged by the country of the fire (`opts.maxAgeH` in the MODEL block; the forecast keeps 72 h and 2 days). `data/smoke-origin.json` is shown on the
-  developer page's place card only; `smo-*.csv` (daily, hourly reference monitors) and `smw-*.json` (winds of each UTC day) are the logs. Nothing of the forecast,
+- Where the fire smoke comes from, a test (owner, 30 Dec 2026): `scripts/smokeorigin.mjs` (CAMS run, every 3 h) runs the page's smoke model with 5 days of
+  fires and winds, tagged by the country of the fire (`opts.maxAgeH` in the MODEL block; the forecast keeps 72 h and 2 days). `data/smoke-origin.json` is shown in the
+  place card of the public redesign and the developer page (owner, 30 Dec 2026), marked as a test until it is judged: keep the mark and the note under it; `smo-*.csv` (daily, hourly reference monitors) and `smw-*.json` (winds of each UTC day) are the logs. Nothing of the forecast,
   the assimilation or the map uses it. It is the share of the fire smoke, never call it the share of PM2.5. Judge in the burning season (Feb-Apr 2027) with
   `node scripts/smokeorigin.mjs --score` and `--cwt` on the history logs: modelled smoke must follow the measured PM2.5 and the main source must agree with PSCF / CWT;
-  the logs keep 35 days, so judge once a month. Showing it on the public page goes to the owner.
+  the logs keep 35 days, so judge once a month and report to the owner, who decides whether the test mark goes or the card does. By country only, not by province (owner, 30 Dec 2026).
 - Sensors left out by hand (`CFG.excludeStations`, owner 12 Dec 2026): `scripts/exclsensors.mjs` logs their raw hourly OpenAQ values (an Air4Thai station, `a4t:…`: its Air4Thai hourly value) beside the
   reference monitors within 30 km (`excl-*.csv`, CAMS run) and reports the last 14 days once a day in the run log. Logging only;
   putting a sensor back is the owner's call.

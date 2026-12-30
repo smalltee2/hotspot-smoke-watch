@@ -1,4 +1,4 @@
-// Where the fire smoke comes from, by country (owner, 30 Dec 2026): silent test, shown on the developer page only.
+// Where the fire smoke comes from, by country (owner, 30 Dec 2026): a test, shown in the place card of the public and developer pages.
 //
 // Method: source tagging in the smoke model the page already runs (index.html, MODEL block; the same code, scripts/model.mjs). Every
 // puff knows the fire it came from (snap.si), every fire lies in a country, and the model is linear in the emissions (primary smoke,

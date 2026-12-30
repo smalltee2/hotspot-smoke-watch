@@ -1645,7 +1645,7 @@ async function main() {
   const gridRaw = hours.map((t, j) => gridPts.map((_, p) => { const v = C.grid[p][i0 + j]; return v == null ? -1 : r1(v); }));
 
   await iqairP;
-  // 6b. where the fire smoke comes from, by country (scripts/smokeorigin.mjs; owner, 30 Dec 2026): silent test, developer page only. The
+  // 6b. where the fire smoke comes from, by country (scripts/smokeorigin.mjs; owner, 30 Dec 2026): a test, shown in the place card. The
   //     page's smoke model once more with 5 days of fires and winds, every puff tagged with the country of its fire. CAMS run only, every
   //     SMO.everyH hours (about 1.5 min); in between the last result is written again from the state (data/ is not carried between runs).
   //     Nothing of the forecast, the assimilation or the map reads it.
@@ -1657,11 +1657,11 @@ async function main() {
       const r = smokeOrigin({ met, hot, histDir: hist, now, logDay, sampleMet, log, stations: stations.filter(s => s.monitor && !isAvg24(s) && !s.feed24) });
       if (r.rows.length) await appendCSV(f, SMO_HEADER, r.rows);
       smo.at = now; smo.file = r.file;
-      log(`smoke origin (silent test): computed in ${(r.info.total / 1e3).toFixed(0)} s, ${r.file.fires} detections in ${r.info.n} groups (cells ${r.info.cell.join('° / ')}°), ${r.file.lookbackH} h of look-back${r.file.missingDays.length ? `, no hotspot archive for ${r.file.missingDays.join(', ')}` : ''}, ${r.file.variants} runs, ${r.rows.length} log rows`);
+      log(`smoke origin (test): computed in ${(r.info.total / 1e3).toFixed(0)} s, ${r.file.fires} detections in ${r.info.n} groups (cells ${r.info.cell.join('° / ')}°), ${r.file.lookbackH} h of look-back${r.file.missingDays.length ? `, no hotspot archive for ${r.file.missingDays.join(', ')}` : ''}, ${r.file.variants} runs, ${r.rows.length} log rows`);
     }
     if (smo.file) { await writeJSON(path.join(DATA, 'smoke-origin.json'), smo.file); smoInfo = { file: 'data/smoke-origin.json', generated: smo.file.generated };
-      log(`smoke origin: result of ${new Date(smo.file.generated).toISOString().slice(0, 16)}Z on the developer page`); }
-  } catch (e) { log(`smoke origin (silent test) failed: ${e.message}`); }
+      log(`smoke origin: result of ${new Date(smo.file.generated).toISOString().slice(0, 16)}Z for the place card`); }
+  } catch (e) { log(`smoke origin (test) failed: ${e.message}`); }
 
   globalThis.TIMER('outputs');
   // 7. outputs

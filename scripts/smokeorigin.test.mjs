@@ -44,8 +44,8 @@ test('the whole step: log rows, file, look-back; a far fire of 4 days ago arrive
   const dir = tmp(), nowT = t0 + 20 * H, met = wind(t0 - 2 * D, 100, 2, 0); met.fetched = t0 + 12 * H;
   fs.mkdirSync(path.join(dir, '2027-03'), { recursive: true }); for (const k of [3, 4, 5]) fs.writeFileSync(path.join(dir, '2027-03', `smw-${new Date(t0 - k * D).toISOString().slice(0, 10).replace(/-/g, '')}.json`), JSON.stringify(S.packDay(wind(t0 - k * D, 24, 2, 0), t0 - k * D)));
   fs.writeFileSync(path.join(dir, '2027-03', 'hot-20270306.csv'), `time_utc,lat,lon,frp_mw,conf,sat,igbp\n2027-03-06T06:30Z,19.2,94.5,3000,n,NOAA20,8\n`);
-  const r = S.smokeOrigin({ met, hot: [fire(19.2, 100.2, t0, 5)], histDir: dir, stations: [{ id: 'x', lat: 19.2, lon: 100.3 }], now: nowT, logDay: '2027-03-10', sampleMet, page: P });
-  assert.equal(r.file.lookbackH, 120); assert.deepEqual(r.file.missingDays, ['20270305', '20270307', '20270308']); assert.equal(r.file.variants, 6); assert.equal(r.rows.length, 6 + 24);
+  const r = S.smokeOrigin({ met, hot: [fire(19.2, 100.2, t0, 5), fire(19.2, 100.2, t0 - 3 * 864e5, 5)], histDir: dir, stations: [{ id: 'x', lat: 19.2, lon: 100.3 }], now: nowT, logDay: '2027-03-10', sampleMet, page: P });
+  assert.equal(r.file.lookbackH, 120); assert.deepEqual(r.file.missingDays, ['20270305', '20270307', '20270308']); assert.equal(r.file.variants, 6); assert.equal(r.file.fires, 2, 'an older row of the run is not counted beside the archive'); assert.equal(r.rows.length, 6 + 24);
   const day = r.rows.find(x => x[2] === '24h_base'), i = S.SMO_HEADER.split(',').indexOf('mmr'); assert.ok(day[i] > 0, 'smoke of the fire of 6 March in Myanmar'); assert.equal(r.rows[0].length, S.SMO_HEADER.split(',').length);
   const hrs = r.rows.filter(x => x[2] === 'h'), mean = hrs.reduce((a, x) => a + x[3], 0) / 24; assert.ok(Math.abs(mean - day[3]) < 0.15 * day[3] + 0.02, `${mean} ${day[3]}`);
   fs.rmSync(dir, { recursive: true });

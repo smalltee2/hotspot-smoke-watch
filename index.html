@@ -4517,7 +4517,7 @@ function clickInfoHTML(lat,lon){
   // the district average at this hour (areaSeries, when the district boundaries are loaded)
   const dAvg=(()=>{ const dp=admAt(2,lat,lon), A=dp&&AREA_CACHE.dgroups&&AREA_CACHE.key?.startsWith(regKey()+'|D')?AREA_CACHE:null, g=A?.dgroups.get(dp.c), i=g?A.H.indexOf(t):-1;
     return g&&i>=0&&g.mean[i]!=null?`<div class="cp-w">${T(`Average over ${admName(dp,2)}`,`เฉลี่ยทั้ง ${admName(dp,2)}`)} <b>${fmtN(g.mean[i])}</b> µg/m³ ${pill(g.mean[i])}</div>`:''; })();
-  const so=smokeOrigHTML(lat,lon);   // developer page: where the smoke is from, with where the air is from, right under the PM2.5
+  const so=smokeOrigHTML(lat,lon);   // where the smoke is from, with where the air is from, right under the PM2.5
   return `<div class="cp"><button type="button" class="cp-x" data-a="x" aria-label="${T('Close','ปิด')}">×</button><div class="cp-h"><b>${esc(placeLine(lat,lon))||(pv?esc(provName(pv)):T('Selected point','จุดที่เลือก'))}</b><span>${esc(when)} · ${lat.toFixed(3)}°N ${lon.toFixed(3)}°E</span></div>${pm}${dAvg}${so?so+trajHTML():''}${wx}
     ${so?'':trajHTML()}
     <div class="cp-b"><button type="button" class="btn primary" data-a="more">${T('More details','รายละเอียด')}</button><button type="button" class="btn" data-a="pt">${T('Add as my point','เพิ่มเป็นจุดของฉัน')}</button></div></div>`;
@@ -4706,7 +4706,7 @@ function drawTrajBk(){ trajBkLayer.clearLayers(); const tr=CLICK?.traj; if(!tr?.
     L.polyline(m.pts.map(p=>[p[0],p[1]]),{color:col,weight:m.c?3:1.4,opacity:m.c?.95:.5,interactive:false}).addTo(trajBkLayer);
     if(m.c) m.pts.forEach((p,i)=>{ if(!i||i%6) return;
       L.circleMarker([p[0],p[1]],{radius:i%24?3:4.5,color:'#fff',weight:1.2,fillColor:col,fillOpacity:1}).bindTooltip(`−${i} h · ${m.h} m`,{direction:'top'}).addTo(trajBkLayer); }); } }
-// ---- "Where is the fire smoke from?" (developer page only: silent test, owner, 30 Dec 2026; scripts/smokeorigin.mjs, data/smoke-origin.json):
+// ---- "Where is the fire smoke from?" (public page too, marked as a test: owner, 30 Dec 2026; scripts/smokeorigin.mjs, data/smoke-origin.json):
 // the modelled fire smoke at the 0.25° cell of the place, split by the country of the fires, with the range of each share over the model
 // variants. It is the share of the fire smoke, not of PM2.5. Beside the backward trajectories, which say where the air was, not how much
 // smoke it took along.
@@ -4718,7 +4718,7 @@ async function loadSmo(){ const m=P.data?.smokeOrigin; if(!m) return null; if(SM
 function smoAt(d,w,lat,lon){ const x=Math.round((lon-d.lon0)/d.step), y=Math.round((lat-d.lat0)/d.step); if(x<0||y<0||x>=d.nx||y>=d.ny) return null; const i=y*d.nx+x;
   const parts=d.countries.map((iso,c)=>({iso,v:w.v[c]?w.v[c][i]/10:0,lo:w.lo[c]?w.lo[c][i]:0,hi:w.hi[c]?w.hi[c][i]:0})).filter(p=>p.v>0||p.hi>0).sort((a,b)=>b.v-a.v||b.hi-a.hi);
   return {tot:parts.reduce((s,p)=>s+p.v,0),parts}; }
-function smokeOrigHTML(lat,lon){ if(PUBLIC||!P.data?.smokeOrigin) return '';
+function smokeOrigHTML(lat,lon){ if(!P.data?.smokeOrigin) return '';
   if(SMO?.generated!==P.data.smokeOrigin.generated){ if(loadSmo.bad===P.data.smokeOrigin.generated) return '';
     loadSmo().then(()=>refreshClickInfo()); return `<div class="cp-n">${T('Loading where the fire smoke is from…','กำลังโหลดที่มาของควันไฟ…')}</div>`; }
   const d=SMO, nm=iso=>iso==='OTH'?T('other countries','ประเทศอื่น'):ctryName(iso), W=k=>{ const w=d.windows.find(q=>q.key===k); return w?smoAt(d,w,lat,lon):null; }, a=W('past'), n=W('next'); if(!a) return '';
@@ -4729,7 +4729,7 @@ function smokeOrigHTML(lat,lon){ if(PUBLIC||!P.data?.smokeOrigin) return '';
   const nx=n&&n.tot>=1?`<div class="cp-k">${T(`Next 24 h, fires seen so far: ${f1(n.tot)} µg/m³, `,`24 ชม. ข้างหน้า เฉพาะไฟที่พบแล้ว: ${f1(n.tot)} µg/m³ `)}${n.parts.filter(p=>p.hi>=10).slice(0,3).map(p=>`${esc(nm(p.iso))} ${pct(p)}`).join(', ')}</div>`:'';
   return `<div class="cp-tr cp-so"><div class="cp-k">${T('Where is the fire smoke from? (test, last 24 h)','ควันไฟมาจากไหน (ทดสอบ, 24 ชม. ที่ผ่านมา)')}</div><div>${lead}</div>
     ${rows?`<table><thead><tr><th>${T('Fires in','ไฟใน')}</th><th style="text-transform:none">µg/m³</th><th>${T('Share of fire smoke','สัดส่วนของควันไฟ')}</th></tr></thead><tbody>${rows}</tbody></table>`:''}${nx}
-    <p class="cp-tn">${T(`Fire smoke only, not all PM₂.₅. Dispersion model with satellite fires of the last ${Math.round(d.lookbackH/24*10)/10} days; the range comes from ${d.variants} model runs. Not checked against the burning season yet.`,`เฉพาะควันไฟ ไม่ใช่ฝุ่น PM₂.₅ ทั้งหมด คำนวณจากแบบจำลองการแพร่กระจายกับไฟที่ดาวเทียมพบใน ${Math.round(d.lookbackH/24*10)/10} วันที่ผ่านมา ช่วงตัวเลขมาจากการคำนวณ ${d.variants} แบบ ยังไม่ได้ตรวจสอบกับฤดูเผา`)}</p></div>`; }
+    <p class="cp-tn">${few?T('An estimate of fire smoke only, not of all PM₂.₅.','ค่าประมาณเฉพาะควันไฟ ไม่ใช่ฝุ่น PM₂.₅ ทั้งหมด'):T(`An estimate of fire smoke only, not of all PM₂.₅ (traffic, industry and dust are not in it). Dispersion model with satellite fires of the last ${Math.round(d.lookbackH/24*10)/10} days; the range comes from ${d.variants} model runs. A test: not checked against the burning season yet.`,`ค่าประมาณเฉพาะควันไฟ ไม่ใช่ฝุ่น PM₂.₅ ทั้งหมด (ไม่รวมรถยนต์ โรงงาน และฝุ่นดิน) คำนวณจากแบบจำลองการแพร่กระจายกับไฟที่ดาวเทียมพบใน ${Math.round(d.lookbackH/24*10)/10} วันที่ผ่านมา ช่วงตัวเลขมาจากการคำนวณ ${d.variants} แบบ อยู่ระหว่างทดสอบ ยังไม่ได้ตรวจสอบกับฤดูเผา`)}</p></div>`; }
 function trajHTML(){ const tr=CLICK?.traj, H=store.get('hsw.trajH')||'48';
   const btn=`<div class="cp-tb"><button type="button" class="btn" data-a="traj">${T('Backward trajectories','เส้นทางย้อนกลับของมวลอากาศ')}</button></div>`;
   if(!tr) return P.data?.metTraj?btn:'';

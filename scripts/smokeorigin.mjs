@@ -138,7 +138,8 @@ export function smokeOrigin({ met, hot, histDir, stations, now, logDay = null, s
   const old = loadWindDays(histDir, met.times[0], LOOK.days + 1, met), M = joinWinds([...old, met], vars); M.sample = (la, lo, t) => sampleMet(M, la, lo, t);
   // the first day used: LOOK.days back, or where the winds start (the log says how far back a value could see)
   const want = tNow - LOOK.days * DAY, start = Math.max(want, M.times[0]), H = loadHots(histDir, Math.floor(start / DAY) * DAY, first);
-  const hots = toHots([...H.rows.filter(r => r[3] >= start), ...hot]).filter(h => page.confOK(h, 'n')), lookH = Math.round((tNow - start) / HOUR);
+  // the run's own detections from `first` on only: a set reused from the last run after an empty FIRMS reply can still hold the day before, which the archive has
+  const hots = toHots([...H.rows.filter(r => r[3] >= start), ...hot.filter(r => r[3] >= first)]).filter(h => page.confOK(h, 'n')), lookH = Math.round((tNow - start) / HOUR);
   const tEnd = Math.min(tNow + LOOK.aheadH * HOUR, M.times.at(-1)), nC = CTRY.length, N = GRID.nx * GRID.ny;
   const windows = [{ key: 'past', t1: tNow }, { key: 'next', t1: tEnd }], R = windows.map(() => []), rows = [], info = { ms: {} };
   const dayEnd = logDay ? Date.parse(logDay + 'T00:00:00Z') + DAY - TH : null;   // Thai midnight that ends logDay
@@ -162,7 +163,7 @@ export function smokeOrigin({ met, hot, histDir, stations, now, logDay = null, s
 export function packWindow(Gs) { const N = Gs[0][0].length, tot = Gs.map(G => { const s = new Float64Array(N); for (const a of G) for (let i = 0; i < N; i++) s[i] += a[i]; return s; });
   const v = [], lo = [], hi = [];
   for (let c = 0; c < Gs[0].length; c++) { const V = new Array(N), L = new Array(N), U = new Array(N); let any = false;
-    for (let i = 0; i < N; i++) { V[i] = Math.round(Gs[0][c][i] * 10); let a = 100, b = 0; if (tot[0][i] < 0.5) a = 0;   // no share is shown below 1 µg/m³ of smoke
+    for (let i = 0; i < N; i++) { V[i] = Math.round(Gs[0][c][i] * 10); let a = 100, b = 0; if (tot[0][i] < 0.5) a = 0;   // no range below 0.5 µg/m³ of smoke in the base run (the page gives no source below 1 µg/m³)
       else Gs.forEach((G, k) => { const s = tot[k][i] > 0 ? 100 * G[c][i] / tot[k][i] : 0; a = Math.min(a, s); b = Math.max(b, s); });
       L[i] = Math.round(a); U[i] = Math.round(b); if (V[i] || U[i]) any = true; }
     v.push(any ? V : null); lo.push(any ? L : null); hi.push(any ? U : null); }

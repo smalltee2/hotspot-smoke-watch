@@ -1637,7 +1637,7 @@ function sigma(x,cls,fn){cls=Number.isFinite(cls)?Math.min(6,Math.max(1,cls)):4;
   return lo===hi?fn(x,lo):(1-f)*fn(x,lo)+f*fn(x,hi);}
 
 // ---------------------------------------------------------------- simulation
-// sources: [{lat,lon,frp,t0}], W: wind, opts:{ef,durH,releaseS,dtS,tEnd}
+// sources: [{lat,lon,frp,t0}], W: wind, opts:{ef,durH,profile,plumeRise,releaseS,dtS,tEnd,maxAgeH (a puff is dropped after this many hours, 72 unless given),fixedStep}
 function simulate(sources, W, opts){
   const dt0=opts.dtS||600;
   const ef=opts.ef, dur=opts.durH*3600e3, rel=(opts.releaseS||(opts.profile==='const'?1200:1800))*1e3, dt=(opts.dtS||600), prof=opts.profile||'diurnal', rise=opts.plumeRise!==false;
@@ -4529,13 +4529,14 @@ function clickInfoHTML(lat,lon){
 // camera's page with Windy's line under them (their terms). Links die 10 min after Windy gave them (fetchedAt), so an answer is used for
 // 8 min from then and a picture that does not load is taken out. No key on the server (enabled: false) = nothing of this is shown.
 const CAM={api:'api/webcams', ttl:8*60e3, dead:9.5*60e3, retry:2*60e3, km:30, fresh:3*HR, dom:[90,4,112,26], off:false, m:new Map(), wait:{}, list:[], sel:null};
-// the answer to one question: {at, list}; at = when Windy gave the links. Kept while fresh; a failure is tried again after 2 min
+// the answer to one question: {at, list}; at = when Windy gave the links. Kept while fresh; a failure is tried again after 2 min, and so is
+// an answer that is already 8 min old by this device's clock when it comes (a clock running ahead: every view that draws would ask again at once)
 function camAsk(q){ const e=CAM.m.get(q), now=Date.now(); if(CAM.off) return Promise.resolve(null);
   if(e&&(e.p||now-e.at<CAM.ttl||now-(e.bad||0)<CAM.retry)) return e.p||Promise.resolve(e);
   const n=e||{at:0,list:[]}; CAM.m.set(q,n); if(CAM.m.size>40) CAM.m.delete(CAM.m.keys().next().value);
   return n.p=fetch(`${CAM.api}?${q}`,{cache:'no-store'}).then(r=>{ if(r.status===404) return {enabled:false}; if(!r.ok) throw 0; return r.json(); }).then(d=>{
     if(d.enabled===false){ CAM.off=true; camHide(); return null; }
-    if(!Array.isArray(d.webcams)) throw 0; n.at=d.fetchedAt||now; n.list=d.webcams; n.bad=0; return n; }).catch(()=>{ n.bad=Date.now(); return n; }).finally(()=>{ n.p=null; }); }
+    if(!Array.isArray(d.webcams)) throw 0; n.at=d.fetchedAt||now; n.list=d.webcams; n.bad=Date.now()-n.at>=CAM.ttl?Date.now():0; return n; }).catch(()=>{ n.bad=Date.now(); return n; }).finally(()=>{ n.p=null; }); }
 function camHide(){ const x=$('shCam'); if(!x) return; x.checked=false; (x.closest('label')||x).hidden=true; $('camPop').hidden=true; drawCams(); }
 const camAge=t=>{ const m=Math.max(0,Math.round((Date.now()-t)/60e3)); return m<60?T(`${m} min ago`,`${m} นาทีที่แล้ว`):m<48*60?T(`${Math.round(m/60)} h ago`,`${Math.round(m/60)} ชม. ที่แล้ว`):T(`${Math.round(m/1440)} days ago`,`${Math.round(m/1440)} วันที่แล้ว`); };
 const camWhen=c=>{ const t=Date.parse(c.updatedAt); return isFinite(t)?`${T('picture of','ภาพเมื่อ')} ${bkkDay(t)===bkkDay(Date.now())?'':fmtDay(t)+' '}${hm(t)} (${camAge(t)})`:T('time not given','ไม่ระบุเวลา'); };

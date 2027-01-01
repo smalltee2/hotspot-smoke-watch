@@ -49,7 +49,7 @@
 //    false-alarm share 48 → 44 %, frequency bias 0.19 → 0.52; highScore "better" but not decided (n < 20,000).
 // Not for SILAM or GEOS-FP: ll is a correction OF the CAMS-chain forecast (its target series and first input), trained and tested
 // only for it, with SILAM as one of its inputs; their own series are not changed. The map (gridded) long leads are not changed.
-// While ll is published, CFG.climBlend.cams stays zero at 25–84 h (both would correct the same bias; the blend's fit ran on the
+// While ll is published, CFG.climBlend.cams stays zero at 24–84 h (both would correct the same bias; the blend's fit ran on the
 // uncorrected forecast): if the CAMS run logged an active climatology blend, ll is not published this run.
 // 72 h is in the CAMS climfc log (and so here) only for the runs between a CAMS refresh of the same UTC day and midnight (now
 // 09–21 UTC): CAMS is read every 12 h to the end of the third day after the request (Open-Meteo forecast_days=4), so the runs of

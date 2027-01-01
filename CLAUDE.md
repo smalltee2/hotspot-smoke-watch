@@ -240,7 +240,9 @@ See `README.md` for the method and data sources.
 
 - **Rain-blend refit, monthly** (1st of the month, 08:51 Bangkok, a scheduled task in Claude Code): run `scripts/fit_rain_blend.py`
   on the `history` branch logs (the last ~35 days), set `CFG.rainBlend` exactly from its output if it changed, PR, merge and
-  check the run. First fit 8 Nov 2026 (15 Oct - 8 Nov): kept 1-2 h, 3-48 h on ECMWF. Refit 1 Dec 2026 (27 Oct - 1 Dec): the same leads, weights slightly changed. Expect weights to return with the rainy season.
+  check the run. First fit 8 Nov 2026 (15 Oct - 8 Nov): kept 1-2 h, 3-48 h on ECMWF. Refit 1 Dec 2026 (27 Oct - 1 Dec): the same leads, weights slightly changed. Refit 1 Jan 2027: no change.
+  Run it with `--base ecpr` too (the rain the page shows): a lead is added only when it is kept on both (1 Jan 2027: 3 h passed on the
+  Open-Meteo rain but caught 144 vs 167 rain hours on the page's). Expect weights to return with the rainy season.
 - **Fire input for SILAM / GEOS-FP, retest in the burning season** (15 Feb 2027, a scheduled task in Claude Code): run
   `analysis/fire_input_test.py` on the `history` branch logs for `silam` and `geos`. First run 20 Nov - 3 Dec 2026 (SILAM): no
   better, and only 412 test pairs with fire smoke >= 1 µg/m³, so not a judgement of the burning season. Report to the owner; any

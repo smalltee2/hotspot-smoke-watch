@@ -17,6 +17,12 @@ files, or hours where the page falls back to the met rain) are skipped. Everythi
 --base aifs: the same blend for AIFS ENS (developer page, TEST): b from aifs_mmh (the AIFS ensemble-mean rain of the hour: its 6-h
 block rate), the timing and amount members from aifs_shift_mmh / aifs_amount_mmh (AIFS's own rainDiag against the radar), persistence
 and nowcast as for ECMWF; logged from 4 Dec 2026; prints CFG.rainBlendAifs.
+Lead 1 (1 Jan 2027): from 29 Nov 2026 to 1 Jan 2027 update.mjs left nowcast_mmh empty at lead 1 whenever the newest radar frame was
+later than the start of the issue hour (every run at :28), although the page blends the nowcast there. Such rows (no nowcast at lead 1
+but one at lead 2 of the same issue and station) are skipped: fitted as "no nowcast", they gave the other members its weight.
+The page reads the tables linearly between leads and holds the last value after them. So a lead that is kept before one that is not is
+followed by a zero one hour later: the hours between were not fitted (1 Jan 2027: 3 h kept, 6 h not; the weights between them, tried
+on the 3 h and 6 h rows, caught 7-18 % fewer rain hours), and the nowcast's fourth hour is not logged.
 usage: python3 fit_rain_blend.py [<history dir>] [--base ecmwf|ecpr|aifs]   (the folder holding the YYYY-MM/ subfolders; default base ecmwf)
 """
 import argparse, csv, glob, math, os
@@ -40,14 +46,17 @@ for f in glob.glob(os.path.join(hist, '*', 'rainobs-*.csv')):
 ln = lambda x: math.log(max(0.0, x) + EPS)
 WET = math.log(0.5 + EPS)   # a forecast of >= 0.5 mm/h, on ln(R + 0.2)
 num = lambda v: float(v) if v not in ('', None) else None
-rows, seen, dup, nobase = [], set(), 0, 0
+rows, seen, dup, nobase, nonow = [], set(), 0, 0, 0
 for f in sorted(glob.glob(os.path.join(hist, '*', 'rainfc-*.csv'))):
     with open(f) as fh:
-        for r in csv.DictReader(fh):
+        day = list(csv.DictReader(fh))
+        has2 = {(r['issued_utc'], r['station_id']) for r in day if r['lead_h'] == '2' and r['nowcast_mmh']}
+        for r in day:
             # two runs in one hour (backup cron, manual run) logged the same issue hour twice before update.mjs skipped it: keep the first
             k = (r['issued_utc'][:13], r['station_id'], r['lead_h'])
             if k in seen: dup += 1; continue
             seen.add(k)
+            if r['lead_h'] == '1' and not r['nowcast_mmh'] and (r['issued_utc'], r['station_id']) in has2: nonow += 1; continue   # not logged, see above
             he = (datetime.strptime(r['hour_start_utc'][:13], '%Y-%m-%dT%H') + timedelta(hours=1)).strftime('%Y-%m-%dT%H:00Z')
             y = truth.get((r['station_id'], he))
             if y is None: continue
@@ -58,7 +67,7 @@ for f in sorted(glob.glob(os.path.join(hist, '*', 'rainfc-*.csv'))):
             xs = {'shift': num(r.get(MPFX + '_shift_mmh')), 'amount': num(r.get(MPFX + '_amount_mmh')), 'persist': num(r['persist_mmh']), 'nowcast': num(r['nowcast_mmh'])}
             d = [(ln(xs[m] * (ch if m in ('shift', 'amount') else 1.0)) - b) if xs[m] is not None else 0.0 for m in MEMBERS]
             rows.append((int(float(r['lead_h'])), r['issued_utc'][:10], ln(y) - b, d, y >= 0.5, b))
-print(f'{len(rows)} station-leads with a radar observation ({sum(r[4] for r in rows)} wet >= 0.5 mm); {dup} rows of repeated issue hours dropped'
+print(f'{len(rows)} station-leads with a radar observation ({sum(r[4] for r in rows)} wet >= 0.5 mm); {dup} rows of repeated issue hours dropped; {nonow} rows at lead 1 without their logged nowcast skipped'
       + (f'; base {BASE}: {nobase} rows without it skipped' if BASE != 'ecmwf_mmh' else ''))
 def nnls(X, y):
     act = list(range(X.shape[1]))
@@ -91,5 +100,8 @@ for L in BINS:
     print(f'lead {L:2d} h: n {len(R)}, wet {sum(r[4] for r in R)}, weights ' + ', '.join(f'{m} {v:.2f}' for m, v in zip(MEMBERS, w)) + msg + ('' if keep else f' -> NOT kept ({why}; weights 0)'))
     for m, v in zip(MEMBERS, w): out[m].append([L, round(float(v), 2) if keep else 0])
 print(f'\nPaste into CFG.{"rainBlendAifs" if A.base == "aifs" else "rainBlend"} in scripts/update.mjs:')
-nc = [p for p in out['nowcast'] if p[0] <= 3]
+kept = [any(out[m][i][1] for m in MEMBERS) for i in range(len(BINS))]
+stop = [L + 1 for i, L in enumerate(BINS[:-1]) if kept[i] and not kept[i + 1] and BINS[i + 1] > L + 1]   # see the top
+for m in MEMBERS: out[m] = sorted(out[m] + [[L, 0] for L in stop])
+nc = [p for p in out['nowcast'] if p[0] <= 4]
 print(f'  {"rainBlendAifs" if A.base == "aifs" else "rainBlend"}: {{ ' + ', '.join(f'{m}: {out[m]}' for m in ['shift', 'amount', 'persist']) + f', nowcast: {nc} }},')

@@ -170,6 +170,8 @@ const CFG = {
   // the error, catches at least as many rain hours and adds no false alarms. Kept: 1-2 h (left-out weeks, rain hours caught 892 vs 510 at
   // 1 h, 602 vs 518 at 2 h; false alarms 39 % vs 79 %, 48 % vs 77 %). 3-48 h stay on ECMWF: there the blend caught 15-35 % fewer rain
   // hours. Refit monthly; expect more leads back in the rainy season.
+  // Refit 1 Jan 2027 (27 Nov - 1 Jan, 8.2k wet hours): weights left as they are. 3 h passed on the Open-Meteo rain (139 vs 135 rain hours
+  // caught) but not on the open-data rain the page shows (--base ecpr: 144 vs 167), and the new 1-2 h weights scored as these do.
   rainBlend: { shift: [[1, 0.1], [2, 0.14], [3, 0], [6, 0], [9, 0], [12, 0], [18, 0], [24, 0], [30, 0], [36, 0], [42, 0], [48, 0]], amount: [[1, 0.0], [2, 0.0], [3, 0], [6, 0], [9, 0], [12, 0], [18, 0], [24, 0], [30, 0], [36, 0], [42, 0], [48, 0]], persist: [[1, 0.14], [2, 0.17], [3, 0], [6, 0], [9, 0], [12, 0], [18, 0], [24, 0], [30, 0], [36, 0], [42, 0], [48, 0]], nowcast: [[1, 0.73], [2, 0.51], [3, 0]] },
   // the same blend for AIFS ENS (developer page, TEST, owner 3 Dec 2026: same methods, other input): zero until fit_rain_blend.py
   // --base aifs has been run on enough logged AIFS rows (rainfc aifs_* columns, from 4 Dec 2026); nowcast null = the page's provisional weights
@@ -910,7 +912,8 @@ async function main() {
         for (const st of a4tSt) { const e = sampleMet(met, st.lat, st.lon, H + HOUR)?.pr; if (e == null) continue;
           const es = D ? sampleMet(met, st.lat, st.lon, H + HOUR + D.shiftH * HOUR)?.pr : null, fa = D ? diagFactorAt(D, st.lat, st.lon) : null, pe = persistAt(rcache, sc.factor, st.lat, st.lon, H, Hobs);
           const esP = !D ? null : D.shiftH ? (metPure ? sampleMet(metPure, st.lat, st.lon, H + HOUR + D.shiftH * HOUR)?.pr : null) : es;
-          let nv = ''; if (ki >= 0 && H >= nc.t0) { const G = webR, ix = Math.round((st.lon - G.lon0) / G.step), iy = Math.round((st.lat - G.lat0) / G.step); if (ix >= 0 && iy >= 0 && ix < G.nx && iy < G.ny) { const q = nc.fields[ki][iy * G.nx + ix]; if (q >= 0) nv = +(q / 10 * sc.factor).toFixed(2); } }
+          let nv = ''; if (ki >= 0) {   // also the running hour, which the page blends at lead 1 (until 1 Jan 2027 it was left empty when the newest frame was later than H)
+             const G = webR, ix = Math.round((st.lon - G.lon0) / G.step), iy = Math.round((st.lat - G.lat0) / G.step); if (ix >= 0 && iy >= 0 && ix < G.nx && iy < G.ny) { const q = nc.fields[ki][iy * G.nx + ix]; if (q >= 0) nv = +(q / 10 * sc.factor).toFixed(2); } }
           // AIFS ENS (aifs_*: the same three model members from AIFS and its own diagnosis; persistence and nowcast are shared)
           // (aifs_shift_mmh reads the pure AIFS fields, as the page does: compare an AIFS fit with an IFS fit on ecmwf_shift_pure_mmh)
           const ok = v => (v != null && Number.isFinite(v) ? +v.toFixed(2) : ''), ea = Mai ? sampleMet(Mai, st.lat, st.lon, H + HOUR).pr : null;

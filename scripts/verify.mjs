@@ -1,5 +1,6 @@
 // Verification: match logged forecasts to later observations and score them by lead time.
-// Output: data/verify.json  { updated, window_days, leads: [{lead_h, n, raw:{mb,rmse,r}, corrected:{mb,rmse,r}}] }
+// Output: data/verify.json  { updated, window_days, basis, leads: [{lead_h, n, raw:{mb,rmse,r,mean_obs}, corrected, blend, ...}] (24-h means),
+//   hourly: [{lead_h, n, raw, corrected, ...}] (hourly stations) }; reference monitors only, measurements through the spike check and the skip list
 import { dropSpikesHourKeys } from './obsqc.mjs';
 import { applySkip, skipLine } from './skiplist.mjs';
 import fs from 'node:fs/promises';

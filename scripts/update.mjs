@@ -85,6 +85,8 @@ const CFG = {
   // Terra's morning pass is the one view VIIRS lacks. Archived once a day in hotm-YYYYMMDD.csv beside hot-YYYYMMDD.csv
   firmsShadow: ['MODIS_NRT'],
   // Kalman filter on log-ratio bias b = ln(obs+1) - ln(raw+1)
+  // No cap on |b|: backtested 1 Jan 2027 (owner asked; logs 11 Nov - 1 Jan, 699,590 pairs at the hourly reference monitors, leads 1-48 h,
+  // published series approximated). Caps of x2.0-x3.5 lost high hours and ETS; x7.4 changed RMSE at 1-6 h by 0.03 (9.618 -> 9.589) and nothing at 48 h.
   kf: { Q: 0.02, R: 0.15, P0: 0.5, maxGapH: 48 },
   // slow station bias: removed from the innovations of the fire-emission assimilation so that only the episodic, fire-driven part
   // of the CAMS error is attributed to fires. With these constants the steady gain is 0.11: a memory of about 9 fire-free hours.

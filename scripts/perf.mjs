@@ -9,8 +9,8 @@
 //   PM2.5: observed 24-h mean = 24 hourly values ending at the valid hour (≥ 18); reference = persistence (newest observation at issue);
 //          published = blend + fire assimilation + ML where present; raw = CAMS
 //   temperature: Air4Thai hourly mean ending at the valid hour vs the forecast at valid − 30 min; raw = ECMWF; published = after learning
-//          (t2_ml; equal to the 0.025° value until learning has weight); reference = same-hour persistence (the observation 24 h, or
-//          48 h for leads ≥ 24 h, before the valid hour — the newest same-hour value known at issue)
+//          (t2_ml; equal to the 0.025° value until learning has weight); reference = same-hour persistence (the observation 24 h before
+//          the valid hour for leads < 24 h, 48 h for +24 h, 72 h for +48 h — the newest same-hour value known at issue, persLag)
 //   rain: mm in the hour ending at the valid hour, observed = JAXA GSMaP gauge-calibrated at 0.025° at the station (Google DeepMind
 //          PARDIG at 0.025° on days without GSMaP); raw = ECMWF;
 //          published = after learning (pr_ml); reference = same-hour persistence as for temperature; also daily totals per lead

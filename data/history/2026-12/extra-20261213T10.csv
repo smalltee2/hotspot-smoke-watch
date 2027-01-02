@@ -1,0 +1,17 @@
+time_utc,sensor_id,source,name,lat,lon,pm25,pm25_24h,check
+2026-12-13T10:00Z,ag:14,AirGradient,Suwannaramwittayakom school 1  Bangkok Noi  Bangkok,13.76313,100.47613,10.4,30.3,too few days
+2026-12-13T10:00Z,ag:269,AirGradient,Chiang moi,18.78987,98.99583,14.6,21.3,too few days
+2026-12-13T10:00Z,ag:298,AirGradient,Soi Rimthang Rotfai 3,13.72392,100.48963,26.2,31.1,too few days
+2026-12-13T10:00Z,ag:301,AirGradient,Tang Trong Chit Alley,13.76803,100.46533,13.7,32.1,too few days
+2026-12-13T10:00Z,ag:998,AirGradient,Suan Phlu,13.72171,100.53936,11,20.1,too few days
+2026-12-13T10:00Z,ag:1088,AirGradient,House 45  Arden Rama 3,13.67941,100.54297,14.3,24.8,too few days
+2026-12-13T10:00Z,ag:3367401,AirGradient,Viengthong - Bolikhamxai,18.51235,104.44284,2.6,0.5,too few days
+2026-12-13T10:00Z,ag:11155649,AirGradient,Nimman,18.8,98.963,13.3,16.4,too few days
+2026-12-13T10:00Z,ag:13752026,AirGradient,Dragon,21.01809,105.84981,58.2,47.3,too few days
+2026-12-13T10:00Z,ag:14995854,AirGradient,Duang Prateep Foundation HQ,13.71067,100.57499,12.5,26.8,too few days
+2026-12-13T10:00Z,ag:28151104,AirGradient,Life Bangkok Boulevard,13.81582,100.69532,14.9,32.2,too few days
+2026-12-13T10:00Z,ag:32236542,AirGradient,Soi Pattanasin,13.78119,100.53811,12.3,18.6,too few days
+2026-12-13T10:00Z,ag:51680090,AirGradient,BANTHI  LAMPHUN,18.65725,99.11267,34.3,,none
+2026-12-13T10:00Z,ag:68234956,AirGradient,Windshell,13.7,100.539,14,23.8,too few days
+2026-12-13T10:00Z,ag:143698202,AirGradient,Vista Park Vibhawadi 2,13.88678,100.58557,15.8,31.3,too few days
+2026-12-13T10:00Z,ag:28151103,AirGradient,Snoozer Labs (Tantip Village),13.76184,100.65373,14,29.7,too few days

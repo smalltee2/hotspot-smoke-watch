@@ -1,0 +1,18 @@
+time_utc,sensor_id,source,name,lat,lon,pm25,pm25_24h,check
+2026-12-12T09:00Z,ag:14,AirGradient,Suwannaramwittayakom school 1  Bangkok Noi  Bangkok,13.76313,100.47613,21.4,,none
+2026-12-12T09:00Z,ag:269,AirGradient,Chiang moi,18.78987,98.99583,19.2,,none
+2026-12-12T09:00Z,ag:298,AirGradient,Soi Rimthang Rotfai 3,13.72392,100.48963,33,,none
+2026-12-12T09:00Z,ag:301,AirGradient,Tang Trong Chit Alley,13.76803,100.46533,26.2,,none
+2026-12-12T09:00Z,ag:998,AirGradient,Suan Phlu,13.72171,100.53936,23,,none
+2026-12-12T09:00Z,ag:1088,AirGradient,House 45  Arden Rama 3,13.67941,100.54297,26.3,,none
+2026-12-12T09:00Z,ag:3367401,AirGradient,Viengthong - Bolikhamxai,18.51235,104.44284,0,,none
+2026-12-12T09:00Z,ag:11155649,AirGradient,Nimman,18.8,98.963,18.4,,none
+2026-12-12T09:00Z,ag:13752026,AirGradient,Dragon,21.01809,105.84981,32.2,,none
+2026-12-12T09:00Z,ag:14995854,AirGradient,Duang Prateep Foundation HQ,13.71067,100.57499,23.2,,none
+2026-12-12T09:00Z,ag:28151104,AirGradient,Life Bangkok Boulevard,13.81582,100.69532,22.7,,none
+2026-12-12T09:00Z,ag:32236542,AirGradient,Soi Pattanasin,13.78119,100.53811,20,,none
+2026-12-12T09:00Z,ag:51680090,AirGradient,BANTHI  LAMPHUN,18.65725,99.11267,22.1,,none
+2026-12-12T09:00Z,ag:55829932,AirGradient,Baan Doi Chang Health Promoting Hospital - MORU Network,19.81933,99.55978,11,,none
+2026-12-12T09:00Z,ag:68234956,AirGradient,Windshell,13.7,100.539,24.1,,none
+2026-12-12T09:00Z,ag:143698202,AirGradient,Vista Park Vibhawadi 2,13.88678,100.58557,17.5,,none
+2026-12-12T09:00Z,ag:28151103,AirGradient,Snoozer Labs (Tantip Village),13.76184,100.65373,24.4,,none

@@ -1,0 +1,6 @@
+issued_utc,station_id,rule,decision,hour_utc,value,base,neighbours
+2026-12-30T13:29:45.257Z,a4t:118t,nspike,pending,2026-12-30T12Z,61,19,0
+2026-12-30T13:29:45.257Z,a4t:72t,nspike,pending,2026-12-30T12Z,114,33,2
+2026-12-30T13:29:45.257Z,a4t:77t,nspike,pending,2026-12-30T12Z,104,29.5,1
+2026-12-30T14:29:53.719Z,a4t:72t,nspike,pending,2026-12-30T13Z,85,33,2
+2026-12-30T15:29:59.540Z,a4t:77t,nspike,dropped,2026-12-30T12Z,104,29.5,1

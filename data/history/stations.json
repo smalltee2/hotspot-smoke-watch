@@ -20,6 +20,16 @@
    "monitor": true,
    "seen": "2027-01-02"
   },
+  "225598": {
+   "name": "Bu Yai Bai Hall Station",
+   "area": "Prachin Buri",
+   "lat": 13.9176,
+   "lon": 101.5905,
+   "cc": "TH",
+   "provider": "Air4Thai",
+   "monitor": true,
+   "seen": "2027-01-02"
+  },
   "225603": {
    "name": "Field Crop Research Center, Rayong",
    "area": "Rayong",
@@ -1983,6 +1993,15 @@
    "lat": 14.8168,
    "lon": 106.931,
    "cc": "LA",
+   "provider": "AirGradient",
+   "monitor": false,
+   "seen": "2027-01-02"
+  },
+  "4165629": {
+   "name": "Trat ",
+   "lat": 12.2504,
+   "lon": 102.5163,
+   "cc": "TH",
    "provider": "AirGradient",
    "monitor": false,
    "seen": "2027-01-02"
